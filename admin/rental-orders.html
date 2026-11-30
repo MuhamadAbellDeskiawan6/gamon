@@ -14,7 +14,7 @@
   <script src="/admin/partials/sidebar.js"></script>
   <main class="px-4 py-8 lg:px-8">
     <h1 class="text-2xl font-bold text-slate-900">Sewa Masuk</h1>
-    <p class="mt-1 mb-5 text-sm text-slate-500">Alur COD: konfirmasi → serah terima (uang tunai + jaminan diterima) → barang kembali (poin otomatis masuk ke penyewa).</p>
+    <p class="mt-1 mb-5 text-sm text-slate-500">Alur COD: konfirmasi → serah terima (uang tunai diterima + identitas asli dipegang) → barang kembali (identitas dikembalikan, poin otomatis masuk ke penyewa).</p>
     <p id="pageStatus" class="mb-4 text-sm text-rose-700" role="status"></p>
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -55,7 +55,7 @@
     const b = (s, label, cls) => `<button data-act="${s}" data-code="${escapeHtml(o.id)}" class="rounded-lg px-3 py-1.5 text-xs font-semibold ${cls}">${label}</button>`;
     const ok = 'bg-pink-600 text-white hover:bg-pink-500', no = 'border border-rose-200 bg-rose-50 text-rose-700';
     if (o.status === 'awaiting_confirmation') return b('confirmed', 'Konfirmasi', ok) + b('cancelled', 'Tolak / batalkan', no);
-    if (o.status === 'confirmed') return b('ongoing', 'Serah terima (uang diterima)', ok) + b('cancelled', 'Batalkan', no);
+    if (o.status === 'confirmed') return b('ongoing', 'Serah terima (uang + ID diterima)', ok) + b('cancelled', 'Batalkan', no);
     if (o.status === 'ongoing') return b('completed', 'Barang kembali (selesai)', ok);
     return '';
   }
@@ -79,6 +79,10 @@
       const expired = o.status === 'awaiting_confirmation' && Number(o.confirmExpiresAt || 0) > 0 && Number(o.confirmExpiresAt) <= Date.now();
       const a = o.address ? [o.address.address, o.address.village, o.address.district, o.address.city].filter(Boolean).join(', ') : '';
       const wa = waLink(o.buyerPhone);
+      const lat = Number(o.address?.latitude), lng = Number(o.address?.longitude);
+      const hasLoc = o.address?.latitude != null && o.address?.longitude != null && o.address.latitude !== '' && Number.isFinite(lat) && Number.isFinite(lng);
+      const coord = hasLoc ? `${lat},${lng}` : '';
+      const locBtn = 'rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-pink-600 hover:bg-pink-50';
       return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div><p class="font-bold text-slate-900">${escapeHtml(o.orderCode || o.id)} · ${escapeHtml(o.itemName || '-')} ×${Number(o.qty) || 1}</p>
@@ -87,9 +91,16 @@
         </div>
         <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
           <p><b>Penyewa:</b> ${escapeHtml(o.buyerName || '-')} · ${wa ? `<a class="text-pink-600 hover:underline" target="_blank" rel="noopener" href="${wa}">${escapeHtml(o.buyerPhone)}</a>` : escapeHtml(o.buyerPhone || '-')}</p>
-          <p><b>Serah terima:</b> ${o.handover === 'delivery' ? `Diantar${a ? `: ${escapeHtml(a)}` : ''} ${o.address?.mapsUrl ? `<a class="text-pink-600 hover:underline" target="_blank" rel="noopener" href="${escapeHtml(o.address.mapsUrl)}">(peta)</a>` : ''}` : 'Ambil di lokasi'}</p>
+          <p><b>Serah terima:</b> ${o.handover === 'delivery' ? `Diantar${a ? `: ${escapeHtml(a)}` : ''}` : 'Ambil di lokasi'}</p>
+          ${hasLoc ? `<div class="sm:col-span-2 flex flex-wrap items-center gap-2">
+            <b>Lokasi penyewa:</b>
+            <span class="text-xs text-slate-500">${escapeHtml(coord)}${a ? ` · ${escapeHtml(a)}` : ''}</span>
+            <a class="${locBtn}" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coord)}">Buka peta</a>
+            <a class="${locBtn}" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coord)}">Rute</a>
+            <button type="button" data-copy="${escapeHtml(coord)}" class="${locBtn}">Salin koordinat</button>
+          </div>` : ''}
           <p><b>Sewa:</b> ${money(o.rentAmount)}${Number(o.deliveryFee) ? ` + antar ${money(o.deliveryFee)}` : ''}${Number(o.extraFee) ? ` + denda ${money(o.extraFee)}` : ''}</p>
-          <p><b>Jaminan:</b> ${money(o.depositAmount)} · <b>Tunai saat serah terima:</b> ${money(o.cashDue)}</p>
+          <p><b>Jaminan:</b> ${o.collateralLabel ? `${escapeHtml(o.collateralLabel)} (asli)${o.collateralReturned ? ' · sudah dikembalikan' : ''}` : (Number(o.depositAmount) ? `uang ${money(o.depositAmount)}` : '-')} · <b>Tunai saat serah terima:</b> ${money(o.cashDue)}</p>
           ${o.note ? `<p class="sm:col-span-2"><b>Catatan:</b> ${escapeHtml(o.note)}</p>` : ''}
           ${Number(o.pointsEarned) ? `<p class="text-emerald-700 sm:col-span-2">+${Number(o.pointsEarned)} poin sudah diberikan.</p>` : ''}
         </div>
@@ -99,17 +110,24 @@
   }
 
   $('list').addEventListener('click', async (e) => {
+    const copyBtn = e.target.closest('[data-copy]');
+    if (copyBtn) {
+      try { await navigator.clipboard.writeText(copyBtn.dataset.copy); copyBtn.textContent = 'Tersalin ✓'; }
+      catch (err) { prompt('Salin koordinat ini:', copyBtn.dataset.copy); }
+      setTimeout(() => { copyBtn.textContent = 'Salin koordinat'; }, 1500);
+      return;
+    }
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const code = btn.dataset.code, status = btn.dataset.act;
     const body = { orderId: code, status };
     if (status === 'cancelled') { const n = prompt('Alasan pembatalan (opsional, dikirim ke penyewa):'); if (n === null) return; body.note = n; }
     else if (status === 'completed') {
-      const fee = prompt('Denda keterlambatan / kerusakan (Rp, isi 0 bila tidak ada). Jaminan dianggap dikembalikan:', '0');
+      const fee = prompt('Denda keterlambatan / kerusakan (Rp, isi 0 bila tidak ada). Pastikan identitas jaminan sudah dikembalikan ke penyewa:', '0');
       if (fee === null) return;
       body.extraFee = Number(String(fee).replace(/\D/g, '')) || 0;
       const n = prompt('Catatan kondisi barang (opsional):'); if (n === null) return; body.note = n;
-    } else if (!confirm(status === 'confirmed' ? 'Konfirmasi sewa ini?' : 'Pastikan uang tunai sewa + jaminan sudah diterima. Lanjut?')) return;
+    } else if (!confirm(status === 'confirmed' ? 'Konfirmasi sewa ini?' : 'Pastikan uang tunai sewa sudah diterima dan identitas asli penyewa sudah dipegang. Lanjut?')) return;
     btn.disabled = true;
     try {
       const r = await fetch('/api/admin/rental-update-order-status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

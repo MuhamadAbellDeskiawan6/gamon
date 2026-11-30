@@ -26,7 +26,19 @@
           <option value="kendaraan">Kendaraan</option><option value="pesta">Pesta &amp; Acara</option><option value="lainnya">Lainnya</option>
         </select></label>
       <label class="block"><span class="mb-1 block text-sm font-medium">Harga sewa per hari</span><input id="priceInput" name="pricePerDay" inputmode="numeric" placeholder="Rp 50.000" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
-      <label class="block"><span class="mb-1 block text-sm font-medium">Jaminan per unit (opsional)</span><input id="depositInput" name="deposit" inputmode="numeric" placeholder="Rp 0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /><small class="text-slate-500">Uang jaminan tunai, dikembalikan saat barang kembali.</small></label>
+      <fieldset class="block">
+        <legend class="mb-1 block text-sm font-medium">Jaminan identitas yang diterima</legend>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="ktp" checked class="h-4 w-4" /> KTP</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="sim" checked class="h-4 w-4" /> SIM</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="kartu_pelajar" checked class="h-4 w-4" /> Kartu Pelajar</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="kartu_mahasiswa" checked class="h-4 w-4" /> Kartu Mahasiswa (KTM)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="kartu_pegawai" class="h-4 w-4" /> Kartu Pegawai</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="paspor" class="h-4 w-4" /> Paspor</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="collateral" value="lainnya" class="h-4 w-4" /> Identitas lain</label>
+        </div>
+        <small class="text-slate-500">Identitas asli dipegang saat sewa berlangsung dan dikembalikan saat barang kembali.</small>
+      </fieldset>
       <label class="block"><span class="mb-1 block text-sm font-medium">Jumlah unit (stok)</span><input name="stock" type="number" min="0" step="1" value="1" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
       <label class="flex items-center gap-2 self-end pb-2 text-sm font-semibold"><input name="active" type="checkbox" checked class="h-4 w-4" /> Aktif (tampil di katalog)</label>
       <label class="block md:col-span-2"><span class="mb-1 block text-sm font-medium">Deskripsi &amp; ketentuan sewa</span><textarea name="description" rows="4" maxlength="1500" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"></textarea></label>
@@ -55,12 +67,17 @@
 
   const MAX_PHOTOS = 4, MAX_DOC_CHARS = 900000;
   const $ = (id) => document.getElementById(id);
-  const form = $('itemForm'), priceInput = $('priceInput'), depositInput = $('depositInput');
+  const form = $('itemForm'), priceInput = $('priceInput');
+  const DEFAULT_COLLATERALS = ['ktp', 'sim', 'kartu_pelajar', 'kartu_mahasiswa'];
+  const setCollaterals = (list) => {
+    const chosen = Array.isArray(list) && list.length ? list : DEFAULT_COLLATERALS;
+    form.querySelectorAll('[name="collateral"]').forEach((c) => { c.checked = chosen.includes(c.value); });
+  };
   let items = [], images = [], editingId = '', busy = false, saving = false;
 
   const fmt = (v) => { const d = String(v ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12); return d ? `Rp ${Number(d).toLocaleString('id-ID')}` : ''; };
   const num = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
-  [priceInput, depositInput].forEach((el) => el.addEventListener('input', () => { el.value = fmt(el.value); }));
+  priceInput.addEventListener('input', () => { priceInput.value = fmt(priceInput.value); });
 
   const photoChars = (list) => list.reduce((s, x) => s + String(x).length, 0);
   function renderPreview() {
@@ -98,7 +115,7 @@
     form.elements.name.value = item.name || '';
     form.elements.category.value = item.category || 'lainnya';
     priceInput.value = fmt(item.pricePerDay);
-    depositInput.value = fmt(item.deposit);
+    setCollaterals(item.collateralOptions);
     form.elements.stock.value = Number.isInteger(Number(item.stock)) ? Number(item.stock) : 1;
     form.elements.active.checked = item.active !== false;
     form.elements.description.value = item.description || '';
@@ -112,15 +129,17 @@
     if (saving) return;
     if (busy) { $('formError').textContent = 'Foto masih diproses.'; return; }
     const name = form.elements.name.value.trim();
-    const price = num(priceInput.value), deposit = num(depositInput.value);
+    const price = num(priceInput.value);
+    const collateralOptions = [...form.querySelectorAll('[name="collateral"]:checked')].map((c) => c.value);
     const stock = Number(form.elements.stock.value);
     $('formError').textContent = '';
     if (!name) { $('formError').textContent = 'Nama barang wajib diisi.'; return; }
     if (price < 1) { $('formError').textContent = 'Harga sewa per hari harus lebih dari Rp 0.'; return; }
     if (!Number.isInteger(stock) || stock < 0) { $('formError').textContent = 'Stok harus bilangan bulat minimal 0.'; return; }
+    if (!collateralOptions.length) { $('formError').textContent = 'Pilih minimal 1 jenis jaminan identitas.'; return; }
     if (!images.length) { $('formError').textContent = 'Tambahkan minimal 1 foto.'; return; }
     const data = {
-      name, category: form.elements.category.value, pricePerDay: price, deposit, stock,
+      name, category: form.elements.category.value, pricePerDay: price, deposit: 0, collateralOptions, stock,
       active: form.elements.active.checked, description: form.elements.description.value.trim(),
       images, imageUrl: images[0], updatedAt: Date.now()
     };

@@ -34,3 +34,86 @@
 .rt-star-pick button{border:0;background:none;font-size:1.6rem;color:#b8c4d0;cursor:pointer;padding:0}
 .rt-star-pick button.is-on{color:#e9a100}
 .rt-error{color:#b91c1c;font-weight:600;min-height:1.2em}
+/* ===== RENTAL UI FIX (tempel paling bawah) ===== */
+
+/* --- Detail barang (item.html) --- */
+.rt-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; align-items: start; }
+.rt-detail > div { min-width: 0; }
+.rt-detail > div:first-child { position: sticky; top: 90px; }
+.rt-main { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid var(--ink); border-radius: 16px; background: var(--sky); box-shadow: 4px 4px 0 var(--ink); }
+.rt-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rt-thumbs button { width: 64px; height: 64px; padding: 0; overflow: hidden; border: 2px solid var(--ink); border-radius: 10px; background: var(--white); cursor: pointer; }
+.rt-thumbs button img { width: 100%; height: 100%; object-fit: cover; }
+.rt-noimg { display: grid; place-items: center; min-height: 140px; border: 2px solid var(--ink); border-radius: 12px; background: var(--sky); color: var(--mute); font-weight: 600; }
+
+.rt-price { color: var(--ink); font: 800 1.3rem var(--f-d); }
+.rt-meta { color: var(--mute); font-size: .86rem; line-height: 1.5; }
+.rt-tag { display: inline-flex; align-self: flex-start; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--sun); color: var(--ink); font: 700 .72rem/1.4 var(--f-b); }
+.rt-tag.out { background: var(--danger); }
+
+/* --- Form sewa --- */
+.rt-form { display: grid; gap: 14px; margin-top: 18px; padding: 16px; border: 2px solid var(--ink); border-radius: 16px; background: var(--white); box-shadow: 4px 4px 0 var(--ink); }
+.rt-form .field > label { font-weight: 700; }
+.rt-form .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* Radio serah terima: ini yang rusak di screenshot */
+.rt-radio { display: flex; flex-wrap: wrap; gap: 10px; }
+.rt-radio label {
+  display: flex; flex: 1 1 200px; align-items: center; gap: 10px;
+  padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px;
+  background: var(--white); font-weight: 600; line-height: 1.3; cursor: pointer;
+}
+.rt-radio label:has(input:checked) { background: var(--sun); }
+.rt-radio input[type="radio"] {
+  flex: none; width: 18px !important; height: 18px !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 50% !important;
+}
+
+.rt-avail { padding: 8px 12px; border: 2px solid var(--ink); border-radius: 10px; background: var(--sky); font-weight: 600; font-size: .9rem; }
+.rt-avail:empty { display: none; }
+.rt-avail.ok { background: var(--success); }
+.rt-avail.no { background: var(--danger); }
+.rt-summary { display: grid; gap: 2px; padding: 12px 14px; border: 2px dashed var(--ink); border-radius: 14px; background: var(--sky); }
+.rt-summary .order-sum-row { padding: 3px 0; }
+.rt-summary .order-sum-row span:last-child { text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.rt-summary .order-sum-row.is-total { margin-top: 6px; padding-top: 8px; border-top: 2px solid var(--ink); font-size: 1.05rem; }
+.rt-summary small { margin-top: 4px; color: var(--mute); }
+.rt-error { margin: 0; color: #8d2438; font-weight: 700; }
+.rt-error:empty { display: none; }
+.rt-form > .btn[type="submit"] { width: 100%; min-height: 46px; }
+.rt-form > small.muted { text-align: center; }
+
+/* --- Ulasan --- */
+.rt-review { padding: 12px 0; border-bottom: 2px solid var(--sky); }
+.rt-review:last-child { border-bottom: 0; }
+.rt-stars { color: #e9a100; letter-spacing: 2px; }
+.rt-star-pick { display: flex; gap: 4px; }
+.rt-star-pick button { padding: 0 3px; border: 0; background: transparent; color: #cbd5e1; font-size: 32px; line-height: 1; cursor: pointer; }
+.rt-star-pick button.is-on { color: #e9a100; }
+
+/* --- Katalog (index.html) --- */
+[data-rental-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+[data-rental-grid] > p { grid-column: 1 / -1; }
+.rt-card { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 2px solid var(--ink); border-radius: 16px; background: var(--white); color: var(--ink); text-decoration: none; box-shadow: 4px 4px 0 var(--ink); transition: transform .12s, box-shadow .12s; }
+.rt-card:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.rt-card > img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-bottom: 2px solid var(--ink); }
+.rt-card > .rt-noimg { aspect-ratio: 4 / 3; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; }
+.rt-card-body { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.rt-card-body h3 { font-size: 1rem; overflow-wrap: anywhere; }
+[data-rental-filters] { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.rt-chip { padding: 8px 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--white); color: var(--ink); font: 600 .88rem var(--f-b); cursor: pointer; }
+.rt-chip:hover { background: var(--sky); }
+.rt-chip.is-active { background: var(--ink); color: var(--white); }
+
+/* --- Responsif --- */
+@media (max-width: 820px) {
+  .rt-detail { grid-template-columns: minmax(0, 1fr); }
+  .rt-detail > div:first-child { position: static; }
+}
+@media (max-width: 520px) {
+  .rt-form { padding: 12px; }
+  .rt-form .form-row { grid-template-columns: 1fr; }
+  .rt-radio label { flex-basis: 100%; }
+  [data-rental-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rt-card-body { padding: 9px; }
+}

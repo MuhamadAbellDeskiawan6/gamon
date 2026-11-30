@@ -12,6 +12,20 @@ const MAX_DAYS = 30;
 const MAX_ADVANCE_DAYS = 90;
 const MAX_ACTIVE_PER_USER = 3;
 const EARN_RATE = 0.01; // 1% dari biaya sewa -> poin (sama dengan POINT_RULES.earnRate marketplace)
+const COLLATERALS = {
+  ktp: 'KTP',
+  sim: 'SIM',
+  kartu_pelajar: 'Kartu Pelajar',
+  kartu_mahasiswa: 'Kartu Mahasiswa (KTM)',
+  kartu_pegawai: 'Kartu Pegawai/ID Karyawan',
+  paspor: 'Paspor',
+  lainnya: 'Identitas lain'
+};
+const DEFAULT_COLLATERALS = ['ktp', 'sim', 'kartu_pelajar', 'kartu_mahasiswa'];
+const collateralOptionsOf = (d) => {
+  const list = Array.isArray(d?.collateralOptions) ? d.collateralOptions.filter((k) => COLLATERALS[k]) : [];
+  return list.length ? list : DEFAULT_COLLATERALS;
+};
 const TRANSITIONS = {
   awaiting_confirmation: ['confirmed', 'cancelled'],
   confirmed: ['ongoing', 'cancelled'],
@@ -34,7 +48,7 @@ const siteUrl = () => {
   return /^https:\/\//i.test(u) ? u : 'https://gamon-space.vercel.app';
 };
 const adminMail = () => String(process.env.ADMIN_NOTIFY_EMAIL || OWNER_EMAIL).trim();
-const deliveryFee = () => { const v = Number(process.env.RENTAL_DELIVERY_FEE); return Number.isSafeInteger(v) && v >= 0 ? v : 0; };
+const deliveryFee = () => 0; // antar ke alamat selalu gratis
 const safeImg = (v) => { const s = String(v || ''); return /^https:\/\//i.test(s) || /^data:image\/(?:jpeg|png|webp);base64,/i.test(s) ? s : ''; };
 
 async function mail(message, ctx) {
@@ -129,7 +143,7 @@ async function publicItems(req, res) {
     .filter((d) => d.active !== false)
     .map((d) => ({
       id: d.id, name: clean(d.name, 120), category: clean(d.category, 40) || 'lainnya',
-      pricePerDay: Number(d.pricePerDay) || 0, deposit: Number(d.deposit) || 0, stock: stockOf(d),
+      pricePerDay: Number(d.pricePerDay) || 0, stock: stockOf(d),
       imageUrl: safeImg((Array.isArray(d.images) && d.images[0]) || d.imageUrl),
       ratingSum: Number(d.ratingSum) || 0, ratingCount: Number(d.ratingCount) || 0,
       rentedCount: Number(d.rentedCount) || 0, createdAt: Number(d.createdAt) || 0
@@ -175,6 +189,10 @@ async function createOrder(req, res, claims) {
   if (!Number.isInteger(qty) || qty < 1 || qty > 99) throw err(400, 'invalid-qty', 'Jumlah unit tidak valid.');
   const handover = body.handover === 'delivery' ? 'delivery' : 'pickup';
   const note = clean(body.note, 300);
+  const collateral = clean(body.collateral, 30);
+  if (!COLLATERALS[collateral]) throw err(400, 'invalid-collateral', 'Pilih jenis jaminan identitas.');
+  const collateralNote = clean(body.collateralNote, 80);
+  if (collateral === 'lainnya' && collateralNote.length < 3) throw err(400, 'invalid-collateral', 'Sebutkan jenis identitas yang dijadikan jaminan.');
   await sweepExpired(db);
 
   const now = Date.now();
@@ -193,15 +211,18 @@ async function createOrder(req, res, claims) {
     const item = itemSnap.data();
     const stock = stockOf(item);
     const price = Number(item.pricePerDay);
-    const deposit = Number(item.deposit || 0);
-    if (!Number.isSafeInteger(price) || price < 1 || !Number.isSafeInteger(deposit) || deposit < 0) throw err(409, 'invalid-price', 'Harga barang belum diatur. Hubungi admin.');
+    if (!Number.isSafeInteger(price) || price < 1) throw err(409, 'invalid-price', 'Harga barang belum diatur. Hubungi admin.');
+    if (!collateralOptionsOf(item).includes(collateral)) throw err(409, 'collateral-not-accepted', 'Jenis jaminan ini tidak diterima untuk barang tersebut. Pilih jenis lain.');
     if (qty > stock) throw err(409, 'not-available', `Stok barang hanya ${stock} unit.`);
 
     const profile = profileSnap.exists ? profileSnap.data() || {} : {};
     const buyerName = clean(profile.name || claims.name, 120);
     const buyerPhone = clean(profile.phone || profile.shipping?.phone, 40);
     if (!buyerName || !phoneOk(buyerPhone)) throw err(409, 'profile-incomplete', 'Lengkapi nama dan nomor HP/WhatsApp yang valid di Profil.');
-    const address = handover === 'delivery' ? readAddress(profile) : null;
+    // Antar: alamat wajib lengkap. Ambil di lokasi: simpan alamat/titik peta bila profil sudah lengkap (opsional), supaya admin bisa langsung klik lokasinya.
+    let address = null;
+    if (handover === 'delivery') address = readAddress(profile);
+    else { try { address = readAddress(profile); } catch (e) { address = null; } }
 
     const activeCount = userOrders.docs.filter((d) => isLive(d.data(), now)).length;
     if (activeCount >= MAX_ACTIVE_PER_USER) throw err(409, 'too-many-active', `Maksimal ${MAX_ACTIVE_PER_USER} sewa aktif. Selesaikan atau batalkan dulu.`);
@@ -210,7 +231,7 @@ async function createOrder(req, res, claims) {
     if (peak + qty > stock) throw err(409, 'not-available', `Pada tanggal itu hanya tersedia ${Math.max(0, stock - peak)} unit.`);
 
     const rentAmount = price * qty * days;
-    const depositAmount = deposit * qty;
+    const depositAmount = 0; // tidak lagi memakai uang jaminan (diganti jaminan identitas)
     const fee = handover === 'delivery' ? deliveryFee() : 0;
     const data = {
       orderCode: code, userId: claims.uid,
@@ -220,6 +241,8 @@ async function createOrder(req, res, claims) {
       rentAmount, deliveryFee: fee, totalAmount: rentAmount + fee, depositAmount,
       cashDue: rentAmount + fee + depositAmount,
       handover, ...(address ? { address } : {}), note,
+      collateral, collateralLabel: collateral === 'lainnya' ? collateralNote : COLLATERALS[collateral],
+      collateralReturned: false,
       paymentMethod: 'COD', paymentStatus: 'COD_PENDING',
       status: 'awaiting_confirmation', confirmExpiresAt: now + CONFIRM_WINDOW_MS,
       pointsAwarded: false, pointsEarned: 0, extraFee: 0,
@@ -231,11 +254,11 @@ async function createOrder(req, res, claims) {
   });
 
   const link = `${siteUrl()}/admin/rental-orders.html`;
-  await mail({
+    await mail({
     to: adminMail(),
     subject: `Sewa baru ${code} - ${order.itemName}`,
-    text: `Sewa baru ${code}\nBarang: ${order.itemName} x${qty}\nTanggal: ${order.startDate} s/d ${order.returnDate} (${days} hari)\nPenyewa: ${order.buyerName} (${order.buyerPhone})\nSerah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}\nTunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}\nAdmin: ${link}`,
-    html: `<p><b>Sewa baru ${esc(code)}</b></p><p>${esc(order.itemName)} x${qty}<br>${esc(order.startDate)} s/d ${esc(order.returnDate)} (${days} hari)<br>Penyewa: ${esc(order.buyerName)} (${esc(order.buyerPhone)})<br>Serah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}<br>Tunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}</p><p><a href="${esc(link)}">Buka panel sewa</a></p>`
+    text: `Sewa baru ${code}\nBarang: ${order.itemName} x${qty}\nTanggal: ${order.startDate} s/d ${order.returnDate} (${days} hari)\nPenyewa: ${order.buyerName} (${order.buyerPhone})\nSerah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}\nJaminan identitas: ${order.collateralLabel} (asli)\nTunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}\nAdmin: ${link}`,
+    html: `<p><b>Sewa baru ${esc(code)}</b></p><p>${esc(order.itemName)} x${qty}<br>${esc(order.startDate)} s/d ${esc(order.returnDate)} (${days} hari)<br>Penyewa: ${esc(order.buyerName)} (${esc(order.buyerPhone)})<br>Serah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}<br>Jaminan identitas: ${esc(order.collateralLabel)} (asli)<br>Tunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}</p><p><a href="${esc(link)}">Buka panel sewa</a></p>`
   }, code);
   return res.status(200).json({ success: true, orderId: code, orderCode: code, status: order.status });
 }
@@ -384,7 +407,8 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
       if (target === 'ongoing') { update.pickedUpAt = now; update.paymentStatus = 'PAID'; update.paidAt = now; } // tunai diterima saat serah terima
       if (target === 'cancelled') { update.cancelledAt = now; update.paymentStatus = 'UNPAID'; if (note) update.cancellationNote = note; }
       if (target === 'completed') {
-        update.returnedAt = now; update.completedAt = now; update.extraFee = extraFee; update.depositReturned = true;
+        update.returnedAt = now; update.completedAt = now; update.extraFee = extraFee; update.collateralReturned = true;
+        if (Number(order.depositAmount) > 0) update.depositReturned = true; // pesanan lama
         update.finalAmount = Number(order.totalAmount || 0) + extraFee;
         const earn = Math.floor(Math.max(0, Number(order.rentAmount) || 0) * EARN_RATE);
         if (!order.pointsAwarded && earn > 0) {
@@ -403,7 +427,7 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
 
     if (['confirmed', 'cancelled'].includes(target)) {
       const txt = target === 'confirmed'
-        ? `Sewa ${code} (${out.itemName}) dikonfirmasi. Tanggal ${out.startDate} s/d ${out.returnDate}. Siapkan uang tunai Rp ${Number(out.cashDue || 0).toLocaleString('id-ID')} (sewa + jaminan) saat serah terima.`
+        ? `Sewa ${code} (${out.itemName}) dikonfirmasi. Tanggal ${out.startDate} s/d ${out.returnDate}. Siapkan uang tunai Rp ${Number(out.cashDue || 0).toLocaleString('id-ID')} dan bawa ${out.collateralLabel || 'identitas'} ASLI sebagai jaminan (dikembalikan saat barang kembali).`
         : `Sewa ${code} (${out.itemName}) dibatalkan oleh admin.${note ? ` Catatan: ${note}` : ''}`;
       await mail({ to: out.buyerEmail, subject: `Rental Mantan - ${target === 'confirmed' ? 'sewa dikonfirmasi' : 'sewa dibatalkan'} ${code}`, text: txt, html: `<p>${esc(txt)}</p>` }, code);
     }

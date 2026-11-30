@@ -7091,6 +7091,20 @@ const RENTAL_CATEGORIES = [
   { value: 'pesta', label: 'Pesta & Acara' },
   { value: 'lainnya', label: 'Lainnya' }
 ];
+const RENTAL_COLLATERALS = {
+  ktp: 'KTP',
+  sim: 'SIM',
+  kartu_pelajar: 'Kartu Pelajar',
+  kartu_mahasiswa: 'Kartu Mahasiswa (KTM)',
+  kartu_pegawai: 'Kartu Pegawai/ID Karyawan',
+  paspor: 'Paspor',
+  lainnya: 'Identitas lain'
+};
+const RENTAL_DEFAULT_COLLATERALS = ['ktp', 'sim', 'kartu_pelajar', 'kartu_mahasiswa'];
+const rentalCollateralKeys = (item) => {
+  const list = Array.isArray(item?.collateralOptions) ? item.collateralOptions.filter((k) => RENTAL_COLLATERALS[k]) : [];
+  return list.length ? list : RENTAL_DEFAULT_COLLATERALS;
+};
 const RENTAL_STATUS = {
   awaiting_confirmation: ['Menunggu konfirmasi', 'status-awaiting_confirmation'],
   confirmed: ['Dikonfirmasi', 'status-paid'],
@@ -7101,7 +7115,7 @@ const RENTAL_STATUS = {
 };
 const RENTAL_HINT = {
   awaiting_confirmation: 'Menunggu admin mengonfirmasi (maksimal 24 jam). Stok sudah dicadangkan untukmu.',
-  confirmed: 'Sewa dikonfirmasi. Datang atau terima barang sesuai tanggal sewa, siapkan uang tunai sebesar total + jaminan.',
+  confirmed: 'Sewa dikonfirmasi. Datang atau terima barang sesuai tanggal sewa, siapkan uang tunai sebesar total sewa dan bawa identitas asli sebagai jaminan.',
   ongoing: 'Barang sedang kamu sewa. Kembalikan paling lambat pada tanggal kembali.',
   completed: 'Sewa selesai. Terima kasih! Poin sudah masuk ke akunmu dan kamu bisa memberi ulasan.',
   cancelled: 'Sewa ini dibatalkan.',
@@ -7250,8 +7264,9 @@ async function renderRentalItem(user) {
   const item = { id: snap.id, ...snap.data() };
   const images = (Array.isArray(item.images) ? item.images : []).map(safeMarketplaceImageUrl).filter(Boolean);
   const price = Number(item.pricePerDay) || 0;
-  const deposit = Number(item.deposit) || 0;
   const stock = Number.isInteger(Number(item.stock)) && Number(item.stock) >= 0 ? Number(item.stock) : 1;
+  const collateralKeys = rentalCollateralKeys(item);
+  const collateralLabels = collateralKeys.map((k) => RENTAL_COLLATERALS[k]);
   const profile = user ? await jasaLoadAccount(user) : null;
   const phoneValid = profile && /^\+?[0-9\s().-]{8,24}$/.test(String(profile.phone || profile.shipping?.phone || ''));
   const profileOk = Boolean(profile && String(profile.name || '').trim() && phoneValid);
@@ -7272,9 +7287,17 @@ async function renderRentalItem(user) {
       <div class="field"><label>Serah terima</label>
         <div class="rt-radio">
           <label><input type="radio" name="handover" value="pickup" checked> Ambil di lokasi</label>
-          <label><input type="radio" name="handover" value="delivery"> Diantar ke alamat profil</label>
+          <label><input type="radio" name="handover" value="delivery"> Diantar ke alamat profil (gratis ongkir)</label>
         </div>
         <small class="muted" data-rt-addr-hint hidden>${addressOk ? 'Barang diantar ke alamat di Profil.' : `Alamat Profil belum lengkap. <a href="${profileLink}">Lengkapi alamat</a>.`}</small>
+      </div>
+      <div class="field"><label for="rtCollateral">Jaminan identitas (asli)</label>
+        <select id="rtCollateral" name="collateral" required>
+          <option value="">Pilih jenis jaminan</option>
+          ${collateralKeys.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(RENTAL_COLLATERALS[k])}</option>`).join('')}
+        </select>
+        <input name="collateralNote" type="text" maxlength="80" placeholder="Sebutkan jenis identitas" style="margin-top:8px" hidden>
+        <small class="muted">Identitas asli diserahkan saat serah terima dan dikembalikan saat barang kembali. Kami tidak meminta foto atau nomor identitas lewat website.</small>
       </div>
       <div class="field"><label for="rtNote">Catatan (opsional)</label><textarea id="rtNote" name="note" maxlength="300" rows="2"></textarea></div>
       <p class="rt-avail" data-rt-avail role="status"></p>
@@ -7294,7 +7317,7 @@ async function renderRentalItem(user) {
         <span class="eyebrow">${escapeHtml(rentalCategoryLabel(item.category))}</span>
         <h1 style="margin:10px 0;font-size:1.8rem">${escapeHtml(item.name || 'Barang')}</h1>
         <p class="rt-price" style="font-size:1.4rem">${formatCurrency(price)} <span class="rt-meta">/ hari</span></p>
-        <p class="rt-meta">${deposit ? `Jaminan ${formatCurrency(deposit)} per unit (dikembalikan saat barang kembali) · ` : ''}Stok ${stock} unit · ${rating}</p>
+        <p class="rt-meta">Jaminan: identitas asli (${escapeHtml(collateralLabels.join(', '))}), dikembalikan saat barang kembali · Stok ${stock} unit · ${rating}</p>
         <p style="white-space:pre-line;margin-top:12px">${escapeHtml(item.description || '')}</p>
         ${formBlock}
         <p style="margin-top:12px"><a class="btn btn-secondary" href="chat.html?itemId=${encodeURIComponent(id)}&itemName=${encodeURIComponent(item.name || '')}">Tanya admin</a></p>
@@ -7328,23 +7351,26 @@ async function renderRentalItem(user) {
 
   const values = () => ({
     startDate: f.startDate.value, days: Math.trunc(Number(f.days.value)), qty: Math.trunc(Number(f.qty.value)),
-    handover: form.querySelector('[name="handover"]:checked').value
+    handover: form.querySelector('[name="handover"]:checked').value,
+    collateral: f.collateral.value, collateralNote: f.collateralNote.value.trim()
   });
   const validRange = (v) => v.startDate && v.days >= 1 && v.days <= 30;
+  const collateralText = (v) => v.collateral === 'lainnya' ? (v.collateralNote || 'Identitas lain') : (RENTAL_COLLATERALS[v.collateral] || '');
 
   const recalc = () => {
     const v = values();
     if (addrHint) addrHint.hidden = v.handover !== 'delivery';
+    f.collateralNote.hidden = v.collateral !== 'lainnya';
     const days = v.days >= 1 ? v.days : 0;
     const qty = v.qty >= 1 ? v.qty : 0;
     const rent = price * qty * days;
-    const dep = deposit * qty;
     const delivery = v.handover === 'delivery' ? fee : 0;
     const row = (a, b, strong) => `<div class="order-sum-row ${strong ? 'is-total' : ''}"><span>${a}</span><span>${b}</span></div>`;
+    const cText = collateralText(v);
     summaryEl.innerHTML = row(`Sewa ${qty} unit × ${days} hari`, formatCurrency(rent))
-      + (delivery ? row('Ongkos antar', formatCurrency(delivery)) : '')
-      + (dep ? row('Jaminan (dikembalikan)', formatCurrency(dep)) : '')
-      + row('Tunai saat serah terima', formatCurrency(rent + delivery + dep), true)
+      + (v.handover === 'delivery' ? row('Ongkos antar', 'Gratis') : '')
+      + row('Tunai saat serah terima', formatCurrency(rent + delivery), true)
+      + (cText ? row('Jaminan identitas (dipegang admin)', escapeHtml(cText)) : '')
       + (v.startDate && days ? `<small class="muted">Kembali: ${rentalFormatDate(new Date(Date.parse(`${v.startDate}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10))}</small>` : '');
   };
 
@@ -7379,6 +7405,8 @@ async function renderRentalItem(user) {
     if (!v.startDate) { errorEl.textContent = 'Pilih tanggal ambil.'; return; }
     if (!(v.days >= 1 && v.days <= 30)) { errorEl.textContent = 'Lama sewa harus 1 sampai 30 hari.'; return; }
     if (!(v.qty >= 1 && v.qty <= stock)) { errorEl.textContent = `Jumlah unit harus 1 sampai ${stock}.`; return; }
+    if (!v.collateral || !collateralKeys.includes(v.collateral)) { errorEl.textContent = 'Pilih jenis jaminan identitas.'; return; }
+    if (v.collateral === 'lainnya' && v.collateralNote.length < 3) { errorEl.textContent = 'Sebutkan jenis identitas yang dijadikan jaminan.'; return; }
     if (v.handover === 'delivery' && !addressOk) { errorEl.textContent = 'Lengkapi alamat dan titik peta di Profil untuk layanan antar.'; return; }
     if (available !== null && v.qty > available) { errorEl.textContent = 'Jumlah melebihi unit yang tersedia pada tanggal itu.'; return; }
     setButtonLoading(submitBtn, true, 'Mengirim…');
@@ -7505,6 +7533,7 @@ async function renderRentalOrders(user) {
         <section class="order-detail-card"><h3>Serah terima</h3>
           <p>${o.handover === 'delivery' ? `Diantar ke: ${addr || '-'}` : 'Ambil di lokasi Rental Mantan.'}</p>
           ${o.note ? `<p class="muted">Catatan: ${escapeHtml(o.note)}</p>` : ''}
+          ${o.collateralLabel ? `<p><b>Jaminan identitas:</b> ${escapeHtml(o.collateralLabel)} asli ${o.collateralReturned ? '(sudah dikembalikan)' : '(dipegang admin, dikembalikan saat barang kembali)'}</p>` : ''}
           <p class="muted">Pembayaran: COD (tunai)</p>
         </section>
         <section class="order-detail-card"><h3>Riwayat</h3>${history.length ? `<ol class="order-timeline">${history.map((h) => `<li><strong>${escapeHtml((RENTAL_STATUS[h.status] || [h.status])[0])}</strong><small>${escapeHtml(new Date(Number(h.at || 0)).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))}</small></li>`).join('')}</ol>` : '<p class="muted">Belum ada riwayat.</p>'}</section>
