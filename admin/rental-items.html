@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barang Rental - Admin Gamon</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <style>.material-symbols-outlined{font-family:'Material Symbols Outlined';font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24}</style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+  <div data-admin-sidebar></div>
+  <script src="/admin/partials/sidebar.js"></script>
+  <main class="px-4 py-8 lg:px-8">
+    <h1 class="text-2xl font-bold text-slate-900">Barang Rental</h1>
+    <p class="mt-1 mb-6 text-sm text-slate-500">Tambah dan kelola barang yang disewakan di Rental Mantan.</p>
+    <p id="pageStatus" class="mb-4 text-sm text-rose-700" role="status"></p>
+
+    <form id="itemForm" class="mb-8 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2" novalidate>
+      <h2 id="formTitle" class="text-lg font-bold md:col-span-2">Tambah barang</h2>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Nama barang</span><input name="name" maxlength="120" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Kategori</span>
+        <select name="category" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+          <option value="elektronik">Elektronik</option><option value="kamera">Kamera &amp; Gadget</option><option value="outdoor">Outdoor</option>
+          <option value="kendaraan">Kendaraan</option><option value="pesta">Pesta &amp; Acara</option><option value="lainnya">Lainnya</option>
+        </select></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Harga sewa per hari</span><input id="priceInput" name="pricePerDay" inputmode="numeric" placeholder="Rp 50.000" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Jaminan per unit (opsional)</span><input id="depositInput" name="deposit" inputmode="numeric" placeholder="Rp 0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /><small class="text-slate-500">Uang jaminan tunai, dikembalikan saat barang kembali.</small></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Jumlah unit (stok)</span><input name="stock" type="number" min="0" step="1" value="1" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
+      <label class="flex items-center gap-2 self-end pb-2 text-sm font-semibold"><input name="active" type="checkbox" checked class="h-4 w-4" /> Aktif (tampil di katalog)</label>
+      <label class="block md:col-span-2"><span class="mb-1 block text-sm font-medium">Deskripsi &amp; ketentuan sewa</span><textarea name="description" rows="4" maxlength="1500" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"></textarea></label>
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium" for="photoInput">Foto (maksimal 4, foto pertama jadi utama)</label>
+        <input id="photoInput" type="file" accept="image/png,image/jpeg,image/webp" multiple class="mt-2 block w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-sm" />
+        <p id="photoStatus" class="mt-2 text-xs text-slate-500" role="status"></p>
+        <div id="previewList" class="mt-3 flex flex-wrap gap-3"></div>
+      </div>
+      <p id="formError" class="text-sm font-medium text-rose-700 md:col-span-2" role="alert"></p>
+      <div class="flex justify-end gap-3 md:col-span-2">
+        <button id="resetBtn" type="button" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium">Batal / baru</button>
+        <button id="submitBtn" type="submit" class="rounded-xl bg-pink-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-pink-500 disabled:opacity-60">Simpan</button>
+      </div>
+    </form>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div class="border-b border-slate-200 px-5 py-4 font-bold">Daftar barang</div>
+      <div id="itemList" class="divide-y divide-slate-100 text-sm"><p class="px-5 py-8 text-center text-slate-400">Memuat…</p></div>
+    </section>
+  </main>
+</div>
+<script type="module">
+  import { db, escapeHtml, formatRupiah, fileToDataUrl, prepareImageForUpload, requireAdmin } from '/admin/admin-firebase.js';
+  import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+  const MAX_PHOTOS = 4, MAX_DOC_CHARS = 900000;
+  const $ = (id) => document.getElementById(id);
+  const form = $('itemForm'), priceInput = $('priceInput'), depositInput = $('depositInput');
+  let items = [], images = [], editingId = '', busy = false, saving = false;
+
+  const fmt = (v) => { const d = String(v ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12); return d ? `Rp ${Number(d).toLocaleString('id-ID')}` : ''; };
+  const num = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
+  [priceInput, depositInput].forEach((el) => el.addEventListener('input', () => { el.value = fmt(el.value); }));
+
+  const photoChars = (list) => list.reduce((s, x) => s + String(x).length, 0);
+  function renderPreview() {
+    $('previewList').innerHTML = images.map((src, i) => `<div class="relative h-24 w-24 overflow-hidden rounded-xl border border-slate-200"><img src="${escapeHtml(src)}" class="h-full w-full object-cover" alt="">${i === 0 ? '<span class="absolute bottom-1 left-1 rounded bg-pink-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Utama</span>' : ''}<button type="button" data-rm="${i}" class="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-xs font-bold text-white">×</button></div>`).join('');
+    $('previewList').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { images.splice(Number(b.dataset.rm), 1); renderPreview(); $('photoStatus').textContent = `${images.length}/${MAX_PHOTOS} foto`; }));
+  }
+
+  $('photoInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []); e.target.value = '';
+    if (!files.length || busy) return;
+    const room = MAX_PHOTOS - images.length;
+    if (room <= 0) { $('photoStatus').textContent = `Maksimal ${MAX_PHOTOS} foto.`; return; }
+    busy = true; $('submitBtn').disabled = true; $('photoStatus').textContent = 'Memproses foto…';
+    const notes = [];
+    for (const file of files.slice(0, room)) {
+      try {
+        const url = await fileToDataUrl(await prepareImageForUpload(file));
+        if (photoChars([...images, url]) > MAX_DOC_CHARS) { notes.push(`"${file.name}" dilewati (total terlalu besar).`); continue; }
+        images.push(url);
+      } catch (err) { console.error(err); notes.push(`"${file.name}" gagal diproses.`); }
+    }
+    busy = false; if (!saving) $('submitBtn').disabled = false;
+    renderPreview(); $('photoStatus').textContent = `${images.length}/${MAX_PHOTOS} foto. ${notes.join(' ')}`;
+  });
+
+  function resetForm() {
+    editingId = ''; images = []; form.reset(); renderPreview();
+    $('formTitle').textContent = 'Tambah barang'; $('formError').textContent = ''; $('photoStatus').textContent = '';
+  }
+  $('resetBtn').addEventListener('click', resetForm);
+
+  function fillForm(item) {
+    editingId = item.id;
+    $('formTitle').textContent = 'Edit barang';
+    form.elements.name.value = item.name || '';
+    form.elements.category.value = item.category || 'lainnya';
+    priceInput.value = fmt(item.pricePerDay);
+    depositInput.value = fmt(item.deposit);
+    form.elements.stock.value = Number.isInteger(Number(item.stock)) ? Number(item.stock) : 1;
+    form.elements.active.checked = item.active !== false;
+    form.elements.description.value = item.description || '';
+    images = Array.isArray(item.images) ? item.images.filter(Boolean).slice(0, MAX_PHOTOS) : [];
+    renderPreview(); $('photoStatus').textContent = `${images.length}/${MAX_PHOTOS} foto`;
+    form.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    if (busy) { $('formError').textContent = 'Foto masih diproses.'; return; }
+    const name = form.elements.name.value.trim();
+    const price = num(priceInput.value), deposit = num(depositInput.value);
+    const stock = Number(form.elements.stock.value);
+    $('formError').textContent = '';
+    if (!name) { $('formError').textContent = 'Nama barang wajib diisi.'; return; }
+    if (price < 1) { $('formError').textContent = 'Harga sewa per hari harus lebih dari Rp 0.'; return; }
+    if (!Number.isInteger(stock) || stock < 0) { $('formError').textContent = 'Stok harus bilangan bulat minimal 0.'; return; }
+    if (!images.length) { $('formError').textContent = 'Tambahkan minimal 1 foto.'; return; }
+    const data = {
+      name, category: form.elements.category.value, pricePerDay: price, deposit, stock,
+      active: form.elements.active.checked, description: form.elements.description.value.trim(),
+      images, imageUrl: images[0], updatedAt: Date.now()
+    };
+    saving = true; $('submitBtn').disabled = true; $('submitBtn').textContent = 'Menyimpan…';
+    try {
+      if (editingId) await updateDoc(doc(db, 'rental_items', editingId), data);
+      else await addDoc(collection(db, 'rental_items'), { ...data, ratingSum: 0, ratingCount: 0, rentedCount: 0, createdAt: Date.now() });
+      resetForm();
+      $('pageStatus').className = 'mb-4 text-sm text-emerald-700'; $('pageStatus').textContent = 'Barang tersimpan.';
+    } catch (err) {
+      console.error(err); $('formError').textContent = `Gagal menyimpan (${err.code || 'unknown'}): ${err.message || ''}`;
+    } finally { saving = false; $('submitBtn').disabled = false; $('submitBtn').textContent = 'Simpan'; }
+  });
+
+  function renderList() {
+    const rows = [...items].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    $('itemList').innerHTML = rows.length ? rows.map((i) => `<div class="flex flex-wrap items-center gap-3 px-5 py-3">
+      <img src="${escapeHtml((i.images && i.images[0]) || i.imageUrl || '')}" alt="" class="h-12 w-12 rounded-xl border border-slate-200 object-cover" onerror="this.style.visibility='hidden'">
+      <div class="min-w-0 flex-1"><p class="truncate font-semibold text-slate-900">${escapeHtml(i.name || '-')}</p>
+        <p class="text-xs text-slate-500">${escapeHtml(i.category || '-')} · ${escapeHtml(formatRupiah(i.pricePerDay || 0))}/hari · stok ${Number(i.stock ?? 1)} · disewa ${Number(i.rentedCount || 0)}x · ${i.active === false ? 'Nonaktif' : 'Aktif'}</p></div>
+      <button data-edit="${escapeHtml(i.id)}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs">Edit</button>
+      <button data-toggle="${escapeHtml(i.id)}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs">${i.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button>
+      <button data-del="${escapeHtml(i.id)}" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">Hapus</button></div>`).join('')
+      : '<p class="px-5 py-8 text-center text-slate-400">Belum ada barang.</p>';
+  }
+  $('itemList').addEventListener('click', async (e) => {
+    const edit = e.target.closest('[data-edit]'), tog = e.target.closest('[data-toggle]'), del = e.target.closest('[data-del]');
+    try {
+      if (edit) fillForm(items.find((i) => i.id === edit.dataset.edit));
+      if (tog) { const it = items.find((i) => i.id === tog.dataset.toggle); await updateDoc(doc(db, 'rental_items', it.id), { active: it.active === false, updatedAt: Date.now() }); }
+      if (del && confirm('Hapus barang ini? Riwayat sewa lama tetap tersimpan.')) await deleteDoc(doc(db, 'rental_items', del.dataset.del));
+    } catch (err) { console.error(err); $('pageStatus').textContent = `Gagal (${err.code || 'unknown'}).`; }
+  });
+
+  await requireAdmin();
+  onSnapshot(collection(db, 'rental_items'), (snap) => { items = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderList(); },
+    (err) => { console.error(err); $('pageStatus').textContent = `Barang gagal dimuat (${err.code || 'unknown'}).`; });
+</script>
+</body>
+</html>

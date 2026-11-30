@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Chat — Rental Mantan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../marketplace/assets/style.css" />
+    <link rel="stylesheet" href="../marketplace/assets/commerce.css" />
+    <link rel="stylesheet" href="../marketplace/assets/neo.css" />
+    <link rel="stylesheet" href="rental.css" />
+  </head>
+  <body data-page="rental-chat">
+    <header class="topbar">
+      <div class="container nav">
+        <a href="../../index.html" class="brand" aria-label="Home">
+          <span class="brand-mark"><img src="../../image/logo/gamonspace-transparan.png" alt="Gamon Space" width="40" height="40" /></span>
+          <span>Rental Mantan</span>
+        </a>
+        <div class="nav-actions" data-rental-nav></div>
+      </div>
+    </header>
+
+    <main class="container user-layout">
+      <div class="user-shell">
+        <aside class="sidebar">
+          <div class="profile-box">
+            <div class="avatar-lg" data-user-avatar></div>
+            <div>
+              <strong style="display:block; color: var(--primary-strong);" data-user-name>Pengguna</strong>
+              <small class="muted">Pembeli</small>
+            </div>
+          </div>
+
+          <nav aria-label="Sidebar navigasi">
+            <a href="dashboard.html"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">dashboard</span> Dashboard</a>
+            <a href="beli.html"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">shopping_cart</span> Katalog</a>
+            <a href="keranjang.html"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">shopping_bag</span> Keranjang <span data-cart-count hidden>0</span></a>
+            <a href="pesanan.html"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">receipt_long</span> Pesanan Saya</a>
+            <a href="profil.html"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">person</span> Profil</a>
+            <a class="active" href="chat.html"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">chat</span> Chat Admin</a>
+          </nav>
+          <a class="logout-link" href="../../index.html" data-logout-button><span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;">logout</span> Keluar</a>
+        </aside>
+
+        <div class="main-panel">
+          <section class="chat-multi" data-chat-layout data-view="list">
+            <aside class="chat-list-panel" aria-label="Daftar percakapan">
+              <div class="chat-list-head">
+                <strong>Percakapan</strong>
+                <button class="btn btn-soft" type="button" data-chat-new-general>+ Pertanyaan umum</button>
+              </div>
+              <div class="chat-list" data-chat-list aria-live="polite">
+                <p class="chat-list-empty">Memuat percakapan...</p>
+              </div>
+            </aside>
+
+            <div class="chat-conversation">
+              <div class="chat-conv-head">
+                <button class="btn btn-secondary chat-back-btn" type="button" data-chat-back>‹ Daftar</button>
+                <div>
+                  <h3 data-chat-title>Pilih percakapan</h3>
+                  <small data-chat-contact>Rental Mantan · Toko Resmi</small>
+                </div>
+              </div>
+
+              <div class="chat-product-context" data-chat-product-context hidden></div>
+
+              <div class="chat-thread" data-chat-thread>
+                <div class="empty-state">Pilih percakapan di daftar, atau tanyakan produk lewat tombol "Chat admin" di katalog.</div>
+              </div>
+              <p class="muted" data-chat-status role="status" aria-live="polite"></p>
+
+              <form class="chat-composer" data-chat-form>
+                <textarea rows="2" placeholder="Pilih percakapan untuk mulai menulis..." aria-label="Pesan ke Rental Mantan" disabled></textarea>
+                <button class="btn btn-primary" type="submit" disabled>Kirim</button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="../marketplace/assets/app.js"></script>
+  </body>
+</html>

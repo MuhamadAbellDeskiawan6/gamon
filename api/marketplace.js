@@ -1407,13 +1407,14 @@ function signVerifyPayload(payloadB64, secret) {
 }
 
 function normalizeAuthApp(value) {
-  return value === 'jasa' || value === 'splitbill' ? value : 'marketplace';
+  return ['jasa', 'splitbill', 'rental'].includes(value) ? value : 'marketplace';
 }
 
 function authBrand(app) {
   const a = normalizeAuthApp(app);
   if (a === 'jasa') return 'Gamon Jasa';
   if (a === 'splitbill') return 'Gamon Split Bill';
+  if (a === 'rental') return 'Rental Mantan';
   return 'Marketplace Mantan';
 }
 
@@ -1421,6 +1422,7 @@ function authLoginPath(app) {
   const a = normalizeAuthApp(app);
   if (a === 'jasa') return '/user/jasa/masuk.html';
   if (a === 'splitbill') return '/user/splitbill/login.html';
+  if (a === 'rental') return '/user/rental/masuk.html';
   return '/user/marketplace/login.html';
 }
 
@@ -2679,6 +2681,11 @@ export default async function handler(req, res) {
   if (action.startsWith('lc-')) {
     const lc = await import('./lib/lapar-chicken.js');
     return lc.handleLcAction(action, req, res, { requireBuyer, getDokuConfig, createDokuHeaders });
+  }
+
+  if (action.startsWith('rental-')) {
+    const rental = await import('./lib/rental.js');
+    return rental.handleRentalAction(action, req, res, { requireBuyer });
   }
 
   if (action === 'jasa-image') {

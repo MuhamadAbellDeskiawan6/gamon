@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Daftar — Rental Mantan</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../marketplace/assets/style.css" />
+    <link rel="stylesheet" href="../marketplace/assets/neo.css" />
+  </head>
+  <body data-page="rental-register">
+    <div class="auth-shell">
+      <div class="auth-card">
+        <div class="auth-grid">
+          <div class="auth-visual">
+            <div class="stack">
+              <div>
+                <a href="index.html" class="brand" aria-label="Home">
+                  <span class="brand-mark"><img src="../../image/logo/gamonspace-transparan.png" alt="Gamon Space" width="40" height="40" /></span>
+                  <span>Rental Mantan</span>
+                </a>
+              </div>
+
+              <div class="mini-card">
+                <span class="eyebrow">Bergabung sekarang</span>
+                <h2 style="margin-top: 14px; font-size: 2rem;">Daftar untuk belanja di Rental Mantan</h2>
+                <p class="muted" style="margin-top: 10px; line-height: 1.7;">
+                  Daftar akun agar dapat melihat katalog, chat dengan admin toko, dan melakukan pemesanan dengan aman.
+                </p>
+              </div>
+
+              <div class="mini-card">
+                <div class="seller-row">
+                  <span class="seller-meta"><span class="avatar">R</span> Raka</span>
+                  <span class="condition">Anggota baru</span>
+                </div>
+                <p style="margin-top: 12px; color: var(--muted);">Gunakan email aktif. Kami akan mengirim link verifikasi yang harus diklik sebelum akun bisa dipakai.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="auth-form">
+  <div class="head">
+    <h2>Daftar</h2>
+    <a class="btn btn-secondary" href="index.html">Kembali</a>
+  </div>
+
+  <button type="button" class="btn btn-secondary" data-google-auth style="width:100%; display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:6px;">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+    Daftar dengan Google (disarankan)
+  </button>
+  <p class="muted" style="margin:0 0 10px; font-size:0.85rem; text-align:center;">Tanpa email verifikasi, langsung masuk.</p>
+
+  <div style="display:flex; align-items:center; gap:10px; margin:10px 0; color:var(--muted); font-size:0.85rem;">
+    <span style="flex:1; height:1px; background:rgba(148,163,184,.35);"></span>atau daftar dengan email<span style="flex:1; height:1px; background:rgba(148,163,184,.35);"></span>
+  </div>
+
+  <form class="form-grid" data-auth-form>
+    <div class="form-row">
+      <div class="field">
+        <label for="firstName">Nama depan</label>
+        <input id="firstName" name="firstName" type="text" placeholder="Nama depan" required />
+      </div>
+      <div class="field">
+        <label for="lastName">Nama belakang</label>
+        <input id="lastName" name="lastName" type="text" placeholder="Nama belakang" required />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="reg-email">Email aktif</label>
+      <input id="reg-email" name="email" type="email" placeholder="nama@email.com" autocomplete="email" required />
+      <small class="muted">Link verifikasi dikirim ke email ini. Jika tidak ada di Kotak Masuk, cek folder Spam.</small>
+    </div>
+
+    <div class="field">
+      <label for="phone">Nomor HP</label>
+      <input id="phone" name="phone" type="tel" placeholder="08xxxxxxxxxx" required />
+    </div>
+
+    <div class="field">
+      <label for="reg-password">Password</label>
+      <div class="password-field">
+        <input id="reg-password" name="password" type="password" placeholder="Minimal 6 karakter" minlength="6" autocomplete="new-password" required />
+        <button type="button" class="password-toggle" data-password-toggle aria-label="Tampilkan password" title="Tampilkan password"><span class="material-symbols-outlined">visibility</span></button>
+      </div>
+    </div>
+
+    <div class="field" data-auth-message style="display:none; padding: 10px 12px; border-radius: 12px; font-size: 0.95rem; margin-bottom: 8px;"></div>
+
+    <label class="check-row">
+      <input type="checkbox" name="agree" required />
+      Saya setuju dengan syarat dan ketentuan.
+    </label>
+
+    <button class="btn btn-primary" type="submit">Buat akun</button>
+  </form>
+
+  <div class="alt-text">
+    Sudah punya akun? <a href="masuk.html" style="color: var(--primary); font-weight: 700;">Masuk disini</a>
+  </div>
+</div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="../marketplace/assets/app.js"></script>
+  </body>
+</html>

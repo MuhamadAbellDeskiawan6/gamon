@@ -33,7 +33,13 @@
         { section: 'Topup & PPOB' },
 { href: '/admin/topup.html', label: 'Topup Digiflazz', icon: 'bolt' }
     );
-
+menuItems.push(
+        { section: 'Rental Mantan' },
+        { href: '/admin/rental-orders.html', label: 'Sewa Masuk', icon: 'event_available', rentalOrders: true },
+        { href: '/admin/rental-items.html', label: 'Barang Rental', icon: 'inventory_2' },
+        { href: '/admin/rental-chat.html', label: 'Chat Penyewa', icon: 'chat', rentalChat: true }
+    );
+    
     const menuMarkup = menuItems.map((item) => {
         if (item.section) {
             return `<p class="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">${item.section}</p>`;
@@ -44,15 +50,19 @@
         const classes = isActive
             ? 'flex items-center justify-between gap-2 rounded-xl bg-pink-600 px-3 py-2 text-sm font-semibold text-white'
             : 'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100';
-        const badge = item.chat
-            ? '<span data-admin-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-            : item.jasaChat
-                ? '<span data-admin-jasa-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-            : item.orders
-                ? '<span data-admin-orders-unread class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                : item.sell
-                    ? '<span data-admin-sell-pending class="hidden rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                    : '';
+        const badge = item.rentalChat
+            ? '<span data-admin-rental-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+            : item.rentalOrders
+                ? '<span data-admin-rental-orders class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                : item.chat
+                    ? '<span data-admin-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                    : item.jasaChat
+                        ? '<span data-admin-jasa-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                        : item.orders
+                            ? '<span data-admin-orders-unread class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                            : item.sell
+                                ? '<span data-admin-sell-pending class="hidden rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                                : '';
         const icon = item.icon ? `<span class="material-symbols-outlined" style="font-size:20px">${item.icon}</span>` : '';
         return `<a href="${item.href}" class="${classes}"${isActive ? ' aria-current="page"' : ''}><span class="flex items-center gap-2">${icon}<span>${item.label}</span></span>${badge}</a>`;
     }).join('');
@@ -77,7 +87,9 @@
     const jasaChatBadge = document.querySelector('[data-admin-jasa-chat-unread]');
     const ordersBadge = document.querySelector('[data-admin-orders-unread]');
     const sellBadge = document.querySelector('[data-admin-sell-pending]');
-    if (chatBadge || jasaChatBadge || ordersBadge || sellBadge) {
+    const rentalChatBadge = document.querySelector('[data-admin-rental-chat-unread]');
+    const rentalOrdersBadge = document.querySelector('[data-admin-rental-orders]');
+    if (chatBadge || jasaChatBadge || ordersBadge || sellBadge || rentalChatBadge || rentalOrdersBadge) {
         import('/admin/admin-firebase.js').then(async ({ db, requireAdmin }) => {
             const access = await requireAdmin();
             if (!access) return;
@@ -108,6 +120,19 @@
                     ordersBadge.textContent = pending > 99 ? '99+' : String(pending);
                     ordersBadge.classList.toggle('hidden', pending === 0);
                 }, (error) => console.error('[marketplace orders admin] gagal memperbarui badge sidebar:', error)));
+            }if (rentalChatBadge) {
+                unsubs.push(onSnapshot(collection(db, 'rental_chats'), (snapshot) => {
+                    const unread = snapshot.docs.reduce((t, d) => t + Math.max(0, Number(d.data().unreadForAdmin || 0)), 0);
+                    rentalChatBadge.textContent = unread > 99 ? '99+' : String(unread);
+                    rentalChatBadge.classList.toggle('hidden', unread === 0);
+                }, (error) => console.error('[rental chat admin] badge gagal:', error)));
+            }
+            if (rentalOrdersBadge) {
+                unsubs.push(onSnapshot(collection(db, 'rental_orders'), (snapshot) => {
+                    const pending = snapshot.docs.filter((d) => d.data().status === 'awaiting_confirmation').length;
+                    rentalOrdersBadge.textContent = pending > 99 ? '99+' : String(pending);
+                    rentalOrdersBadge.classList.toggle('hidden', pending === 0);
+                }, (error) => console.error('[rental orders admin] badge gagal:', error)));
             }
             if (sellBadge) {
                 // Dihitung di server supaya foto (base64) tidak ikut terunduh hanya untuk badge.

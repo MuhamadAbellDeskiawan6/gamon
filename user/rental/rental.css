@@ -1,0 +1,36 @@
+/* FILE BARU: user/rental/rental.css (melengkapi style.css, commerce.css, neo.css milik marketplace) */
+.rt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.rt-card{display:flex;flex-direction:column;background:#fff;border:2px solid #0b2342;border-radius:16px;box-shadow:4px 4px 0 #0b2342;overflow:hidden;text-decoration:none;color:#0b2342;transition:transform .12s,box-shadow .12s}
+.rt-card:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 #0b2342}
+.rt-card img,.rt-noimg{width:100%;aspect-ratio:4/3;object-fit:cover;border-bottom:2px solid #0b2342;background:#d4e9f5;display:block}
+.rt-noimg{display:grid;place-items:center;font-weight:700}
+.rt-card-body{padding:12px;display:grid;gap:6px}
+.rt-card-body h3{margin:0;font-size:1rem;line-height:1.25}
+.rt-price{font-weight:800}
+.rt-meta{font-size:.82rem;color:#47607c}
+.rt-tag{display:inline-block;width:fit-content;padding:1px 9px;border:2px solid #0b2342;border-radius:999px;background:#ffd66b;font-size:.72rem;font-weight:700}
+.rt-tag.out{background:#ffd3da}
+.rt-filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.rt-chip{padding:8px 14px;border:2px solid #0b2342;border-radius:12px;background:#fff;color:#0b2342;font:600 .9rem inherit;cursor:pointer}
+.rt-chip.is-active{background:#0b2342;color:#fff}
+.rt-search{width:100%;max-width:420px;padding:10px 12px;border:2px solid #0b2342;border-radius:12px;font:inherit}
+.rt-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0 0;padding:0;list-style:none}
+.rt-steps li{border:2px solid #0b2342;border-radius:14px;padding:12px;background:#fff}
+.rt-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.rt-detail{grid-template-columns:1fr}}
+.rt-main{width:100%;border:2px solid #0b2342;border-radius:16px;aspect-ratio:4/3;object-fit:cover;display:block}
+.rt-thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.rt-thumbs button{width:64px;height:64px;padding:0;border:2px solid #0b2342;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer}
+.rt-thumbs img{width:100%;height:100%;object-fit:cover}
+.rt-form{display:grid;gap:12px;margin-top:16px}
+.rt-radio{display:flex;gap:14px;flex-wrap:wrap}
+.rt-radio label{display:flex;gap:6px;align-items:center;font-weight:600}
+.rt-avail{font-weight:600;font-size:.9rem;min-height:1.3em}
+.rt-avail.ok{color:#176035}.rt-avail.no{color:#b91c1c}
+.rt-summary{border:2px dashed #0b2342;border-radius:12px;padding:10px 12px;display:grid;gap:4px;background:#d4e9f5}
+.rt-review{border-bottom:1px dashed #0b2342;padding:10px 0}
+.rt-stars{color:#e9a100;letter-spacing:2px}
+.rt-star-pick{display:flex;gap:4px}
+.rt-star-pick button{border:0;background:none;font-size:1.6rem;color:#b8c4d0;cursor:pointer;padding:0}
+.rt-star-pick button.is-on{color:#e9a100}
+.rt-error{color:#b91c1c;font-weight:600;min-height:1.2em}

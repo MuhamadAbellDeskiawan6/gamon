@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<title>Rental Mantan | Sewa Barang di Banjarmasin</title>
+<meta name="description" content="Sewa barang dengan mudah, bayar tunai (COD) saat serah terima." />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../marketplace/assets/style.css" />
+<link rel="stylesheet" href="../marketplace/assets/commerce.css" />
+<link rel="stylesheet" href="../marketplace/assets/neo.css" />
+<link rel="stylesheet" href="rental.css" />
+</head>
+<body data-page="rental-home">
+<header class="topbar"><div class="container nav">
+  <a href="index.html" class="brand" aria-label="Rental Mantan"><span class="brand-mark"><img src="../../image/logo/gamonspace-transparan.png" alt="Gamon Space" width="40" height="40" /></span><span>Rental Mantan</span></a>
+  <div class="nav-actions" data-rental-nav></div>
+</div></header>
+<main class="container user-layout" style="padding:28px 0 56px;display:flex;flex-direction:column;gap:24px">
+  <section class="panel">
+    <span class="eyebrow">Banjarmasin, Kalimantan Selatan</span>
+    <h1 style="margin-top:12px;font-size:2.2rem">Sewa dulu, beli nanti.</h1>
+    <p class="muted" style="max-width:60ch">Pilih barang, tentukan tanggal, dan bayar tunai saat serah terima. Tiap sewa selesai menambah poin.</p>
+    <ol class="rt-steps">
+      <li><strong>Pilih barang</strong><br><span class="rt-meta">Cek stok di tanggal yang kamu mau.</span></li>
+      <li><strong>Ajukan sewa</strong><br><span class="rt-meta">Admin konfirmasi maksimal 24 jam.</span></li>
+      <li><strong>Serah terima</strong><br><span class="rt-meta">Bayar tunai + jaminan saat barang diterima.</span></li>
+      <li><strong>Kembalikan</strong><br><span class="rt-meta">Jaminan kembali, poin masuk, beri ulasan.</span></li>
+    </ol>
+  </section>
+  <section class="panel" id="katalog">
+    <h2>Barang yang bisa disewa</h2>
+    <div class="rt-filters" data-rental-filters></div>
+    <input class="rt-search" type="search" placeholder="Cari barang..." aria-label="Cari barang" data-rental-search />
+    <div class="rt-grid" style="margin-top:18px" data-rental-grid></div>
+  </section>
+  <!-- Bagian ulasan akan ditambahkan nanti (API sudah siap: rental-public-reviews). -->
+</main>
+<script type="module" src="../marketplace/assets/app.js"></script>
+</body>
+</html>

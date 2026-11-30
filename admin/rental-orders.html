@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sewa Masuk - Admin Gamon</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <style>.material-symbols-outlined{font-family:'Material Symbols Outlined';font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24}</style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+  <div data-admin-sidebar></div>
+  <script src="/admin/partials/sidebar.js"></script>
+  <main class="px-4 py-8 lg:px-8">
+    <h1 class="text-2xl font-bold text-slate-900">Sewa Masuk</h1>
+    <p class="mt-1 mb-5 text-sm text-slate-500">Alur COD: konfirmasi → serah terima (uang tunai + jaminan diterima) → barang kembali (poin otomatis masuk ke penyewa).</p>
+    <p id="pageStatus" class="mb-4 text-sm text-rose-700" role="status"></p>
+
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Perlu konfirmasi</p><p id="stAwait" class="mt-2 text-3xl font-bold text-amber-600">-</p></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Siap serah terima</p><p id="stConf" class="mt-2 text-3xl font-bold text-blue-600">-</p></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Sedang disewa</p><p id="stOn" class="mt-2 text-3xl font-bold text-cyan-700">-</p></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Pendapatan sewa selesai</p><p id="stRev" class="mt-2 text-2xl font-bold text-emerald-700">-</p></div>
+    </div>
+
+    <div class="mb-4 flex flex-wrap gap-2">
+      <select id="statusFilter" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+        <option value="active">Aktif (perlu tindakan)</option><option value="all">Semua</option>
+        <option value="awaiting_confirmation">Menunggu konfirmasi</option><option value="confirmed">Dikonfirmasi</option>
+        <option value="ongoing">Sedang disewa</option><option value="completed">Selesai</option>
+        <option value="cancelled">Dibatalkan</option><option value="expired">Kedaluwarsa</option>
+      </select>
+      <input id="search" type="search" placeholder="Cari kode / nama / barang…" class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+    </div>
+    <div id="list" class="space-y-3"><p class="text-sm text-slate-400">Memuat…</p></div>
+  </main>
+</div>
+<script type="module">
+  import { db, escapeHtml, formatRupiah, requireAdmin } from '/admin/admin-firebase.js';
+  import { collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+  const $ = (id) => document.getElementById(id);
+  const LABEL = { awaiting_confirmation: 'Menunggu konfirmasi', confirmed: 'Dikonfirmasi', ongoing: 'Sedang disewa', completed: 'Selesai', cancelled: 'Dibatalkan', expired: 'Kedaluwarsa' };
+  const COLOR = { awaiting_confirmation: 'bg-amber-100 text-amber-800', confirmed: 'bg-blue-100 text-blue-800', ongoing: 'bg-cyan-100 text-cyan-800', completed: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-slate-100 text-slate-700', expired: 'bg-rose-100 text-rose-800' };
+  const params = new URLSearchParams(location.search);
+  const buyerFilter = params.get('buyerId') || '';
+  let orders = [];
+  const money = (v) => formatRupiah(Math.round(Number(v) || 0));
+  const dstr = (s) => { const d = new Date(`${s}T00:00:00Z`); return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+  const todayWita = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const waLink = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = `62${d.slice(1)}`; return d ? `https://wa.me/${d}` : ''; };
+
+  function actions(o) {
+    const b = (s, label, cls) => `<button data-act="${s}" data-code="${escapeHtml(o.id)}" class="rounded-lg px-3 py-1.5 text-xs font-semibold ${cls}">${label}</button>`;
+    const ok = 'bg-pink-600 text-white hover:bg-pink-500', no = 'border border-rose-200 bg-rose-50 text-rose-700';
+    if (o.status === 'awaiting_confirmation') return b('confirmed', 'Konfirmasi', ok) + b('cancelled', 'Tolak / batalkan', no);
+    if (o.status === 'confirmed') return b('ongoing', 'Serah terima (uang diterima)', ok) + b('cancelled', 'Batalkan', no);
+    if (o.status === 'ongoing') return b('completed', 'Barang kembali (selesai)', ok);
+    return '';
+  }
+
+  function render() {
+    const f = $('statusFilter').value, q = $('search').value.trim().toLowerCase();
+    const list = orders.filter((o) => {
+      if (buyerFilter && o.userId !== buyerFilter) return false;
+      if (f === 'active' && !['awaiting_confirmation', 'confirmed', 'ongoing'].includes(o.status)) return false;
+      if (!['active', 'all'].includes(f) && o.status !== f) return false;
+      return !q || `${o.orderCode} ${o.buyerName} ${o.itemName}`.toLowerCase().includes(q);
+    }).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+
+    $('stAwait').textContent = orders.filter((o) => o.status === 'awaiting_confirmation').length;
+    $('stConf').textContent = orders.filter((o) => o.status === 'confirmed').length;
+    $('stOn').textContent = orders.filter((o) => o.status === 'ongoing').length;
+    $('stRev').textContent = money(orders.filter((o) => o.status === 'completed').reduce((s, o) => s + Number(o.finalAmount || o.totalAmount || 0), 0));
+
+    $('list').innerHTML = list.length ? list.map((o) => {
+      const late = o.status === 'ongoing' && o.returnDate < todayWita();
+      const expired = o.status === 'awaiting_confirmation' && Number(o.confirmExpiresAt || 0) > 0 && Number(o.confirmExpiresAt) <= Date.now();
+      const a = o.address ? [o.address.address, o.address.village, o.address.district, o.address.city].filter(Boolean).join(', ') : '';
+      const wa = waLink(o.buyerPhone);
+      return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div><p class="font-bold text-slate-900">${escapeHtml(o.orderCode || o.id)} · ${escapeHtml(o.itemName || '-')} ×${Number(o.qty) || 1}</p>
+            <p class="text-xs text-slate-500">${escapeHtml(dstr(o.startDate))} → ${escapeHtml(dstr(o.returnDate))} (${Number(o.days) || 0} hari)</p></div>
+          <div class="flex gap-2">${late ? '<span class="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white">Terlambat kembali</span>' : ''}${expired ? '<span class="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700">Lewat 24 jam</span>' : ''}<span class="rounded-full px-2.5 py-1 text-[11px] font-semibold ${COLOR[o.status] || 'bg-slate-100'}">${escapeHtml(LABEL[o.status] || o.status)}</span></div>
+        </div>
+        <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          <p><b>Penyewa:</b> ${escapeHtml(o.buyerName || '-')} · ${wa ? `<a class="text-pink-600 hover:underline" target="_blank" rel="noopener" href="${wa}">${escapeHtml(o.buyerPhone)}</a>` : escapeHtml(o.buyerPhone || '-')}</p>
+          <p><b>Serah terima:</b> ${o.handover === 'delivery' ? `Diantar${a ? `: ${escapeHtml(a)}` : ''} ${o.address?.mapsUrl ? `<a class="text-pink-600 hover:underline" target="_blank" rel="noopener" href="${escapeHtml(o.address.mapsUrl)}">(peta)</a>` : ''}` : 'Ambil di lokasi'}</p>
+          <p><b>Sewa:</b> ${money(o.rentAmount)}${Number(o.deliveryFee) ? ` + antar ${money(o.deliveryFee)}` : ''}${Number(o.extraFee) ? ` + denda ${money(o.extraFee)}` : ''}</p>
+          <p><b>Jaminan:</b> ${money(o.depositAmount)} · <b>Tunai saat serah terima:</b> ${money(o.cashDue)}</p>
+          ${o.note ? `<p class="sm:col-span-2"><b>Catatan:</b> ${escapeHtml(o.note)}</p>` : ''}
+          ${Number(o.pointsEarned) ? `<p class="text-emerald-700 sm:col-span-2">+${Number(o.pointsEarned)} poin sudah diberikan.</p>` : ''}
+        </div>
+        <div class="mt-3 flex flex-wrap items-center gap-2">${actions(o)}<a class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs" href="/admin/rental-chat.html?userId=${encodeURIComponent(o.userId)}">Chat penyewa</a></div>
+      </article>`;
+    }).join('') : '<p class="text-sm text-slate-400">Tidak ada data.</p>';
+  }
+
+  $('list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const code = btn.dataset.code, status = btn.dataset.act;
+    const body = { orderId: code, status };
+    if (status === 'cancelled') { const n = prompt('Alasan pembatalan (opsional, dikirim ke penyewa):'); if (n === null) return; body.note = n; }
+    else if (status === 'completed') {
+      const fee = prompt('Denda keterlambatan / kerusakan (Rp, isi 0 bila tidak ada). Jaminan dianggap dikembalikan:', '0');
+      if (fee === null) return;
+      body.extraFee = Number(String(fee).replace(/\D/g, '')) || 0;
+      const n = prompt('Catatan kondisi barang (opsional):'); if (n === null) return; body.note = n;
+    } else if (!confirm(status === 'confirmed' ? 'Konfirmasi sewa ini?' : 'Pastikan uang tunai sewa + jaminan sudah diterima. Lanjut?')) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/admin/rental-update-order-status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.success) throw new Error(data.message || 'Gagal memperbarui.');
+      $('pageStatus').className = 'mb-4 text-sm text-emerald-700';
+      $('pageStatus').textContent = status === 'completed' ? `Selesai. Poin penyewa +${data.pointsEarned || 0}.` : 'Status diperbarui.';
+    } catch (err) { $('pageStatus').className = 'mb-4 text-sm text-rose-700'; $('pageStatus').textContent = err.message; btn.disabled = false; }
+  });
+  $('statusFilter').addEventListener('change', render);
+  $('search').addEventListener('input', render);
+
+  await requireAdmin();
+  onSnapshot(collection(db, 'rental_orders'), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); },
+    (err) => { console.error(err); $('pageStatus').textContent = `Sewa gagal dimuat (${err.code || 'unknown'}).`; });
+</script>
+</body>
+</html>
