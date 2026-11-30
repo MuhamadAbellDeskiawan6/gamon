@@ -85,10 +85,49 @@
   const fmt = (v) => { const d = String(v ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12); return d ? `Rp ${Number(d).toLocaleString('id-ID')}` : ''; };
   const num = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
   priceInput.addEventListener('input', () => { priceInput.value = fmt(priceInput.value); });
+  // Foto produk disimpan potret 3:4 (600x800).
+  // Rasio mendekati 3:4 -> dipotong tengah. Rasio jauh melenceng -> dimasukkan utuh di atas latar buram.
+  const PHOTO_W = 600, PHOTO_H = 800;
+  async function cropPortraitDataUrl(file) {
+    if (!file.type || !file.type.startsWith('image/')) throw new Error('File bukan gambar.');
+    const src = await fileToDataUrl(file);
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error('Gagal membaca gambar.'));
+      i.src = src;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = PHOTO_W; canvas.height = PHOTO_H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, PHOTO_W, PHOTO_H);
 
+    const target = PHOTO_W / PHOTO_H;
+    const ratio = img.width / img.height;
+    const cover = (w, h) => { // sumber yang dipotong tengah agar memenuhi kanvas
+      let sw = img.width, sh = img.height, sx = 0, sy = 0;
+      if (ratio > target) { sw = img.height * target; sx = (img.width - sw) / 2; }
+      else { sh = img.width / target; sy = (img.height - sh) / 2; }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    };
+
+    if (Math.abs(ratio - target) / target <= 0.25) {
+      cover(PHOTO_W, PHOTO_H);
+    } else {
+      ctx.save();
+      try { ctx.filter = 'blur(18px)'; } catch (e) { /* browser tanpa dukungan filter: lewati blur */ }
+      cover(PHOTO_W, PHOTO_H);
+      ctx.restore();
+      const scale = Math.min(PHOTO_W / img.width, PHOTO_H / img.height);
+      const w = img.width * scale, h = img.height * scale;
+      ctx.drawImage(img, (PHOTO_W - w) / 2, (PHOTO_H - h) / 2, w, h);
+    }
+    return canvas.toDataURL('image/jpeg', 0.78);
+  }
   const photoChars = (list) => list.reduce((s, x) => s + String(x).length, 0);
   function renderPreview() {
-    $('previewList').innerHTML = images.map((src, i) => `<div class="relative h-24 w-24 overflow-hidden rounded-xl border border-slate-200"><img src="${escapeHtml(src)}" class="h-full w-full object-cover" alt="">${i === 0 ? '<span class="absolute bottom-1 left-1 rounded bg-pink-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Utama</span>' : ''}<button type="button" data-rm="${i}" class="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-xs font-bold text-white">×</button></div>`).join('');
+    $('previewList').innerHTML = images.map((src, i) => `<div class="relative h-32 w-24 overflow-hidden rounded-xl border border-slate-200"><img src="${escapeHtml(src)}" class="h-full w-full object-cover" alt="">${i === 0 ? '<span class="absolute bottom-1 left-1 rounded bg-pink-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Utama</span>' : ''}<button type="button" data-rm="${i}" class="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-xs font-bold text-white">×</button></div>`).join('');
     $('previewList').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { images.splice(Number(b.dataset.rm), 1); renderPreview(); $('photoStatus').textContent = `${images.length}/${MAX_PHOTOS} foto`; }));
   }
 
@@ -101,7 +140,7 @@
     const notes = [];
     for (const file of files.slice(0, room)) {
       try {
-        const url = await fileToDataUrl(await prepareImageForUpload(file));
+        const url = await cropPortraitDataUrl(file);
         if (photoChars([...images, url]) > MAX_DOC_CHARS) { notes.push(`"${file.name}" dilewati (total terlalu besar).`); continue; }
         images.push(url);
       } catch (err) { console.error(err); notes.push(`"${file.name}" gagal diproses.`); }

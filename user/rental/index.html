@@ -17,7 +17,7 @@
 <body data-page="rental-home">
 <header class="topbar"><div class="container nav">
   <a href="index.html" class="brand" aria-label="Rental Mantan"><span class="brand-mark"><img src="../../image/logo/gamonspace-transparan.png" alt="Gamon Space" width="40" height="40" /></span><span>Rental Mantan</span></a>
-  <div class="nav-actions" data-rental-nav></div>
+  <div class="nav-actions" data-rental-nav aria-hidden="true"><span class="sk rt-sk-nav"></span><span class="sk rt-sk-nav"></span></div>
 </div></header>
 <main class="container user-layout" style="padding:28px 0 56px;display:flex;flex-direction:column;gap:24px">
   <section class="panel">
@@ -35,8 +35,29 @@
     <h2>Barang yang bisa disewa</h2>
     <div class="rt-filters" data-rental-filters></div>
     <input class="rt-search" type="search" placeholder="Cari barang..." aria-label="Cari barang" data-rental-search />
-    <div class="rt-grid" style="margin-top:18px" data-rental-grid></div>
-  </section>
+    <div class="rt-grid" style="margin-top:18px" data-rental-grid aria-busy="true">
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <div class="rt-sk-card" aria-hidden="true"><span class="sk rt-sk-img"></span><div class="rt-sk-body"><span class="sk rt-sk-pill"></span><span class="sk rt-sk-line"></span><span class="sk rt-sk-line rt-sk-w60"></span></div></div>
+      <p class="rt-sk-hint" role="status">Koneksi lambat, masih memuat data…</p>
+    </div>
+  </section>  <script>
+    // Sesuaikan jumlah skeleton dengan jumlah barang terakhir yang tercatat (sebelum halaman tampil).
+    (function () {
+      try {
+        var n = parseInt(localStorage.getItem('rental_items_count'), 10);
+        if (!(n >= 1)) n = 4;
+        n = Math.min(n, 8);
+        var cards = document.querySelectorAll('[data-rental-grid] .rt-sk-card');
+        for (var i = cards.length - 1; i >= n; i--) cards[i].remove();
+      } catch (e) {}
+    })();
+  </script>
   <!-- Bagian ulasan akan ditambahkan nanti (API sudah siap: rental-public-reviews). -->
 </main>
 <script type="module" src="../marketplace/assets/app.js"></script>

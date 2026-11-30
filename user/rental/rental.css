@@ -120,3 +120,108 @@
 
 .rt-hint { margin: 0; color: var(--mute); font-size: .82rem; line-height: 1.4; }
 .rt-form input[type="date"], .rt-form input[type="time"], .rt-form input[type="number"] { width: 100%; }
+/* ===== FOTO PRODUK POTRET 3:4 (tempel paling bawah) ===== */
+:root { --rt-ratio: 3 / 4; } /* ganti ke 4 / 3 untuk kembali ke landscape */
+
+/* Katalog */
+.rt-card > img,
+.rt-card > .rt-noimg { aspect-ratio: var(--rt-ratio); }
+.rt-card > img { object-fit: cover; background: var(--sky); }
+
+/* Detail barang */
+.rt-main { aspect-ratio: var(--rt-ratio); max-width: 440px; object-fit: cover; }
+.rt-noimg-main { aspect-ratio: var(--rt-ratio); max-width: 440px; min-height: 0; }
+.rt-thumbs { max-width: 440px; }
+
+/* Foto yang rasionya tidak sesuai 3:4: tampil utuh, tidak terpotong */
+.rt-card > img.is-fit,
+.rt-main.is-fit { object-fit: contain; background: var(--sky); }
+/* ===== SEWA SAYA (pesanan.html) ===== */
+.rt-page-title { margin: 10px 0 16px; font-size: 1.6rem; }
+.commerce-error:empty { display: none; }
+[data-rental-orders] { display: grid; gap: 14px; }
+
+/* --- Daftar sewa: kartu ringkas, 2-3 kolom di desktop --- */
+.rt-order-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.rt-order {
+  display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 14px;
+  border: 2px solid var(--ink); border-radius: 16px; background: var(--white);
+  box-shadow: 4px 4px 0 var(--ink); color: var(--ink); text-decoration: none;
+  transition: transform .12s, box-shadow .12s;
+}
+.rt-order:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+.rt-order-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.rt-order-code { font: 800 .95rem/1.25 var(--f-d); overflow-wrap: anywhere; }
+.rt-order-item { font-weight: 700; overflow-wrap: anywhere; }
+.rt-order-meta { color: var(--mute); font-size: .84rem; line-height: 1.4; }
+.rt-order-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 6px; padding-top: 10px; border-top: 2px dashed var(--ink);
+}
+.rt-order-foot small { display: block; color: var(--mute); font-size: .76rem; }
+.rt-order-foot strong { font: 800 1.02rem var(--f-d); }
+.rt-order-go { font-size: .82rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* --- Detail sewa --- */
+.rt-back { align-self: flex-start; width: fit-content; min-height: 36px !important; padding: 5px 12px !important; font-size: .84rem !important; }
+.rt-back .material-symbols-outlined { font-size: 18px; }
+.rt-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.rt-detail-head strong { display: block; font: 800 1.1rem/1.2 var(--f-d); overflow-wrap: anywhere; }
+.rt-detail-head small { display: block; margin-top: 2px; color: var(--mute); }
+
+[data-rental-orders] .order-banner { margin-bottom: 0; padding: 12px 14px; box-shadow: 3px 3px 0 var(--ink); }
+[data-rental-orders] .order-banner h3 { font-size: 1rem; }
+[data-rental-orders] .order-banner p { font-size: .9rem; }
+[data-rental-orders] .order-detail-grid { gap: 14px; align-items: start; }
+[data-rental-orders] .order-detail-grid > div { min-width: 0; }
+[data-rental-orders] .order-detail-card { margin-bottom: 14px; padding: 14px !important; box-shadow: 3px 3px 0 var(--ink) !important; }
+[data-rental-orders] .order-detail-grid > div > .order-detail-card:last-child { margin-bottom: 0; }
+[data-rental-orders] .order-detail-card h3 { margin-bottom: 8px; font-size: .95rem; }
+[data-rental-orders] .order-detail-card p { margin: 0 0 6px; font-size: .92rem; line-height: 1.45; }
+[data-rental-orders] .order-detail-card p:last-child { margin-bottom: 0; }
+[data-rental-orders] .order-sum-row { font-size: .9rem; }
+[data-rental-orders] .order-sum-row.is-total { margin-top: 10px; }
+[data-rental-orders] .order-detail-actions { margin-top: 0; }
+
+@media (max-width: 520px) {
+  .rt-order-list { grid-template-columns: 1fr; }
+}
+
+/* ===== SKELETON LOADING RENTAL ===== */
+.rt-sk-hint {
+  grid-column: 1 / -1; margin: 0; padding: 8px 12px;
+  border: 2px solid var(--ink); border-radius: 10px; background: var(--sun);
+  font-size: .84rem; font-weight: 600;
+  opacity: 0; animation: rt-show .3s 6s forwards; /* muncul setelah 6 detik */
+}
+@keyframes rt-show { to { opacity: 1; } }
+
+/* Kartu katalog */
+.rt-sk-card { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 2px solid var(--ink); border-radius: 16px; background: var(--white); box-shadow: 4px 4px 0 var(--ink); }
+.rt-sk-img { width: 100%; aspect-ratio: var(--rt-ratio, 3 / 4); border-radius: 0; border-bottom: 2px solid var(--ink); }
+.rt-sk-body { display: grid; gap: 8px; padding: 12px; }
+.rt-sk-pill { width: 42%; height: 18px; border-radius: 999px; }
+.rt-sk-line { height: 14px; }
+.rt-sk-w60 { width: 60%; }
+.rt-sk-w40 { width: 40%; }
+
+/* Detail barang */
+.rt-sk-hero { width: 100%; max-width: 440px; aspect-ratio: var(--rt-ratio, 3 / 4); border: 2px solid var(--ink); border-radius: 16px; }
+.rt-sk-stack { display: grid; align-content: start; gap: 12px; }
+.rt-sk-title { height: 28px; width: 70%; }
+.rt-sk-block { height: 90px; border-radius: 14px; }
+
+/* Baris (dashboard, chat, ulasan) */
+.rt-sk-rows { display: grid; gap: 10px; grid-column: 1 / -1; }
+.rt-sk-row { display: flex; align-items: center; gap: 12px; padding: 10px; border: 2px solid var(--ink); border-radius: 12px; background: var(--white); }
+.rt-sk-thumb { width: 44px; height: 44px; flex: none; border-radius: 10px; }
+.rt-sk-row > div { display: grid; flex: 1; gap: 8px; min-width: 0; }
+
+/* Sewa saya */
+.rt-sk-order { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--ink); border-radius: 16px; background: var(--white); box-shadow: 4px 4px 0 var(--ink); }
+.rt-sk-back { width: 130px; height: 36px; border-radius: 12px; }
+.rt-sk-banner { height: 64px; border-radius: 14px; }
+.rt-sk-panel { display: grid; gap: 10px; padding: 14px; border: 2px solid var(--ink); border-radius: 16px; background: var(--white); box-shadow: 3px 3px 0 var(--ink); }
+/* Placeholder tombol navbar saat status login belum diketahui */
+.rt-sk-nav { display: inline-block; width: 88px; height: 40px; border-radius: 12px; }
+@media (max-width: 520px) { .rt-sk-nav { width: 64px; } }
