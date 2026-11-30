@@ -50,7 +50,17 @@
   const dstr = (s) => { const d = new Date(`${s}T00:00:00Z`); return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
   const todayWita = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   const waLink = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = `62${d.slice(1)}`; return d ? `https://wa.me/${d}` : ''; };
-
+  const nowMin = () => Math.floor((Date.now() + 8 * 3600000) / 60000);
+  const periodText = (o) => o.priceUnit === 'hour'
+    ? `${dstr(o.startDate)} ${o.startTime || ''} → ${dstr(o.returnDate)} ${o.returnTime || ''}`
+    : `${dstr(o.startDate)} → ${dstr(o.returnDate)}`;
+  const durText = (o) => o.durationLabel || `${Number(o.days) || 0} hari`;
+  const isLate = (o) => {
+    if (o.status !== 'ongoing') return false;
+    const end = Number.isFinite(o.endMin) ? o.endMin : Math.floor(Date.parse(`${o.returnDate}T00:00:00Z`) / 60000);
+    // hari/minggu: telat jika lewat tanggal kembali; jam: telat jika lewat jam kembali
+    return (o.priceUnit === 'hour' ? end : end + 1440) < nowMin();
+  };
   function actions(o) {
     const b = (s, label, cls) => `<button data-act="${s}" data-code="${escapeHtml(o.id)}" class="rounded-lg px-3 py-1.5 text-xs font-semibold ${cls}">${label}</button>`;
     const ok = 'bg-pink-600 text-white hover:bg-pink-500', no = 'border border-rose-200 bg-rose-50 text-rose-700';
@@ -75,7 +85,7 @@
     $('stRev').textContent = money(orders.filter((o) => o.status === 'completed').reduce((s, o) => s + Number(o.finalAmount || o.totalAmount || 0), 0));
 
     $('list').innerHTML = list.length ? list.map((o) => {
-      const late = o.status === 'ongoing' && o.returnDate < todayWita();
+      const late = isLate(o);
       const expired = o.status === 'awaiting_confirmation' && Number(o.confirmExpiresAt || 0) > 0 && Number(o.confirmExpiresAt) <= Date.now();
       const a = o.address ? [o.address.address, o.address.village, o.address.district, o.address.city].filter(Boolean).join(', ') : '';
       const wa = waLink(o.buyerPhone);
@@ -86,7 +96,7 @@
       return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div><p class="font-bold text-slate-900">${escapeHtml(o.orderCode || o.id)} · ${escapeHtml(o.itemName || '-')} ×${Number(o.qty) || 1}</p>
-            <p class="text-xs text-slate-500">${escapeHtml(dstr(o.startDate))} → ${escapeHtml(dstr(o.returnDate))} (${Number(o.days) || 0} hari)</p></div>
+            <p class="text-xs text-slate-500">${escapeHtml(periodText(o))} (${escapeHtml(durText(o))})</p></div>
           <div class="flex gap-2">${late ? '<span class="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white">Terlambat kembali</span>' : ''}${expired ? '<span class="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700">Lewat 24 jam</span>' : ''}<span class="rounded-full px-2.5 py-1 text-[11px] font-semibold ${COLOR[o.status] || 'bg-slate-100'}">${escapeHtml(LABEL[o.status] || o.status)}</span></div>
         </div>
         <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">

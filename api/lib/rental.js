@@ -8,7 +8,13 @@ import { sendEmail } from './marketplace-orders.js';
 const OWNER_EMAIL = 'muhamadabelldeskiawan@gmail.com';
 const ACTIVE = ['awaiting_confirmation', 'confirmed', 'ongoing'];
 const CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
-const MAX_DAYS = 30;
+const UNITS = {
+  hour: { label: 'jam', max: 72, minutes: 60 },
+  day: { label: 'hari', max: 30, minutes: 1440 },
+  week: { label: 'minggu', max: 8, minutes: 10080 }
+};
+const unitOf = (d) => (UNITS[d?.priceUnit] ? d.priceUnit : 'day');
+const minDurOf = (d) => { const v = Number(d?.minDuration); return Number.isInteger(v) && v >= 1 ? v : 1; };
 const MAX_ADVANCE_DAYS = 90;
 const MAX_ACTIVE_PER_USER = 3;
 const EARN_RATE = 0.01; // 1% dari biaya sewa -> poin (sama dengan POINT_RULES.earnRate marketplace)
@@ -67,28 +73,62 @@ const dayNum = (s) => {
 const dayStr = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
 const todayNum = () => Math.floor((Date.now() + 8 * 3600 * 1000) / 86400000);
 
-function parseRange(body) {
+const nowMin = () => Math.floor((Date.now() + 8 * 3600 * 1000) / 60000);
+const minToDate = (m) => dayStr(Math.floor(m / 1440));
+const minToTime = (m) => {
+  const x = ((m % 1440) + 1440) % 1440;
+  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+};
+const periodText = (o) => (o.priceUnit === 'hour'
+  ? `${o.startDate} ${o.startTime || ''} s/d ${o.returnDate} ${o.returnTime || ''}`.replace(/\s+/g, ' ')
+  : `${o.startDate} s/d ${o.returnDate}`);
+
+// Rentang sewa dalam menit (WITA). Pesanan lama (hanya startDay/endDay) dikonversi otomatis.
+const rangeOf = (o) => {
+  const s = Number.isFinite(o?.startMin) ? o.startMin : Number(o?.startDay) * 1440;
+  const e = Number.isFinite(o?.endMin) ? o.endMin : Number(o?.endDay) * 1440;
+  return Number.isFinite(s) && Number.isFinite(e) ? [s, e] : null;
+};
+
+function parseRange(body, unit = 'day', minDuration = 1) {
+  const u = UNITS[unit] || UNITS.day;
   const s = dayNum(body.startDate);
-  const days = Number(body.days);
+  const duration = Number(body.duration ?? body.days);
   if (!Number.isInteger(s)) throw err(400, 'invalid-date', 'Tanggal mulai tidak valid.');
-  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) throw err(400, 'invalid-days', `Lama sewa harus 1 sampai ${MAX_DAYS} hari.`);
-  const t = todayNum();
-  if (s < t) throw err(400, 'date-past', 'Tanggal mulai tidak boleh sudah lewat.');
-  if (s > t + MAX_ADVANCE_DAYS) throw err(400, 'date-far', `Tanggal mulai maksimal ${MAX_ADVANCE_DAYS} hari dari sekarang.`);
-  return { s, e: s + days, days }; // e = hari kembali (tidak ikut memblokir stok)
+  if (!Number.isInteger(duration) || duration < minDuration || duration > u.max) {
+    throw err(400, 'invalid-duration', `Lama sewa harus ${minDuration} sampai ${u.max} ${u.label}.`);
+  }
+  let startMin = s * 1440;
+  if (unit === 'hour') {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(body.startTime || ''));
+    if (!m) throw err(400, 'invalid-time', 'Jam mulai tidak valid.');
+    startMin += Number(m[1]) * 60 + Number(m[2]);
+    if (startMin < nowMin() - 5) throw err(400, 'date-past', 'Waktu mulai sudah lewat.');
+  } else if (s < todayNum()) {
+    throw err(400, 'date-past', 'Tanggal mulai tidak boleh sudah lewat.');
+  }
+  if (s > todayNum() + MAX_ADVANCE_DAYS) throw err(400, 'date-far', `Tanggal mulai maksimal ${MAX_ADVANCE_DAYS} hari dari sekarang.`);
+  const endMin = startMin + duration * u.minutes;
+  return { startMin, endMin, duration, unit, days: Math.ceil((endMin - startMin) / 1440) };
 }
 
 const isLive = (o, now) => ACTIVE.includes(o.status) &&
   !(o.status === 'awaiting_confirmation' && Number(o.confirmExpiresAt || 0) <= now);
 
-// Jumlah unit terpakai tertinggi pada rentang [s, e).
+// Jumlah unit terpakai tertinggi pada rentang [s, e) dalam menit.
 function peakLoad(orders, s, e, now, exclude = '') {
-  const live = orders.filter((o) => o.orderCode !== exclude && isLive(o, now) &&
-    Number.isInteger(o.startDay) && Number.isInteger(o.endDay) && o.startDay < e && s < o.endDay);
+  const live = [];
+  for (const o of orders) {
+    if (o.orderCode === exclude || !isLive(o, now)) continue;
+    const r = rangeOf(o);
+    if (r && r[0] < e && s < r[1]) live.push({ s: r[0], e: r[1], q: Number(o.qty) || 0 });
+  }
+  const points = new Set([s]);
+  live.forEach((o) => { if (o.s > s && o.s < e) points.add(o.s); });
   let peak = 0;
-  for (let d = s; d < e; d += 1) {
+  for (const p of points) {
     let sum = 0;
-    for (const o of live) if (o.startDay <= d && d < o.endDay) sum += Number(o.qty) || 0;
+    for (const o of live) if (o.s <= p && p < o.e) sum += o.q;
     if (sum > peak) peak = sum;
   }
   return peak;
@@ -143,7 +183,7 @@ async function publicItems(req, res) {
     .filter((d) => d.active !== false)
     .map((d) => ({
       id: d.id, name: clean(d.name, 120), category: clean(d.category, 40) || 'lainnya',
-      pricePerDay: Number(d.pricePerDay) || 0, stock: stockOf(d),
+      pricePerDay: Number(d.pricePerDay) || 0, priceUnit: unitOf(d), minDuration: minDurOf(d), stock: stockOf(d),
       imageUrl: safeImg((Array.isArray(d.images) && d.images[0]) || d.imageUrl),
       ratingSum: Number(d.ratingSum) || 0, ratingCount: Number(d.ratingCount) || 0,
       rentedCount: Number(d.rentedCount) || 0, createdAt: Number(d.createdAt) || 0
@@ -167,24 +207,24 @@ async function publicReviews(req, res) {
 async function check(req, res) {
   const body = req.body || {};
   const itemId = safeId(body.itemId, 'Barang');
-  const { s, e } = parseRange(body);
   const db = getAdminDb();
   const [itemSnap, ordersSnap] = await Promise.all([
     db.collection('rental_items').doc(itemId).get(),
     db.collection('rental_orders').where('itemId', '==', itemId).get()
   ]);
   if (!itemSnap.exists || itemSnap.data().active === false) throw err(404, 'not-found', 'Barang tidak ditemukan.');
-  const stock = stockOf(itemSnap.data());
-  const peak = peakLoad(ordersSnap.docs.map((d) => d.data()), s, e, Date.now());
-  return res.status(200).json({ success: true, stock, available: Math.max(0, stock - peak), deliveryFee: deliveryFee() });
+  const item = itemSnap.data();
+  const unit = unitOf(item);
+  const r = parseRange(body, unit, minDurOf(item));
+  const stock = stockOf(item);
+  const peak = peakLoad(ordersSnap.docs.map((d) => d.data()), r.startMin, r.endMin, Date.now());
+  return res.status(200).json({ success: true, stock, available: Math.max(0, stock - peak), deliveryFee: deliveryFee(), unit });
 }
-
 /* ===================== PEMBELI ===================== */
 async function createOrder(req, res, claims) {
   const db = getAdminDb();
   const body = req.body || {};
   const itemId = safeId(body.itemId, 'Barang');
-  const { s, e, days } = parseRange(body);
   const qty = Number(body.qty);
   if (!Number.isInteger(qty) || qty < 1 || qty > 99) throw err(400, 'invalid-qty', 'Jumlah unit tidak valid.');
   const handover = body.handover === 'delivery' ? 'delivery' : 'pickup';
@@ -209,6 +249,8 @@ async function createOrder(req, res, claims) {
     ]);
     if (!itemSnap.exists || itemSnap.data().active === false) throw err(404, 'not-found', 'Barang tidak tersedia.');
     const item = itemSnap.data();
+    const unit = unitOf(item);
+    const range = parseRange(body, unit, minDurOf(item));
     const stock = stockOf(item);
     const price = Number(item.pricePerDay);
     if (!Number.isSafeInteger(price) || price < 1) throw err(409, 'invalid-price', 'Harga barang belum diatur. Hubungi admin.');
@@ -219,7 +261,6 @@ async function createOrder(req, res, claims) {
     const buyerName = clean(profile.name || claims.name, 120);
     const buyerPhone = clean(profile.phone || profile.shipping?.phone, 40);
     if (!buyerName || !phoneOk(buyerPhone)) throw err(409, 'profile-incomplete', 'Lengkapi nama dan nomor HP/WhatsApp yang valid di Profil.');
-    // Antar: alamat wajib lengkap. Ambil di lokasi: simpan alamat/titik peta bila profil sudah lengkap (opsional), supaya admin bisa langsung klik lokasinya.
     let address = null;
     if (handover === 'delivery') address = readAddress(profile);
     else { try { address = readAddress(profile); } catch (e) { address = null; } }
@@ -227,17 +268,22 @@ async function createOrder(req, res, claims) {
     const activeCount = userOrders.docs.filter((d) => isLive(d.data(), now)).length;
     if (activeCount >= MAX_ACTIVE_PER_USER) throw err(409, 'too-many-active', `Maksimal ${MAX_ACTIVE_PER_USER} sewa aktif. Selesaikan atau batalkan dulu.`);
 
-    const peak = peakLoad(itemOrders.docs.map((d) => d.data()), s, e, now);
-    if (peak + qty > stock) throw err(409, 'not-available', `Pada tanggal itu hanya tersedia ${Math.max(0, stock - peak)} unit.`);
+    const peak = peakLoad(itemOrders.docs.map((d) => d.data()), range.startMin, range.endMin, now);
+    if (peak + qty > stock) throw err(409, 'not-available', `Pada waktu itu hanya tersedia ${Math.max(0, stock - peak)} unit.`);
 
-    const rentAmount = price * qty * days;
-    const depositAmount = 0; // tidak lagi memakai uang jaminan (diganti jaminan identitas)
+    const rentAmount = price * qty * range.duration; // harga per satuan x unit x durasi
+    const depositAmount = 0;
     const fee = handover === 'delivery' ? deliveryFee() : 0;
     const data = {
       orderCode: code, userId: claims.uid,
       buyerName, buyerEmail: clean(claims.email, 180).toLowerCase(), buyerPhone,
       itemId, itemName: clean(item.name, 120), qty, pricePerDay: price,
-      startDate: dayStr(s), returnDate: dayStr(e), startDay: s, endDay: e, days,
+      priceUnit: unit, duration: range.duration, durationLabel: `${range.duration} ${UNITS[unit].label}`,
+      startMin: range.startMin, endMin: range.endMin,
+      startDate: minToDate(range.startMin), returnDate: minToDate(range.endMin),
+      startTime: unit === 'hour' ? minToTime(range.startMin) : '',
+      returnTime: unit === 'hour' ? minToTime(range.endMin) : '',
+      startDay: Math.floor(range.startMin / 1440), endDay: Math.ceil(range.endMin / 1440), days: range.days,
       rentAmount, deliveryFee: fee, totalAmount: rentAmount + fee, depositAmount,
       cashDue: rentAmount + fee + depositAmount,
       handover, ...(address ? { address } : {}), note,
@@ -254,11 +300,11 @@ async function createOrder(req, res, claims) {
   });
 
   const link = `${siteUrl()}/admin/rental-orders.html`;
-    await mail({
+  await mail({
     to: adminMail(),
     subject: `Sewa baru ${code} - ${order.itemName}`,
-    text: `Sewa baru ${code}\nBarang: ${order.itemName} x${qty}\nTanggal: ${order.startDate} s/d ${order.returnDate} (${days} hari)\nPenyewa: ${order.buyerName} (${order.buyerPhone})\nSerah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}\nJaminan identitas: ${order.collateralLabel} (asli)\nTunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}\nAdmin: ${link}`,
-    html: `<p><b>Sewa baru ${esc(code)}</b></p><p>${esc(order.itemName)} x${qty}<br>${esc(order.startDate)} s/d ${esc(order.returnDate)} (${days} hari)<br>Penyewa: ${esc(order.buyerName)} (${esc(order.buyerPhone)})<br>Serah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}<br>Jaminan identitas: ${esc(order.collateralLabel)} (asli)<br>Tunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}</p><p><a href="${esc(link)}">Buka panel sewa</a></p>`
+    text: `Sewa baru ${code}\nBarang: ${order.itemName} x${qty}\nWaktu: ${periodText(order)} (${order.durationLabel})\nPenyewa: ${order.buyerName} (${order.buyerPhone})\nSerah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}\nJaminan identitas: ${order.collateralLabel} (asli)\nTunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}\nAdmin: ${link}`,
+    html: `<p><b>Sewa baru ${esc(code)}</b></p><p>${esc(order.itemName)} x${qty}<br>${esc(periodText(order))} (${esc(order.durationLabel)})<br>Penyewa: ${esc(order.buyerName)} (${esc(order.buyerPhone)})<br>Serah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}<br>Jaminan identitas: ${esc(order.collateralLabel)} (asli)<br>Tunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}</p><p><a href="${esc(link)}">Buka panel sewa</a></p>`
   }, code);
   return res.status(200).json({ success: true, orderId: code, orderCode: code, status: order.status });
 }
@@ -396,7 +442,8 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
       ]);
       if (recheck) {
         const stock = itemSnap.exists ? stockOf(itemSnap.data()) : 0;
-        const peak = peakLoad(othersSnap.docs.map((d) => d.data()), order.startDay, order.endDay, now, code);
+        const [rs, re] = rangeOf(order) || [0, 0];
+        const peak = peakLoad(othersSnap.docs.map((d) => d.data()), rs, re, now, code);
         if (peak + Number(order.qty) > stock) throw err(409, 'not-available', 'Stok pada tanggal itu sudah terisi pesanan lain. Sewa tidak bisa dikonfirmasi.');
       }
       const update = {
@@ -427,7 +474,7 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
 
     if (['confirmed', 'cancelled'].includes(target)) {
       const txt = target === 'confirmed'
-        ? `Sewa ${code} (${out.itemName}) dikonfirmasi. Tanggal ${out.startDate} s/d ${out.returnDate}. Siapkan uang tunai Rp ${Number(out.cashDue || 0).toLocaleString('id-ID')} dan bawa ${out.collateralLabel || 'identitas'} ASLI sebagai jaminan (dikembalikan saat barang kembali).`
+        ? `Sewa ${code} (${out.itemName}) dikonfirmasi. Waktu sewa ${periodText(out)}. Siapkan uang tunai Rp ${Number(out.cashDue || 0).toLocaleString('id-ID')} dan bawa ${out.collateralLabel || 'identitas'} ASLI sebagai jaminan (dikembalikan saat barang kembali).`
         : `Sewa ${code} (${out.itemName}) dibatalkan oleh admin.${note ? ` Catatan: ${note}` : ''}`;
       await mail({ to: out.buyerEmail, subject: `Rental Mantan - ${target === 'confirmed' ? 'sewa dikonfirmasi' : 'sewa dibatalkan'} ${code}`, text: txt, html: `<p>${esc(txt)}</p>` }, code);
     }

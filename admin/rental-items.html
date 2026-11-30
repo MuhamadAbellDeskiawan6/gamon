@@ -25,7 +25,14 @@
           <option value="elektronik">Elektronik</option><option value="kamera">Kamera &amp; Gadget</option><option value="outdoor">Outdoor</option>
           <option value="kendaraan">Kendaraan</option><option value="pesta">Pesta &amp; Acara</option><option value="lainnya">Lainnya</option>
         </select></label>
-      <label class="block"><span class="mb-1 block text-sm font-medium">Harga sewa per hari</span><input id="priceInput" name="pricePerDay" inputmode="numeric" placeholder="Rp 50.000" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Satuan sewa</span>
+        <select name="priceUnit" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+          <option value="day" selected>Per hari</option>
+          <option value="hour">Per jam</option>
+          <option value="week">Per minggu</option>
+        </select></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Harga sewa per satuan (mis. Rp 100.000 per hari)</span><input id="priceInput" name="pricePerDay" inputmode="numeric" placeholder="Rp 100.000" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
+      <label class="block"><span class="mb-1 block text-sm font-medium">Minimal durasi sewa (dalam satuan di atas)</span><input name="minDuration" type="number" min="1" max="72" step="1" value="1" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" /></label>
       <fieldset class="block">
         <legend class="mb-1 block text-sm font-medium">Jaminan identitas yang diterima</legend>
         <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
@@ -115,6 +122,8 @@
     form.elements.name.value = item.name || '';
     form.elements.category.value = item.category || 'lainnya';
     priceInput.value = fmt(item.pricePerDay);
+        form.elements.priceUnit.value = item.priceUnit || 'day';
+    form.elements.minDuration.value = Number(item.minDuration) >= 1 ? Number(item.minDuration) : 1;
     setCollaterals(item.collateralOptions);
     form.elements.stock.value = Number.isInteger(Number(item.stock)) ? Number(item.stock) : 1;
     form.elements.active.checked = item.active !== false;
@@ -132,14 +141,18 @@
     const price = num(priceInput.value);
     const collateralOptions = [...form.querySelectorAll('[name="collateral"]:checked')].map((c) => c.value);
     const stock = Number(form.elements.stock.value);
+    const priceUnit = form.elements.priceUnit.value;
+    const minDuration = Number(form.elements.minDuration.value);
     $('formError').textContent = '';
+    if (!['hour', 'day', 'week'].includes(priceUnit)) { $('formError').textContent = 'Pilih satuan sewa.'; return; }
+    if (!Number.isInteger(minDuration) || minDuration < 1) { $('formError').textContent = 'Minimal durasi harus bilangan bulat minimal 1.'; return; }
     if (!name) { $('formError').textContent = 'Nama barang wajib diisi.'; return; }
     if (price < 1) { $('formError').textContent = 'Harga sewa per hari harus lebih dari Rp 0.'; return; }
     if (!Number.isInteger(stock) || stock < 0) { $('formError').textContent = 'Stok harus bilangan bulat minimal 0.'; return; }
     if (!collateralOptions.length) { $('formError').textContent = 'Pilih minimal 1 jenis jaminan identitas.'; return; }
     if (!images.length) { $('formError').textContent = 'Tambahkan minimal 1 foto.'; return; }
     const data = {
-      name, category: form.elements.category.value, pricePerDay: price, deposit: 0, collateralOptions, stock,
+      name, category: form.elements.category.value, pricePerDay: price, priceUnit, minDuration, deposit: 0, collateralOptions, stock,
       active: form.elements.active.checked, description: form.elements.description.value.trim(),
       images, imageUrl: images[0], updatedAt: Date.now()
     };
@@ -159,7 +172,7 @@
     $('itemList').innerHTML = rows.length ? rows.map((i) => `<div class="flex flex-wrap items-center gap-3 px-5 py-3">
       <img src="${escapeHtml((i.images && i.images[0]) || i.imageUrl || '')}" alt="" class="h-12 w-12 rounded-xl border border-slate-200 object-cover" onerror="this.style.visibility='hidden'">
       <div class="min-w-0 flex-1"><p class="truncate font-semibold text-slate-900">${escapeHtml(i.name || '-')}</p>
-        <p class="text-xs text-slate-500">${escapeHtml(i.category || '-')} · ${escapeHtml(formatRupiah(i.pricePerDay || 0))}/hari · stok ${Number(i.stock ?? 1)} · disewa ${Number(i.rentedCount || 0)}x · ${i.active === false ? 'Nonaktif' : 'Aktif'}</p></div>
+        <p class="text-xs text-slate-500">${escapeHtml(i.category || '-')} · ${escapeHtml(formatRupiah(i.pricePerDay || 0))}/${({ hour: 'jam', week: 'minggu' })[i.priceUnit] || 'hari'} · stok ${Number(i.stock ?? 1)} · disewa ${Number(i.rentedCount || 0)}x · ${i.active === false ? 'Nonaktif' : 'Aktif'}</p></div>
       <button data-edit="${escapeHtml(i.id)}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs">Edit</button>
       <button data-toggle="${escapeHtml(i.id)}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs">${i.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button>
       <button data-del="${escapeHtml(i.id)}" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">Hapus</button></div>`).join('')

@@ -7136,7 +7136,13 @@ function rentalFormatDate(str) {
   return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 const rentalStars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
-
+const RENTAL_UNITS = { hour: { label: 'jam', max: 72 }, day: { label: 'hari', max: 30 }, week: { label: 'minggu', max: 8 } };
+const rentalUnitOf = (o) => (RENTAL_UNITS[o?.priceUnit] ? o.priceUnit : 'day');
+const rentalUnitLabel = (o) => RENTAL_UNITS[rentalUnitOf(o)].label;
+const rentalPeriodText = (o) => (o.priceUnit === 'hour'
+  ? `${rentalFormatDate(o.startDate)} ${o.startTime || ''} → ${rentalFormatDate(o.returnDate)} ${o.returnTime || ''}`
+  : `${rentalFormatDate(o.startDate)} → ${rentalFormatDate(o.returnDate)}`);
+const rentalDurationText = (o) => o.durationLabel || `${Number(o.days) || 0} hari`;
 function renderRentalSidebar() {
   const nav = document.querySelector('.sidebar nav');
   if (!nav) return;
@@ -7212,7 +7218,7 @@ async function renderRentalHome() {
         <div class="rt-card-body">
           <span class="rt-tag ${i.stock <= 0 ? 'out' : ''}">${i.stock <= 0 ? 'Tidak tersedia' : escapeHtml(rentalCategoryLabel(i.category))}</span>
           <h3>${escapeHtml(i.name)}</h3>
-          <div class="rt-price">${formatCurrency(i.pricePerDay)} <span class="rt-meta">/ hari</span></div>
+          <div class="rt-price">${formatCurrency(i.pricePerDay)} <span class="rt-meta">/ ${rentalUnitLabel(i)}</span></div>
           <div class="rt-meta">${rating}${i.rentedCount ? ` · disewa ${i.rentedCount}x` : ''}</div>
         </div></a>`;
     }).join('');
@@ -7265,6 +7271,10 @@ async function renderRentalItem(user) {
   const images = (Array.isArray(item.images) ? item.images : []).map(safeMarketplaceImageUrl).filter(Boolean);
   const price = Number(item.pricePerDay) || 0;
   const stock = Number.isInteger(Number(item.stock)) && Number(item.stock) >= 0 ? Number(item.stock) : 1;
+  const unit = rentalUnitOf(item);
+  const unitLabel = RENTAL_UNITS[unit].label;
+  const maxDur = RENTAL_UNITS[unit].max;
+  const minDur = Math.max(1, Number(item.minDuration) || 1);
   const collateralKeys = rentalCollateralKeys(item);
   const collateralLabels = collateralKeys.map((k) => RENTAL_COLLATERALS[k]);
   const profile = user ? await jasaLoadAccount(user) : null;
@@ -7273,16 +7283,31 @@ async function renderRentalItem(user) {
   const addressOk = profile ? getShippingAddressFromUser(profile).complete : false;
   const profileLink = `profil.html?returnTo=${encodeURIComponent(`item.html?id=${id}`)}`;
   const rating = item.ratingCount ? `${(item.ratingSum / item.ratingCount).toFixed(1)} dari 5 (${item.ratingCount} ulasan)` : 'Belum ada ulasan';
+  const today = rentalTodayWita();
+
+  const dateFields = unit === 'day'
+    ? `<div class="form-row">
+        <div class="field"><label for="rtStart">Tanggal mulai sewa</label><input id="rtStart" name="startDate" type="date" min="${today}" required></div>
+        <div class="field"><label for="rtEnd">Tanggal kembali</label><input id="rtEnd" name="endDate" type="date" min="${today}" required></div>
+      </div>
+      <p class="rt-hint">Hitungan per 24 jam: ambil tanggal 10, kembali tanggal 12 = 2 hari.${minDur > 1 ? ` Minimal sewa ${minDur} hari.` : ''}</p>`
+    : unit === 'hour'
+      ? `<div class="form-row">
+        <div class="field"><label for="rtStart">Tanggal mulai</label><input id="rtStart" name="startDate" type="date" min="${today}" required></div>
+        <div class="field"><label for="rtTime">Jam mulai</label><input id="rtTime" name="startTime" type="time" step="900" value="09:00" required></div>
+      </div>
+      <div class="field"><label for="rtDur">Lama sewa (jam)</label><input id="rtDur" name="duration" type="number" min="${minDur}" max="${maxDur}" value="${minDur}" required></div>`
+      : `<div class="form-row">
+        <div class="field"><label for="rtStart">Tanggal mulai</label><input id="rtStart" name="startDate" type="date" min="${today}" required></div>
+        <div class="field"><label for="rtDur">Lama sewa (minggu)</label><input id="rtDur" name="duration" type="number" min="${minDur}" max="${maxDur}" value="${minDur}" required></div>
+      </div>`;
 
   let formBlock;
   if (stock <= 0) formBlock = '<p class="rt-tag out">Barang sedang tidak tersedia</p>';
   else if (!user) formBlock = '<p class="muted">Masuk dulu untuk mengajukan sewa.</p><a class="btn btn-primary" href="masuk.html">Masuk</a> <a class="btn btn-secondary" href="daftar.html">Daftar</a>';
   else if (!profileOk) formBlock = `<p class="commerce-error">Lengkapi nama dan nomor HP di Profil dulu.</p><a class="btn btn-primary" href="${profileLink}">Lengkapi profil</a>`;
   else formBlock = `<form class="rt-form" data-rt-form novalidate>
-      <div class="form-row">
-        <div class="field"><label for="rtStart">Tanggal ambil</label><input id="rtStart" name="startDate" type="date" min="${rentalTodayWita()}" required></div>
-        <div class="field"><label for="rtDays">Lama sewa (hari)</label><input id="rtDays" name="days" type="number" min="1" max="30" value="1" required></div>
-      </div>
+      ${dateFields}
       <div class="field"><label for="rtQty">Jumlah unit</label><input id="rtQty" name="qty" type="number" min="1" max="${stock}" value="1" required></div>
       <div class="field"><label>Serah terima</label>
         <div class="rt-radio">
@@ -7316,8 +7341,8 @@ async function renderRentalItem(user) {
       <div>
         <span class="eyebrow">${escapeHtml(rentalCategoryLabel(item.category))}</span>
         <h1 style="margin:10px 0;font-size:1.8rem">${escapeHtml(item.name || 'Barang')}</h1>
-        <p class="rt-price" style="font-size:1.4rem">${formatCurrency(price)} <span class="rt-meta">/ hari</span></p>
-        <p class="rt-meta">Jaminan: identitas asli (${escapeHtml(collateralLabels.join(', '))}), dikembalikan saat barang kembali · Stok ${stock} unit · ${rating}</p>
+        <p class="rt-price" style="font-size:1.4rem">${formatCurrency(price)} <span class="rt-meta">/ ${unitLabel}</span></p>
+        <p class="rt-meta">${minDur > 1 ? `Minimal sewa ${minDur} ${unitLabel} · ` : ''}Jaminan: identitas asli (${escapeHtml(collateralLabels.join(', '))}), dikembalikan saat barang kembali · Stok ${stock} unit · ${rating}</p>
         <p style="white-space:pre-line;margin-top:12px">${escapeHtml(item.description || '')}</p>
         ${formBlock}
         <p style="margin-top:12px"><a class="btn btn-secondary" href="chat.html?itemId=${encodeURIComponent(id)}&itemName=${encodeURIComponent(item.name || '')}">Tanya admin</a></p>
@@ -7349,66 +7374,101 @@ async function renderRentalItem(user) {
   let available = null;
   let timer = null;
 
-  const values = () => ({
-    startDate: f.startDate.value, days: Math.trunc(Number(f.days.value)), qty: Math.trunc(Number(f.qty.value)),
-    handover: form.querySelector('[name="handover"]:checked').value,
-    collateral: f.collateral.value, collateralNote: f.collateralNote.value.trim()
-  });
-  const validRange = (v) => v.startDate && v.days >= 1 && v.days <= 30;
+  const addDays = (dateStr, n) => new Date(Date.parse(`${dateStr}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+  const values = () => {
+    const startDate = f.startDate.value;
+    let duration = 0;
+    if (unit === 'day') {
+      const a = Date.parse(`${startDate}T00:00:00Z`);
+      const b = Date.parse(`${f.endDate.value}T00:00:00Z`);
+      duration = Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0;
+    } else {
+      duration = Math.trunc(Number(f.duration.value));
+    }
+    return {
+      startDate, startTime: unit === 'hour' ? f.startTime.value : '', duration,
+      qty: Math.trunc(Number(f.qty.value)),
+      handover: form.querySelector('[name="handover"]:checked').value,
+      collateral: f.collateral.value, collateralNote: f.collateralNote.value.trim()
+    };
+  };
+  const validRange = (v) => v.startDate && v.duration >= minDur && v.duration <= maxDur && (unit !== 'hour' || v.startTime);
   const collateralText = (v) => v.collateral === 'lainnya' ? (v.collateralNote || 'Identitas lain') : (RENTAL_COLLATERALS[v.collateral] || '');
+  const endText = (v) => {
+    if (!v.startDate || !(v.duration > 0)) return '';
+    const startMs = Date.parse(`${v.startDate}T${unit === 'hour' ? (v.startTime || '00:00') : '00:00'}:00Z`);
+    if (!Number.isFinite(startMs)) return '';
+    const addMs = v.duration * (unit === 'hour' ? 3600000 : unit === 'week' ? 7 * 86400000 : 86400000);
+    const d = new Date(startMs + addMs);
+    const date = rentalFormatDate(d.toISOString().slice(0, 10));
+    return unit === 'hour' ? `${date} ${d.toISOString().slice(11, 16)}` : date;
+  };
+
+  // Tanggal kembali otomatis mengikuti tanggal mulai + minimal durasi.
+  const syncEndDate = (force) => {
+    if (unit !== 'day' || !f.startDate.value) return;
+    const minEnd = addDays(f.startDate.value, minDur);
+    f.endDate.min = minEnd;
+    if (force || !f.endDate.value || f.endDate.value < minEnd) f.endDate.value = minEnd;
+  };
 
   const recalc = () => {
     const v = values();
     if (addrHint) addrHint.hidden = v.handover !== 'delivery';
     f.collateralNote.hidden = v.collateral !== 'lainnya';
-    const days = v.days >= 1 ? v.days : 0;
+    const dur = v.duration >= 1 ? v.duration : 0;
     const qty = v.qty >= 1 ? v.qty : 0;
-    const rent = price * qty * days;
+    const rent = price * qty * dur;
     const delivery = v.handover === 'delivery' ? fee : 0;
     const row = (a, b, strong) => `<div class="order-sum-row ${strong ? 'is-total' : ''}"><span>${a}</span><span>${b}</span></div>`;
     const cText = collateralText(v);
-    summaryEl.innerHTML = row(`Sewa ${qty} unit × ${days} hari`, formatCurrency(rent))
+    const until = endText(v);
+    summaryEl.innerHTML = row(`${formatCurrency(price)} × ${qty} unit × ${dur} ${unitLabel}`, formatCurrency(rent))
       + (v.handover === 'delivery' ? row('Ongkos antar', 'Gratis') : '')
-      + row('Tunai saat serah terima', formatCurrency(rent + delivery), true)
+      + row('Total tunai saat serah terima', formatCurrency(rent + delivery), true)
       + (cText ? row('Jaminan identitas (dipegang admin)', escapeHtml(cText)) : '')
-      + (v.startDate && days ? `<small class="muted">Kembali: ${rentalFormatDate(new Date(Date.parse(`${v.startDate}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10))}</small>` : '');
+      + (until ? `<small class="muted">Kembali paling lambat: ${escapeHtml(until)}</small>` : '');
   };
 
   const checkAvail = () => {
     clearTimeout(timer);
     const v = values();
     available = null;
-    if (!validRange(v)) { availEl.textContent = ''; return; }
+    if (!validRange(v)) { availEl.className = 'rt-avail'; availEl.textContent = ''; return; }
     availEl.className = 'rt-avail';
     availEl.textContent = 'Memeriksa ketersediaan…';
     timer = setTimeout(async () => {
       try {
-        const r = await fetch('/api/marketplace?action=rental-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: id, startDate: v.startDate, days: v.days }) });
+        const r = await fetch('/api/marketplace?action=rental-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: id, startDate: v.startDate, startTime: v.startTime, duration: v.duration }) });
         const data = await r.json();
         if (!r.ok || !data.success) throw new Error(data.message || 'Gagal memeriksa.');
         available = data.available; fee = Number(data.deliveryFee) || 0;
         availEl.className = `rt-avail ${available > 0 ? 'ok' : 'no'}`;
-        availEl.textContent = available > 0 ? `Tersedia ${available} unit pada tanggal itu.` : 'Tidak tersedia pada tanggal itu. Coba tanggal lain.';
+        availEl.textContent = available > 0 ? `Tersedia ${available} unit pada waktu itu.` : 'Tidak tersedia pada waktu itu. Coba waktu lain.';
         recalc();
       } catch (error) { availEl.className = 'rt-avail no'; availEl.textContent = error.message; }
     }, 350);
   };
 
+  f.startDate.addEventListener('change', () => { syncEndDate(true); recalc(); checkAvail(); });
   form.addEventListener('input', () => { recalc(); checkAvail(); });
-  form.addEventListener('change', () => { recalc(); checkAvail(); });
+  form.addEventListener('change', () => { syncEndDate(false); recalc(); checkAvail(); });
   recalc();
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     errorEl.textContent = '';
     const v = values();
-    if (!v.startDate) { errorEl.textContent = 'Pilih tanggal ambil.'; return; }
-    if (!(v.days >= 1 && v.days <= 30)) { errorEl.textContent = 'Lama sewa harus 1 sampai 30 hari.'; return; }
+    if (!v.startDate) { errorEl.textContent = 'Pilih tanggal mulai sewa.'; return; }
+    if (unit === 'hour' && !v.startTime) { errorEl.textContent = 'Pilih jam mulai.'; return; }
+    if (unit === 'day' && !f.endDate.value) { errorEl.textContent = 'Pilih tanggal kembali.'; return; }
+    if (!(v.duration >= minDur && v.duration <= maxDur)) { errorEl.textContent = `Lama sewa harus ${minDur} sampai ${maxDur} ${unitLabel}.`; return; }
     if (!(v.qty >= 1 && v.qty <= stock)) { errorEl.textContent = `Jumlah unit harus 1 sampai ${stock}.`; return; }
     if (!v.collateral || !collateralKeys.includes(v.collateral)) { errorEl.textContent = 'Pilih jenis jaminan identitas.'; return; }
     if (v.collateral === 'lainnya' && v.collateralNote.length < 3) { errorEl.textContent = 'Sebutkan jenis identitas yang dijadikan jaminan.'; return; }
     if (v.handover === 'delivery' && !addressOk) { errorEl.textContent = 'Lengkapi alamat dan titik peta di Profil untuk layanan antar.'; return; }
-    if (available !== null && v.qty > available) { errorEl.textContent = 'Jumlah melebihi unit yang tersedia pada tanggal itu.'; return; }
+    if (available !== null && v.qty > available) { errorEl.textContent = 'Jumlah melebihi unit yang tersedia pada waktu itu.'; return; }
     setButtonLoading(submitBtn, true, 'Mengirim…');
     try {
       const result = await jasaRequest('rental-create-order', { itemId: id, ...v, note: f.note.value }, user);
@@ -7468,7 +7528,7 @@ async function renderRentalDashboard(user) {
     const list = [...orders].sort((a, b) => getCreatedAtMs(b.createdAt) - getCreatedAtMs(a.createdAt)).slice(0, 5);
     recent.innerHTML = list.length ? list.map((o) => {
       const [label, cls] = RENTAL_STATUS[o.status] || [o.status, ''];
-      return `<a class="commerce-panel" style="display:block;margin-bottom:10px;text-decoration:none;color:inherit" href="pesanan.html?orderId=${encodeURIComponent(o.id)}"><strong>${escapeHtml(o.itemName || 'Barang')}</strong> × ${Number(o.qty) || 1} <span class="commerce-status ${cls}">${label}</span><p class="muted">${escapeHtml(rentalFormatDate(o.startDate))} → ${escapeHtml(rentalFormatDate(o.returnDate))}</p></a>`;
+      return `<a class="commerce-panel" style="display:block;margin-bottom:10px;text-decoration:none;color:inherit" href="pesanan.html?orderId=${encodeURIComponent(o.id)}"><strong>${escapeHtml(o.itemName || 'Barang')}</strong> × ${Number(o.qty) || 1} <span class="commerce-status ${cls}">${label}</span><p class="muted">${escapeHtml(rentalPeriodText(o))}</p></a>`;
     }).join('') : '<p class="muted">Belum ada sewa. <a href="index.html">Lihat katalog</a>.</p>';
   }
 }
@@ -7483,7 +7543,7 @@ async function renderRentalOrders(user) {
   let orders = [];
   let draftRating = 0;
 
-  const period = (o) => `${rentalFormatDate(o.startDate)} → ${rentalFormatDate(o.returnDate)} (${o.days} hari)`;
+  const period = (o) => `${rentalPeriodText(o)} (${rentalDurationText(o)})`;
   const badge = (o) => { const [label, cls] = RENTAL_STATUS[o.status] || [o.status || '-', '']; return `<span class="commerce-status ${cls}">${escapeHtml(label)}</span>`; };
 
   const renderList = () => {
@@ -7521,7 +7581,7 @@ async function renderRentalOrders(user) {
         <section class="order-detail-card"><h3>Barang</h3>
           <p><a href="item.html?id=${encodeURIComponent(o.itemId)}">${escapeHtml(o.itemName || 'Barang')}</a> × ${Number(o.qty) || 1}</p>
           <p class="muted">${escapeHtml(period(o))}</p>
-          <div class="order-sum-row"><span>Sewa (${formatCurrency(o.pricePerDay)} × ${Number(o.qty) || 1} × ${o.days} hari)</span><span>${formatCurrency(o.rentAmount || 0)}</span></div>
+          <div class="order-sum-row"><span>Sewa (${formatCurrency(o.pricePerDay)} × ${Number(o.qty) || 1} × ${escapeHtml(rentalDurationText(o))})</span><span>${formatCurrency(o.rentAmount || 0)}</span></div>
           ${Number(o.deliveryFee) ? `<div class="order-sum-row"><span>Ongkos antar</span><span>${formatCurrency(o.deliveryFee)}</span></div>` : ''}
           ${Number(o.extraFee) ? `<div class="order-sum-row"><span>Denda / biaya tambahan</span><span>${formatCurrency(o.extraFee)}</span></div>` : ''}
           ${Number(o.depositAmount) ? `<div class="order-sum-row"><span>Jaminan ${o.depositReturned ? '(sudah dikembalikan)' : '(dikembalikan saat barang kembali)'}</span><span>${formatCurrency(o.depositAmount)}</span></div>` : ''}
