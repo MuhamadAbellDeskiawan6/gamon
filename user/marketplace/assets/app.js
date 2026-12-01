@@ -2856,21 +2856,27 @@ async function renderCartPage() {
     return Number.isInteger(value) && value >= 0 ? value : 0;
   };
 
+    const redeemRules = () => ({
+    min: Number(pointsInfo?.rules?.minRedeem) || 1000,
+    pct: Number(pointsInfo?.rules?.maxRedeemPercent) || 50
+  });
+
   function updatePointsUi() {
-    const maxUsable = Math.min(pointsBalance, Math.floor(lastCartSubtotal * 0.5));
+    const { min, pct } = redeemRules();
+    const maxUsable = Math.min(pointsBalance, Math.floor(lastCartSubtotal * pct / 100));
     if (pointsHint) {
       pointsHint.textContent = !pointsInfo
         ? 'Poin tidak dapat dimuat.'
-        : maxUsable < 1000
-          ? `Saldo ${pointsBalance} poin. Minimal 1.000 poin.`
+        : maxUsable < min
+          ? `Saldo ${pointsBalance} poin. Minimal ${min.toLocaleString('id-ID')} poin.`
           : `Saldo ${pointsBalance} poin. Maksimal ${maxUsable} poin.`;
     }
     if (pointsInput) {
       pointsInput.max = String(maxUsable);
-      pointsInput.disabled = !pointsInfo || maxUsable < 1000 || checkoutInFlight;
-      if (maxUsable < 1000 && pointsInput.value !== '0') pointsInput.value = '0';
+      pointsInput.disabled = !pointsInfo || maxUsable < min || checkoutInFlight;
+      if (maxUsable < min && pointsInput.value !== '0') pointsInput.value = '0';
     }
-    if (pointsMaxButton) pointsMaxButton.disabled = !pointsInfo || maxUsable < 1000 || checkoutInFlight;
+    if (pointsMaxButton) pointsMaxButton.disabled = !pointsInfo || maxUsable < min || checkoutInFlight;
     return maxUsable;
   }
 
@@ -3050,7 +3056,7 @@ async function renderCartPage() {
   });
   pointsMaxButton?.addEventListener('click', () => {
     const maxUsable = updatePointsUi();
-    if (pointsInput && maxUsable >= 1000) pointsInput.value = String(maxUsable);
+    if (pointsInput && maxUsable >= redeemRules().min) pointsInput.value = String(maxUsable);
     updateCodOption();
     updateCartTotal();
   });
@@ -3783,7 +3789,19 @@ function bindMobileSidebar() {
 function updateSidebarProfile() {
   hydrateUserProfileUI();
 }
-
+function showPointsPromo(points) {
+  const multiplier = Number(points?.rules?.activeMultiplier || 1);
+  const card = document.querySelector('[data-points-balance]')?.closest('.stat-card');
+  if (!card) return;
+  card.querySelector('[data-points-promo]')?.remove();
+  if (multiplier <= 1) return;
+  const tag = document.createElement('div');
+  tag.setAttribute('data-points-promo', '');
+  tag.className = 'delta';
+  tag.style.fontWeight = '700';
+  tag.textContent = `🔥 ${points.rules.promoLabel || `Poin ${multiplier}x`} (belanja & sewa)`;
+  card.appendChild(tag);
+}
 async function renderDashboard() {
   const user = requireAuth();
   if (!user) return;
@@ -3816,6 +3834,7 @@ async function renderDashboard() {
   if (pointsBalanceEl) pointsBalanceEl.textContent = String(points?.balance || 0);
   const pointsStreakEl = document.querySelector('[data-points-streak]');
   if (pointsStreakEl) pointsStreakEl.textContent = String(points?.streak || 0);
+    showPointsPromo(points);
   const pointsCheckinButton = document.querySelector('[data-points-checkin]');
   if (pointsCheckinButton) {
     pointsCheckinButton.disabled = !points || Boolean(points.checkedInToday);
@@ -7565,7 +7584,7 @@ async function renderRentalDashboard(user) {
   set('active', orders.filter((o) => ['confirmed', 'ongoing'].includes(o.status)).length);
   set('done', orders.filter((o) => o.status === 'completed').length);
   set('chat', unread);
-
+  showPointsPromo(points);
   const balanceEl = document.querySelector('[data-points-balance]');
   const streakEl = document.querySelector('[data-points-streak]');
   if (balanceEl) balanceEl.textContent = String(points?.balance || 0);

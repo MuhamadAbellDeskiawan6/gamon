@@ -3,6 +3,7 @@ import { verifyAdminSession } from '../lib/admin-session.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { releaseExpiredReservations, sendEmail, updateMarketplaceOrderStatus } from '../lib/marketplace-orders.js';
 import { createJasaDokuPayment, getDokuConfig } from '../marketplace.js';
+import { getPointRules, sanitizePointRules, activeMultiplier, resetPointRulesCache } from '../lib/points.js';
 import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
@@ -2662,6 +2663,196 @@ const adminMethods = { 'qrbaju-list': 'GET', 'qrbaju-generate': 'POST', 'qrbaju-
     }
 }
 
+/* =====================================================================
+ * KELOLA POIN (marketplace_points/{uid} + sub-koleksi history)
+ * ===================================================================== */
+function pointsText(value, max) {
+    return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+}
+
+async function handlePointsOverview(req, res) {
+    if (req.method !== 'GET') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const authResult = await requireAdmin(req, res);
+    if (!authResult) return;
+    try {
+        const db = getAdminDb();
+        const HISTORY_CAP = 5000;
+        const [pointsSnap, historySnap, rules] = await Promise.all([
+            db.collection('marketplace_points').get(),
+            db.collectionGroup('history').limit(HISTORY_CAP).get(),
+            getPointRules({ fresh: true })
+        ]);
+
+        const users = pointsSnap.docs.map((d) => {
+            const p = d.data() || {};
+            return {
+                uid: d.id,
+                balance: Number(p.balance) || 0,
+                totalEarned: Number(p.totalEarned) || 0,
+                streak: Number(p.streak) || 0,
+                lastCheckinDate: String(p.lastCheckinDate || '')
+            };
+        });
+
+        const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        const byType = {};
+        const last30 = { issued: 0, redeemed: 0 };
+        let redeemedAll = 0;
+        const entries = [];
+        historySnap.docs.forEach((d) => {
+            if (d.ref.parent.parent?.parent?.id !== 'marketplace_points') return;
+            const h = d.data() || {};
+            const amount = Number(h.amount) || 0;
+            const type = String(h.type || 'lainnya');
+            const createdAt = Number(h.createdAt) || 0;
+            const slot = (byType[type] = byType[type] || { count: 0, sum: 0 });
+            slot.count += 1;
+            slot.sum += amount;
+            if (type === 'redeem') redeemedAll += Math.abs(amount);
+            if (createdAt >= since) {
+                if (amount > 0 && type !== 'refund') last30.issued += amount;
+                if (type === 'redeem') last30.redeemed += Math.abs(amount);
+            }
+            entries.push({
+                uid: d.ref.parent.parent.id, type, amount, createdAt,
+                orderId: String(h.orderId || ''), note: pointsText(h.note, 200), by: pointsText(h.by, 120)
+            });
+        });
+        entries.sort((a, b) => b.createdAt - a.createdAt);
+        const recent = entries.slice(0, 100);
+
+        users.sort((a, b) => b.balance - a.balance);
+        const topUsers = users.slice(0, 200);
+
+        const uids = [...new Set([...topUsers.map((u) => u.uid), ...recent.map((r) => r.uid)])]
+            .filter((id) => id && !id.includes('/')).slice(0, 300);
+        const names = new Map();
+        if (uids.length) {
+            const profiles = await db.getAll(...uids.map((id) => db.collection('marketplace_users').doc(id)), { fieldMask: ['name', 'email'] });
+            profiles.forEach((p) => { if (p.exists) names.set(p.id, p.data() || {}); });
+        }
+        const withName = (item) => ({ ...item, name: names.get(item.uid)?.name || '-', email: names.get(item.uid)?.email || '' });
+
+        return res.status(200).json({
+            success: true,
+            rules,
+            activeMultiplier: activeMultiplier(rules),
+            summary: {
+                usersWithPoints: users.filter((u) => u.balance > 0).length,
+                totalAccounts: users.length,
+                outstanding: users.reduce((s, u) => s + u.balance, 0),
+                totalEarned: users.reduce((s, u) => s + u.totalEarned, 0),
+                redeemedAll,
+                last30,
+                byType,
+                truncated: historySnap.size >= HISTORY_CAP
+            },
+            users: topUsers.map(withName),
+            recent: recent.map(withName)
+        });
+    } catch (error) {
+        console.error('[points admin] overview gagal:', error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+}
+
+async function handlePointsUser(req, res) {
+    if (req.method !== 'GET') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const authResult = await requireAdmin(req, res);
+    if (!authResult) return;
+    const q = pointsText(req.query?.q, 200);
+    if (!q) return res.status(400).json({ success: false, message: 'Isi email atau UID pengguna.' });
+    try {
+        const db = getAdminDb();
+        let uid = '';
+        let profile = null;
+        if (q.includes('@')) {
+            const found = await db.collection('marketplace_users').where('email', '==', q.toLowerCase()).limit(1).get();
+            if (!found.empty) { uid = found.docs[0].id; profile = found.docs[0].data() || {}; }
+        } else if (!q.includes('/')) {
+            const snap = await db.collection('marketplace_users').doc(q).get();
+            if (snap.exists) { uid = snap.id; profile = snap.data() || {}; }
+        }
+        if (!uid) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
+
+        const pointsRef = db.collection('marketplace_points').doc(uid);
+        const [pointsSnap, historySnap] = await Promise.all([
+            pointsRef.get(),
+            pointsRef.collection('history').orderBy('createdAt', 'desc').limit(50).get()
+        ]);
+        const p = pointsSnap.exists ? pointsSnap.data() || {} : {};
+        return res.status(200).json({
+            success: true,
+            user: { uid, name: profile.name || '-', email: profile.email || '', phone: profile.phone || '' },
+            points: {
+                balance: Number(p.balance) || 0,
+                totalEarned: Number(p.totalEarned) || 0,
+                streak: Number(p.streak) || 0,
+                lastCheckinDate: String(p.lastCheckinDate || '')
+            },
+            history: historySnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+}
+
+async function handlePointsAdjust(req, res) {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const authResult = await requireAdmin(req, res);
+    if (!authResult) return;
+    const uid = pointsText(req.body?.uid, 200);
+    const amount = Number(req.body?.amount);
+    const note = pointsText(req.body?.note, 200);
+    if (!uid || uid.includes('/')) return res.status(400).json({ success: false, message: 'UID tidak valid.' });
+    if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1000000) {
+        return res.status(400).json({ success: false, message: 'Jumlah poin harus bilangan bulat bukan 0 (maksimal 1.000.000).' });
+    }
+    if (note.length < 3) return res.status(400).json({ success: false, message: 'Catatan alasan wajib diisi (minimal 3 huruf).' });
+
+    try {
+        const db = getAdminDb();
+        const userSnap = await db.collection('marketplace_users').doc(uid).get();
+        if (!userSnap.exists) return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
+        const pointsRef = db.collection('marketplace_points').doc(uid);
+        const historyRef = pointsRef.collection('history').doc();
+        const by = authResult.claims?.email || OWNER_EMAIL;
+        const result = await db.runTransaction(async (tx) => {
+            const snap = await tx.get(pointsRef);
+            const p = snap.exists ? snap.data() || {} : {};
+            const balance = Number.isSafeInteger(p.balance) && p.balance >= 0 ? p.balance : 0;
+            const totalEarned = Number.isSafeInteger(p.totalEarned) && p.totalEarned >= 0 ? p.totalEarned : 0;
+            const next = balance + amount;
+            if (next < 0) throw Object.assign(new Error(`Saldo tidak cukup. Saldo saat ini ${balance} poin.`), { statusCode: 409 });
+            const now = Date.now();
+            tx.set(pointsRef, { balance: next, totalEarned: amount > 0 ? totalEarned + amount : totalEarned, updatedAt: now }, { merge: true });
+            tx.create(historyRef, { type: 'adjust', amount, note, by, createdAt: now });
+            return { balance: next };
+        });
+        return res.status(200).json({ success: true, ...result, message: 'Poin berhasil disesuaikan.' });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ success: false, message: error.message });
+    }
+}
+
+async function handlePointsSaveRules(req, res) {
+    if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+    const authResult = await requireAdmin(req, res);
+    if (!authResult) return;
+    try {
+        const rules = sanitizePointRules(req.body || {});
+        await getAdminDb().collection('marketplace_settings').doc('points_rules').set({
+            ...rules,
+            updatedAt: Date.now(),
+            updatedBy: authResult.claims?.email || OWNER_EMAIL
+        });
+        resetPointRulesCache();
+        return res.status(200).json({ success: true, rules, message: 'Aturan poin tersimpan.' });
+    } catch (error) {
+        return res.status(error.statusCode || 500).json({ success: false, message: error.message });
+    }
+}
+
 export default async function handler(req, res) {
     const action = String(req?.query?.action || '').toLowerCase();
 
@@ -2735,7 +2926,14 @@ export default async function handler(req, res) {
         case 'notify-marketplace-chat-reply':
             return handleNotifyMarketplaceChatReply(req, res);
         case 'notify-jasa-chat-reply':
-            return handleNotifyJasaChatReply(req, res);
+            return handleNotifyJasaChatReply(req, res);        case 'points-overview':
+            return handlePointsOverview(req, res);
+        case 'points-user':
+            return handlePointsUser(req, res);
+        case 'points-adjust':
+            return handlePointsAdjust(req, res);
+        case 'points-save-rules':
+            return handlePointsSaveRules(req, res);
         case 'qrbaju-view':
         case 'qrbaju-manage-get':
         case 'qrbaju-manage-save':

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
 import { getAdminDb } from './firebase-admin.js';
+import { getPointRules, calcEarn } from './points.js';
 
 const DEFAULT_ADMIN_EMAIL = 'muhamadabelldeskiawan@gmail.com';
 const DEFAULT_SITE_URL = 'https://gamon-tawing.vercel.app';
@@ -776,6 +777,7 @@ export async function updateMarketplaceOrderStatus({
   if (!orderSnapshot.exists) throw makeError('Pesanan tidak ditemukan.', 'not-found');
   const order = orderSnapshot.data() || {};
   const current = String(order.status || '');
+    const pointRules = await getPointRules();
   const next = String(status || '');
   if (order.paymentMethod === 'COD') {
     const codTransitions = {
@@ -857,7 +859,7 @@ if (codFailed && (next !== 'cancelled' || !['awaiting_confirmation', 'processing
       }
       if (shouldAwardPoints && pointsRef) {
         const points = pointsSnapshot?.exists ? pointsSnapshot.data() || {} : {};
-        const earn = Math.floor(Math.max(0, Number(currentOrder.subtotal) || 0) * 0.01);
+        const earn = calcEarn(currentOrder.subtotal, pointRules);
         const balance = Number.isSafeInteger(points.balance) && points.balance >= 0 ? points.balance : 0;
         const totalEarned = Number.isSafeInteger(points.totalEarned) && points.totalEarned >= 0 ? points.totalEarned : 0;
         transaction.set(pointsRef, {

@@ -9,7 +9,8 @@
         { href: '/admin/dashboard.html', label: 'Dashboard', icon: 'dashboard' },
         { href: '/admin/match-confirm.html', label: 'Kelola Match Confirm', icon: 'favorite' },
         { href: '/admin/ldr-frames.html', label: 'Frame Foto LDR', icon: 'photo_library' },
-        { section: 'Marketplace Mantan' },
+               { section: 'Poin Gamon' },
+        { href: '/admin/points.html', label: 'Kelola Poin', icon: 'stars' }, { section: 'Marketplace Mantan' },
         { href: '/admin/marketplace.html', label: 'Ringkasan Marketplace', icon: 'storefront' },
         {
             href: '/admin/marketplace-products.html',

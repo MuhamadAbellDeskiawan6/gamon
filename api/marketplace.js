@@ -5,6 +5,7 @@ import dns from 'dns/promises';
 import { getAdminAuth, getAdminDb } from './lib/firebase-admin.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { applyMarketplacePayment, notifyAdminNewCodOrder, reconcilePaidOrdersStock, releaseExpiredReservations, releaseOrderStock, sendEmail, syncPaidOrdersCart } from './lib/marketplace-orders.js';
+import { getPointRules, calcEarn, activeMultiplier } from './lib/points.js';
 
 const PAYMENT_WINDOW_MS = 60 * 60 * 1000;
 const COD_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -402,6 +403,7 @@ async function createPendingOrder(claims, requestedMethod = 'DOKU', pointsToUse 
   const profileRef = db.collection('marketplace_users').doc(userId);
   const pointsRef = db.collection('marketplace_points').doc(userId);
   const userOrdersQuery = db.collection('marketplace_orders').where('userId', '==', userId);
+  const pointRules = await getPointRules();
 
   return db.runTransaction(async (transaction) => {
     const [cartSnapshot, profileSnapshot, orderSnapshot, pointsSnapshot, userOrdersSnapshot] = await Promise.all([
@@ -528,9 +530,9 @@ async function createPendingOrder(claims, requestedMethod = 'DOKU', pointsToUse 
     const pointBalance = Number.isSafeInteger(pointsSnapshot.data()?.balance) && pointsSnapshot.data().balance >= 0
       ? pointsSnapshot.data().balance
       : 0;
-    const maxRedeem = Math.floor(subtotal * POINT_RULES.maxRedeemPercent / 100);
+    const maxRedeem = Math.floor(subtotal * pointRules.maxRedeemPercent / 100);
     if (!Number.isInteger(pointsToUse) || pointsToUse < 0 ||
-      (pointsToUse > 0 && pointsToUse < POINT_RULES.minRedeem) ||
+      (pointsToUse > 0 && pointsToUse < pointRules.minRedeem) ||
       pointsToUse > pointBalance || pointsToUse > maxRedeem) {
       throw Object.assign(new Error('Jumlah poin tidak valid atau melebihi saldo/batas penukaran.'), { code: 'invalid-points' });
     }
@@ -641,9 +643,10 @@ async function createPendingOrder(claims, requestedMethod = 'DOKU', pointsToUse 
 async function pointsInfo(req, res, claims) {
   const db = getAdminDb();
   const pointsRef = db.collection('marketplace_points').doc(String(claims.uid));
-  const [pointsSnapshot, historySnapshot] = await Promise.all([
+  const [pointsSnapshot, historySnapshot, rules] = await Promise.all([
     pointsRef.get(),
-    pointsRef.collection('history').orderBy('createdAt', 'desc').limit(10).get()
+    pointsRef.collection('history').orderBy('createdAt', 'desc').limit(10).get(),
+    getPointRules()
   ]);
   const points = pointsSnapshot.exists ? pointsSnapshot.data() || {} : {};
   const lastCheckinDate = String(points.lastCheckinDate || '');
@@ -653,7 +656,7 @@ async function pointsInfo(req, res, claims) {
     streak: Number.isSafeInteger(points.streak) && points.streak >= 0 ? points.streak : 0,
     lastCheckinDate,
     checkedInToday: lastCheckinDate === todayKey(),
-    rules: POINT_RULES,
+    rules: { ...rules, activeMultiplier: activeMultiplier(rules) },
     history: historySnapshot.docs.map((document) => ({ id: document.id, ...document.data() }))
   });
 }
@@ -661,6 +664,7 @@ async function pointsInfo(req, res, claims) {
 async function pointsCheckin(req, res, claims) {
   const db = getAdminDb();
   const userId = String(claims.uid);
+  const rules = await getPointRules();
   const pointsRef = db.collection('marketplace_points').doc(userId);
   const historyRef = pointsRef.collection('history').doc();
   const today = todayKey();
@@ -673,8 +677,8 @@ async function pointsCheckin(req, res, claims) {
     }
     const previousStreak = Number.isSafeInteger(points.streak) && points.streak >= 0 ? points.streak : 0;
     const countedStreak = points.lastCheckinDate === yesterday ? previousStreak + 1 : 1;
-    const bonus = countedStreak % POINT_RULES.streakDays === 0;
-    const amount = POINT_RULES.checkin + (bonus ? POINT_RULES.streakBonus : 0);
+    const bonus = countedStreak % rules.streakDays === 0;
+    const amount = rules.checkin + (bonus ? rules.streakBonus : 0);
     const balance = Number.isSafeInteger(points.balance) && points.balance >= 0 ? points.balance : 0;
     const totalEarned = Number.isSafeInteger(points.totalEarned) && points.totalEarned >= 0 ? points.totalEarned : 0;
     const now = Date.now();
@@ -688,7 +692,7 @@ async function pointsCheckin(req, res, claims) {
     transaction.create(historyRef, {
       type: 'checkin',
       amount,
-      note: bonus ? 'Check-in harian dan bonus streak 7 hari.' : 'Check-in harian.',
+      note: bonus ? `Check-in harian dan bonus streak ${rules.streakDays} hari.` : 'Check-in harian.',
       createdAt: now
     });
     return { balance: balance + amount, amount, streak: bonus ? 0 : countedStreak, bonus };
@@ -975,6 +979,7 @@ async function confirmReceived(req, res, claims) {
   const orderRef = db.collection('marketplace_orders').doc(orderId);
   const pointsRef = db.collection('marketplace_points').doc(String(claims.uid));
   const pointsHistoryRef = pointsRef.collection('history').doc();
+  const pointRules = await getPointRules();
 
   const outcome = await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(orderRef);
@@ -1018,7 +1023,7 @@ if (order.isFreeClaim === true) {
 }
     if (shouldAward) {
       const points = pointsSnapshot?.exists ? pointsSnapshot.data() || {} : {};
-      const earn = Math.floor(Math.max(0, Number(order.subtotal) || 0) * POINT_RULES.earnRate);
+      const earn = calcEarn(order.subtotal, pointRules);
       const balance = Number.isSafeInteger(points.balance) && points.balance >= 0 ? points.balance : 0;
       const totalEarned = Number.isSafeInteger(points.totalEarned) && points.totalEarned >= 0 ? points.totalEarned : 0;
       update.pointsAwarded = true;

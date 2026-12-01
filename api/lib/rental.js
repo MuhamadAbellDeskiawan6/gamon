@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from './firebase-admin.js';
 import { sendEmail } from './marketplace-orders.js';
+import { getPointRules, calcEarn } from './points.js';
 
 const OWNER_EMAIL = 'muhamadabelldeskiawan@gmail.com';
 const ACTIVE = ['awaiting_confirmation', 'confirmed', 'ongoing'];
@@ -425,7 +426,7 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
     }
     const db = getAdminDb();
     const orderRef = db.collection('rental_orders').doc(code);
-
+    const pointRules = await getPointRules();
     const out = await db.runTransaction(async (tx) => {
       const orderSnap = await tx.get(orderRef);
       if (!orderSnap.exists) throw err(404, 'not-found', 'Sewa tidak ditemukan.');
@@ -457,7 +458,7 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
         update.returnedAt = now; update.completedAt = now; update.extraFee = extraFee; update.collateralReturned = true;
         if (Number(order.depositAmount) > 0) update.depositReturned = true; // pesanan lama
         update.finalAmount = Number(order.totalAmount || 0) + extraFee;
-        const earn = Math.floor(Math.max(0, Number(order.rentAmount) || 0) * EARN_RATE);
+        const earn = calcEarn(order.rentAmount, pointRules);
         if (!order.pointsAwarded && earn > 0) {
           const p = pointsSnap?.exists ? pointsSnap.data() || {} : {};
           const bal = Number.isSafeInteger(p.balance) && p.balance >= 0 ? p.balance : 0;
