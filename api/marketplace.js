@@ -2,10 +2,10 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import dns from 'dns/promises';
-import { getAdminAuth, getAdminDb } from './lib/firebase-admin.js';
+import { getAdminAuth, getAdminDb } from './_lib/firebase-admin.js';
 import { FieldValue } from 'firebase-admin/firestore';
-import { applyMarketplacePayment, notifyAdminNewCodOrder, reconcilePaidOrdersStock, releaseExpiredReservations, releaseOrderStock, sendEmail, syncPaidOrdersCart } from './lib/marketplace-orders.js';
-import { getPointRules, calcEarn, activeMultiplier } from './lib/points.js';
+import { applyMarketplacePayment, notifyAdminNewCodOrder, reconcilePaidOrdersStock, releaseExpiredReservations, releaseOrderStock, sendEmail, syncPaidOrdersCart } from './_lib/marketplace-orders.js';
+import { getPointRules, calcEarn, activeMultiplier } from './_lib/points.js';
 
 const PAYMENT_WINDOW_MS = 60 * 60 * 1000;
 const COD_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -2684,12 +2684,12 @@ export default async function handler(req, res) {
 
     // Lapar Chicken (voucher kolaborasi)
   if (action.startsWith('lc-')) {
-    const lc = await import('./lib/lapar-chicken.js');
+    const lc = await import('./_lib/lapar-chicken.js');
     return lc.handleLcAction(action, req, res, { requireBuyer, getDokuConfig, createDokuHeaders });
   }
 
   if (action.startsWith('rental-')) {
-    const rental = await import('./lib/rental.js');
+    const rental = await import('./_lib/rental.js');
     return rental.handleRentalAction(action, req, res, { requireBuyer });
   }
 

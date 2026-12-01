@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { applyMarketplacePayment, releaseOrderStock, sendEmail } from './lib/marketplace-orders.js';
+import { applyMarketplacePayment, releaseOrderStock, sendEmail } from './_lib/marketplace-orders.js';
 import { applyTopupPayment, markTopupUnpaid } from './topup.js';
 
 const DOKU_CLIENT_ID = String(process.env.DOKU_CLIENT_ID || '').trim();
@@ -376,7 +376,7 @@ const targetUrl = '/';
 
                 if (typeof orderId === 'string' && /^LC-\d{6}-[A-Z0-9]{6}$/i.test(orderId)) {
             try {
-                const { applyLcPayment, markLcFailed } = await import('./lib/lapar-chicken.js');
+                const { applyLcPayment, markLcFailed } = await import('./_lib/lapar-chicken.js');
                 if (['SUCCESS', 'PAID'].includes(status)) {
                     const result = await applyLcPayment({ orderId, amount: data.order?.amount, requestId: signatureCheck.requestId });
                     if (result.amountMismatch) console.error('[DOKU lapar-chicken] nominal tidak cocok:', orderId);

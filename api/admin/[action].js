@@ -1,9 +1,9 @@
-import { getAdminAuth, getAdminDb } from '../lib/firebase-admin.js';
-import { verifyAdminSession } from '../lib/admin-session.js';
+import { getAdminAuth, getAdminDb } from '../_lib/firebase-admin.js';
+import { verifyAdminSession } from '../_lib/admin-session.js';
 import { FieldValue } from 'firebase-admin/firestore';
-import { releaseExpiredReservations, sendEmail, updateMarketplaceOrderStatus } from '../lib/marketplace-orders.js';
+import { releaseExpiredReservations, sendEmail, updateMarketplaceOrderStatus } from '../_lib/marketplace-orders.js';
 import { createJasaDokuPayment, getDokuConfig } from '../marketplace.js';
-import { getPointRules, sanitizePointRules, activeMultiplier, resetPointRulesCache } from '../lib/points.js';
+import { getPointRules, sanitizePointRules, activeMultiplier, resetPointRulesCache } from '../_lib/points.js';
 import fs from 'fs';
 import path from 'path';
 import nodemailer from 'nodemailer';
@@ -2966,7 +2966,7 @@ export default async function handler(req, res) {
             if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
             const authResult = await requireAdmin(req, res);
             if (!authResult) return;
-            const rental = await import('../lib/rental.js');
+            const rental = await import('../_lib/rental.js');
             return rental.adminUpdateOrderStatus(req, res, authResult);
         }default:
             return res.status(404).json({ success: false, message: 'Admin action tidak ditemukan.' });

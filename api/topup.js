@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { getAdminDb, getAdminAuth } from './lib/firebase-admin.js';
-import { verifyAdminSession } from './lib/admin-session.js';
+import { getAdminDb, getAdminAuth } from './_lib/firebase-admin.js';
+import { verifyAdminSession } from './_lib/admin-session.js';
 import { getDokuConfig } from './marketplace.js';
 
 // bodyParser dimatikan supaya body mentah bisa dipakai verifikasi signature webhook Digiflazz.
