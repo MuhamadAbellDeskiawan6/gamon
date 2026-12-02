@@ -1,12 +1,13 @@
 {
+  "redirects": [
+    {
+      "source": "/((?!api/).*)",
+      "has": [{ "type": "host", "value": "gamon-space.vercel.app" }],
+      "destination": "https://gamonspace.my.id/$1",
+      "permanent": true
+    }
+  ],
   "rewrites": [
-    { "source": "/login", "destination": "/user/undangan/login.html" },
-    { "source": "/register", "destination": "/user/undangan/register.html" },
-    { "source": "/dashboard", "destination": "/user/undangan/dashboard.html" },
-    { "source": "/preview", "destination": "/user/undangan/preview.html" },
-    { "source": "/foto-ldr", "destination": "/foto-ldr.html" },
-    { "source": "/user/undangan/templates/:path*", "destination": "/templates/:path*" },
-    { "source": "/templates/:path*", "destination": "/templates/:path*" },
-    { "source": "/", "destination": "/user/undangan/index.html" }
+    { "source": "/foto-ldr", "destination": "/foto-ldr.html" }
   ]
 }

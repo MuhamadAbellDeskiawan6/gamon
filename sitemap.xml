@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://gamonspace.my.id/user/rental/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
+  <url><loc>https://gamonspace.my.id/</loc></url>
+  <url><loc>https://gamonspace.my.id/foto-ldr.html</loc></url>
+  <url><loc>https://gamonspace.my.id/ai.html</loc></url>
+  <url><loc>https://gamonspace.my.id/mementol.html</loc></url>
+  <url><loc>https://gamonspace.my.id/about.html</loc></url>
+  <url><loc>https://gamonspace.my.id/user/marketplace/index.html</loc></url>
+  <url><loc>https://gamonspace.my.id/user/marketplace/jual.html</loc></url>
+  <url><loc>https://gamonspace.my.id/user/rental/</loc></url>
+  <url><loc>https://gamonspace.my.id/user/jasa/index.html</loc></url>
+  <url><loc>https://gamonspace.my.id/user/splitbill/index.html</loc></url>
 </urlset>
