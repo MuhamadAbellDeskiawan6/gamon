@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<title>Barang Saya | Rental Mantan</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../marketplace/assets/style.css" />
+<link rel="stylesheet" href="../marketplace/assets/commerce.css" />
+<link rel="stylesheet" href="../marketplace/assets/neo.css" />
+<link rel="stylesheet" href="rental.css" />
+</head>
+<body data-page="rental-my-items">
+<header class="topbar"><div class="container nav">
+  <a href="index.html" class="brand" aria-label="Rental Mantan"><span class="brand-mark"><img src="../../image/logo/gamonspace-transparan.png" alt="Gamon Space" width="40" height="40" /></span><span>Rental Mantan</span></a>
+  <div class="nav-actions" data-rental-nav></div>
+</div></header>
+<main class="container user-layout"><div class="user-shell">
+<aside class="sidebar">
+  <div class="profile-box"><div class="avatar-lg" data-user-avatar></div><div><strong style="display:block;color:var(--primary-strong);" data-user-name>Pengguna</strong><small class="muted">Penyewa &amp; pemilik</small></div></div>
+  <nav aria-label="Sidebar navigasi"></nav>
+  <a class="logout-link" href="../../index.html" data-logout-button>Keluar</a>
+</aside>
+<div class="main-panel">
+  <section class="panel"><span class="eyebrow">Kelola listing</span><h1 class="rt-page-title">Barang Saya</h1>
+    <p class="muted">Barang baru dan setiap perubahan perlu disetujui admin sebelum tampil di katalog. Maksimal 10 barang.</p>
+    <p class="commerce-error" data-owner-status role="status" aria-live="polite"></p>
+  </section>
+  <section class="panel" data-owner-form-panel>
+    <h2 data-owner-form-title>Tambah barang</h2>
+    <form class="rt-form" data-owner-item-form>
+      <div class="field"><label>Nama barang</label><input name="name" maxlength="120" required></div>
+      <div class="form-row">
+        <div class="field"><label>Kategori</label><select name="category" required><option value="elektronik">Elektronik</option><option value="kamera">Kamera &amp; Gadget</option><option value="outdoor">Outdoor</option><option value="kendaraan">Kendaraan</option><option value="pesta">Pesta &amp; Acara</option><option value="lainnya">Lainnya</option></select></div>
+        <div class="field"><label>Satuan harga</label><select name="priceUnit"><option value="hour">Per jam</option><option value="day" selected>Per hari</option><option value="week">Per minggu</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label>Harga sewa (Rp)</label><input name="pricePerDay" type="number" min="1" step="1" required></div>
+        <div class="field"><label>Minimal durasi</label><input name="minDuration" type="number" min="1" value="1" required></div>
+      </div>
+      <div class="field"><label>Stok (1–99)</label><input name="stock" type="number" min="1" max="99" value="1" required></div>
+      <fieldset class="field"><legend>Jaminan identitas yang diterima</legend><div class="rt-owner-options">
+        <label><input type="checkbox" name="collateral" value="ktp" checked> KTP</label><label><input type="checkbox" name="collateral" value="sim"> SIM</label><label><input type="checkbox" name="collateral" value="kartu_pelajar"> Kartu pelajar</label><label><input type="checkbox" name="collateral" value="kartu_mahasiswa"> KTM</label><label><input type="checkbox" name="collateral" value="kartu_pegawai"> Kartu pegawai</label><label><input type="checkbox" name="collateral" value="paspor"> Paspor</label><label><input type="checkbox" name="collateral" value="lainnya"> Identitas lain</label>
+      </div></fieldset>
+      <div class="field"><label>Deskripsi &amp; ketentuan</label><textarea name="description" rows="4" maxlength="2000" required></textarea></div>
+      <div class="field"><label>Foto barang (maksimal 3; potret)</label><input data-owner-images type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted" data-owner-photo-status>Belum ada foto</small><div class="rt-owner-previews" data-owner-previews></div></div>
+      <label class="rt-owner-delivery"><input type="checkbox" name="deliveryEnabled"> Saya menyediakan layanan antar</label>
+      <div class="field" data-owner-delivery-fee hidden><label>Ongkos antar (Rp)</label><input name="deliveryFee" type="number" min="0" step="1" value="0"></div>
+      <p class="rt-error" data-owner-form-error role="alert"></p>
+      <div class="rt-owner-actions"><button class="btn btn-primary" type="submit">Kirim untuk persetujuan</button><button class="btn btn-secondary" type="button" data-owner-reset>Kosongkan</button></div>
+    </form>
+  </section>
+  <section class="panel"><h2>Daftar barang</h2><div class="rt-owner-list" data-owner-items aria-live="polite"><p class="muted">Memuat…</p></div></section>
+</div></div></main>
+<script type="module" src="../marketplace/assets/app.js"></script>
+</body>
+</html>

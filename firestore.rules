@@ -5,6 +5,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isAdmin() {
       return isSignedIn() && request.auth.token.email == 'muhamadabelldeskiawan@gmail.com';
     }
@@ -150,6 +154,117 @@ service cloud.firestore {
 
     match /jasa_profiles/{userId} {
       allow read, write: if false;
+    }
+
+    /* =====================================================================
+     * RENTAL MANTAN
+     * ===================================================================== */
+
+    match /rental_items/{itemId} {
+      allow read: if isAdmin() || (
+        isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid
+      ) || (
+        resource.data.get('active', true) != false &&
+        resource.data.get('approvalStatus', 'approved') == 'approved'
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /rental_orders/{orderId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.get('ownerId', '') == request.auth.uid
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /rental_chats/{chatId} {
+      function isBuyerThread() {
+        return isSignedIn() && resource.data.buyerId == request.auth.uid;
+      }
+      function isOwnerThread() {
+        return isSignedIn() && resource.data.ownerId == request.auth.uid;
+      }
+      function validThreadOwner() {
+        return (
+            request.resource.data.get('type', '') == 'item' &&
+            request.resource.data.get('itemId', '') is string &&
+            get(/databases/$(database)/documents/rental_items/$(request.resource.data.itemId))
+              .data.get('ownerId', 'admin') == request.resource.data.get('ownerId', 'admin')
+          ) ||
+          (
+            request.resource.data.get('type', '') == 'order' &&
+            request.resource.data.get('orderId', '') is string &&
+            get(/databases/$(database)/documents/rental_orders/$(request.resource.data.orderId))
+              .data.get('ownerId', 'admin') == request.resource.data.get('ownerId', 'admin') &&
+            get(/databases/$(database)/documents/rental_orders/$(request.resource.data.orderId))
+              .data.userId == request.resource.data.get('buyerId', '')
+          ) ||
+          (
+            !request.resource.data.keys().hasAny(['itemId', 'orderId']) &&
+            request.resource.data.get('ownerId', 'admin') == 'admin'
+          );
+      }
+
+      allow read: if isAdmin() || isBuyerThread() || isOwnerThread();
+      allow create: if isVerifiedUser() &&
+        request.resource.data.get('buyerId', '') == request.auth.uid &&
+        validThreadOwner();
+      allow update: if isAdmin() || (
+        isBuyerThread() &&
+        request.resource.data.get('buyerId', '') == request.auth.uid &&
+        request.resource.data.get('ownerId', 'admin') == resource.data.get('ownerId', 'admin') &&
+        request.resource.data.get('ownerType', resource.data.get('ownerType', 'official')) == resource.data.get('ownerType', 'official') &&
+        request.resource.data.get('ownerName', resource.data.get('ownerName', 'Rental Mantan')) == resource.data.get('ownerName', 'Rental Mantan') &&
+        validThreadOwner() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'buyerId', 'buyerName', 'buyerEmail', 'ownerId', 'ownerName', 'ownerType',
+          'participantIds', 'type', 'itemId', 'itemName', 'orderId',
+          'lastMessage', 'lastMessageAt', 'lastSenderRole', 'updatedAt', 'createdAt',
+          'unreadForAdmin', 'unreadForUser', 'unreadForOwner'
+        ])
+      ) || (
+        isOwnerThread() &&
+        request.resource.data.get('ownerId', 'admin') == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'lastMessage', 'lastMessageAt', 'lastSenderRole', 'updatedAt', 'unreadForUser', 'unreadForOwner'
+        ]) &&
+        request.resource.data.get('unreadForOwner', 0) == 0
+      );
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        function parentThread() {
+          return get(/databases/$(database)/documents/rental_chats/$(chatId)).data;
+        }
+        function parentThreadAfter() {
+          return getAfter(/databases/$(database)/documents/rental_chats/$(chatId)).data;
+        }
+        allow read: if isAdmin() ||
+          (isSignedIn() && parentThread().buyerId == request.auth.uid) ||
+          (isSignedIn() && parentThread().ownerId == request.auth.uid);
+        allow create: if isAdmin() &&
+          request.resource.data.senderRole == 'admin' ||
+          (
+            isVerifiedUser() &&
+            parentThreadAfter().buyerId == request.auth.uid &&
+            request.resource.data.senderRole == 'user' &&
+            request.resource.data.senderId == request.auth.uid
+          ) ||
+          (
+            isVerifiedUser() &&
+            parentThreadAfter().ownerId == request.auth.uid &&
+            request.resource.data.senderRole == 'owner' &&
+            request.resource.data.senderId == request.auth.uid
+          );
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /rental_reviews/{reviewId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
     }
 
     /* =====================================================================

@@ -55,7 +55,9 @@ const siteUrl = () => {
   return /^https:\/\//i.test(u) ? u : 'https://gamon-space.vercel.app';
 };
 const adminMail = () => String(process.env.ADMIN_NOTIFY_EMAIL || OWNER_EMAIL).trim();
-const deliveryFee = () => 0; // antar ke alamat selalu gratis
+const deliveryFee = (item) => item?.ownerType === 'user' && item.deliveryEnabled === true
+  ? Math.max(0, Number(item.deliveryFee) || 0)
+  : 0;
 const safeImg = (v) => { const s = String(v || ''); return /^https:\/\//i.test(s) || /^data:image\/(?:jpeg|png|webp);base64,/i.test(s) ? s : ''; };
 
 async function mail(message, ctx) {
@@ -181,13 +183,17 @@ async function sweepExpired(db) {
 async function publicItems(req, res) {
   const snap = await getAdminDb().collection('rental_items').get();
   const items = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
-    .filter((d) => d.active !== false)
+    .filter((d) => d.active !== false && (d.approvalStatus || 'approved') === 'approved')
     .map((d) => ({
       id: d.id, name: clean(d.name, 120), category: clean(d.category, 40) || 'lainnya',
       pricePerDay: Number(d.pricePerDay) || 0, priceUnit: unitOf(d), minDuration: minDurOf(d), stock: stockOf(d),
       imageUrl: safeImg((Array.isArray(d.images) && d.images[0]) || d.imageUrl),
       ratingSum: Number(d.ratingSum) || 0, ratingCount: Number(d.ratingCount) || 0,
-      rentedCount: Number(d.rentedCount) || 0, createdAt: Number(d.createdAt) || 0
+      rentedCount: Number(d.rentedCount) || 0, createdAt: Number(d.createdAt) || 0,
+      ownerType: d.ownerType === 'user' ? 'user' : 'official',
+      ownerName: d.ownerType === 'user' ? clean(d.ownerName, 120) : '',
+      ownerPhotoThumb: d.ownerType === 'user' ? safeImg(d.ownerPhotoThumb) : '',
+      areaText: d.ownerType === 'user' ? clean(d.areaText, 120) : ''
     }))
     .sort((a, b) => b.createdAt - a.createdAt);
   res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=30');
@@ -205,7 +211,7 @@ async function publicReviews(req, res) {
   return res.status(200).json({ success: true, reviews });
 }
 
-async function check(req, res) {
+async function check(req, res, claims) {
   const body = req.body || {};
   const itemId = safeId(body.itemId, 'Barang');
   const db = getAdminDb();
@@ -215,16 +221,20 @@ async function check(req, res) {
   ]);
   if (!itemSnap.exists || itemSnap.data().active === false) throw err(404, 'not-found', 'Barang tidak ditemukan.');
   const item = itemSnap.data();
+  if ((item.approvalStatus || 'approved') !== 'approved') throw err(404, 'not-found', 'Barang tidak ditemukan.');
+  if (claims && item.ownerType === 'user' && item.ownerId === claims.uid) throw err(403, 'own-item', 'Kamu tidak dapat menyewa barang milik sendiri.');
   const unit = unitOf(item);
   const r = parseRange(body, unit, minDurOf(item));
   const stock = stockOf(item);
   const peak = peakLoad(ordersSnap.docs.map((d) => d.data()), r.startMin, r.endMin, Date.now());
-  return res.status(200).json({ success: true, stock, available: Math.max(0, stock - peak), deliveryFee: deliveryFee(), unit });
+  return res.status(200).json({ success: true, stock, available: Math.max(0, stock - peak), deliveryFee: deliveryFee(item), unit });
 }
 /* ===================== PEMBELI ===================== */
 async function createOrder(req, res, claims) {
   const db = getAdminDb();
   const body = req.body || {};
+  const pointsToUse = Number(body.pointsToUse || 0);
+  if (!Number.isSafeInteger(pointsToUse) || pointsToUse < 0) throw err(400, 'invalid-points', 'Jumlah poin tidak valid.');
   const itemId = safeId(body.itemId, 'Barang');
   const qty = Number(body.qty);
   if (!Number.isInteger(qty) || qty < 1 || qty > 99) throw err(400, 'invalid-qty', 'Jumlah unit tidak valid.');
@@ -248,8 +258,22 @@ async function createOrder(req, res, claims) {
       tx.get(db.collection('rental_orders').where('itemId', '==', itemId)),
       tx.get(db.collection('rental_orders').where('userId', '==', claims.uid))
     ]);
-    if (!itemSnap.exists || itemSnap.data().active === false) throw err(404, 'not-found', 'Barang tidak tersedia.');
+    if (!itemSnap.exists || itemSnap.data().active === false || (itemSnap.data().approvalStatus || 'approved') !== 'approved') throw err(404, 'not-found', 'Barang tidak tersedia.');
     const item = itemSnap.data();
+    const ownerType = item.ownerType === 'user' ? 'user' : 'official';
+    const ownerId = ownerType === 'user' ? String(item.ownerId || '') : 'admin';
+    if (ownerType === 'user' && ownerId === claims.uid) throw err(403, 'own-item', 'Kamu tidak dapat menyewa barang milik sendiri.');
+    if (ownerType === 'user' && pointsToUse > 0) throw err(400, 'points-official-only', 'Poin hanya dapat digunakan untuk sewa barang resmi.');
+    if (pointsToUse > 0) throw err(400, 'points-not-supported', 'Penukaran poin belum tersedia untuk sewa.');
+    const ownerProfileSnap = ownerType === 'user'
+      ? await tx.get(db.collection('marketplace_users').doc(ownerId))
+      : null;
+    const ownerProfile = ownerProfileSnap?.data() || {};
+    if (ownerType === 'user' &&
+        (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(ownerProfile.email || '')) ||
+         !phoneOk(ownerProfile.phone || ownerProfile.shipping?.phone))) {
+      throw err(409, 'owner-profile-incomplete', 'Pemilik perlu melengkapi email dan nomor WhatsApp sebelum barang dapat disewa.');
+    }
     const unit = unitOf(item);
     const range = parseRange(body, unit, minDurOf(item));
     const stock = stockOf(item);
@@ -264,7 +288,7 @@ async function createOrder(req, res, claims) {
     if (!buyerName || !phoneOk(buyerPhone)) throw err(409, 'profile-incomplete', 'Lengkapi nama dan nomor HP/WhatsApp yang valid di Profil.');
     let address = null;
     if (handover === 'delivery') address = readAddress(profile);
-    else { try { address = readAddress(profile); } catch (e) { address = null; } }
+    else if (ownerType !== 'user') { try { address = readAddress(profile); } catch (e) { address = null; } }
 
     const activeCount = userOrders.docs.filter((d) => isLive(d.data(), now)).length;
     if (activeCount >= MAX_ACTIVE_PER_USER) throw err(409, 'too-many-active', `Maksimal ${MAX_ACTIVE_PER_USER} sewa aktif. Selesaikan atau batalkan dulu.`);
@@ -274,10 +298,13 @@ async function createOrder(req, res, claims) {
 
     const rentAmount = price * qty * range.duration; // harga per satuan x unit x durasi
     const depositAmount = 0;
-    const fee = handover === 'delivery' ? deliveryFee() : 0;
+    if (handover === 'delivery' && ownerType === 'user' && item.deliveryEnabled !== true) throw err(409, 'delivery-unavailable', 'Pemilik tidak menyediakan layanan antar.');
+    const fee = handover === 'delivery' ? deliveryFee(item) : 0;
     const data = {
       orderCode: code, userId: claims.uid,
       buyerName, buyerEmail: clean(claims.email, 180).toLowerCase(), buyerPhone,
+      ownerType, ownerId, ownerName: ownerType === 'user' ? clean(item.ownerName, 120) : 'Rental Mantan',
+      ...(ownerType === 'user' ? { ownerPhotoThumb: safeImg(item.ownerPhotoThumb) } : {}),
       itemId, itemName: clean(item.name, 120), qty, pricePerDay: price,
       priceUnit: unit, duration: range.duration, durationLabel: `${range.duration} ${UNITS[unit].label}`,
       startMin: range.startMin, endMin: range.endMin,
@@ -297,15 +324,30 @@ async function createOrder(req, res, claims) {
       createdAt: now, updatedAt: now
     };
     tx.create(orderRef, data);
+    const threadId = `${claims.uid}__o_${code}`.replace(/[^A-Za-z0-9_-]/g, '_');
+    tx.create(db.collection('rental_chats').doc(threadId), {
+      buyerId: claims.uid, buyerName, buyerEmail: clean(claims.email, 180).toLowerCase(),
+      ownerId, ownerName: data.ownerName, ownerType,
+      participantIds: [claims.uid, ownerId || 'admin'],
+      type: 'order', orderId: code, itemId, itemName: data.itemName,
+      unreadForUser: 0, unreadForOwner: 0, unreadForAdmin: 0,
+      createdAt: now, updatedAt: now
+    });
     return data;
   });
 
-  const link = `${siteUrl()}/admin/rental-orders.html`;
+  const ownerProfile = order.ownerType === 'user'
+    ? await db.collection('marketplace_users').doc(order.ownerId).get()
+    : null;
+  const ownerEmail = String(ownerProfile?.data()?.email || '').trim().toLowerCase();
+  const link = order.ownerType === 'user'
+    ? `${siteUrl()}/user/rental/sewa-masuk.html`
+    : `${siteUrl()}/admin/rental-orders.html`;
   await mail({
-    to: adminMail(),
+    to: order.ownerType === 'user' ? ownerEmail : adminMail(),
     subject: `Sewa baru ${code} - ${order.itemName}`,
     text: `Sewa baru ${code}\nBarang: ${order.itemName} x${qty}\nWaktu: ${periodText(order)} (${order.durationLabel})\nPenyewa: ${order.buyerName} (${order.buyerPhone})\nSerah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}\nJaminan identitas: ${order.collateralLabel} (asli)\nTunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}\nAdmin: ${link}`,
-    html: `<p><b>Sewa baru ${esc(code)}</b></p><p>${esc(order.itemName)} x${qty}<br>${esc(periodText(order))} (${esc(order.durationLabel)})<br>Penyewa: ${esc(order.buyerName)} (${esc(order.buyerPhone)})<br>Serah terima: ${handover === 'delivery' ? 'Diantar' : 'Ambil di lokasi'}<br>Jaminan identitas: ${esc(order.collateralLabel)} (asli)<br>Tunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}</p><p><a href="${esc(link)}">Buka panel sewa</a></p>`
+    html: `<p><b>Sewa baru ${esc(code)}</b></p><p>${esc(order.itemName)} x${qty}<br>${esc(periodText(order))} (${esc(order.durationLabel)})<br>Penyewa: ${esc(order.buyerName)} (${esc(order.buyerPhone)})<br>Serah terima: ${handover === 'delivery' ? 'Diantar' : 'Sepakati lokasi lewat chat'}<br>Jaminan identitas: ${esc(order.collateralLabel)} (asli)<br>Tunai saat serah terima: Rp ${order.cashDue.toLocaleString('id-ID')}</p><p><a href="${esc(link)}">Buka panel sewa</a></p>`
   }, code);
   return res.status(200).json({ success: true, orderId: code, orderCode: code, status: order.status });
 }
@@ -358,6 +400,7 @@ async function submitReview(req, res, claims) {
     const now = Date.now();
     tx.create(reviewRef, {
       reviewId: code, orderId: code, orderCode: code, itemId: o.itemId, itemName: o.itemName, userId: claims.uid,
+      ownerType: o.ownerType === 'user' ? 'user' : 'official', ownerId: o.ownerId || 'admin',
       buyerName: clean(p.name || o.buyerName || 'Penyewa', 120),
       buyerPhotoUrl: /^data:image\/(?:jpeg|png|webp);base64,/i.test(photo) && photo.length <= 60000 ? photo : '',
       rating, comment, createdAt: now, updatedAt: now
@@ -376,13 +419,33 @@ async function notifyChat(req, res, claims) {
   const [t, m] = await Promise.all([threadRef.get(), messageRef.get()]);
   if (!t.exists || !m.exists) throw err(404, 'not-found', 'Percakapan tidak ditemukan.');
   const thread = t.data() || {}; const msg = m.data() || {};
-  if (String(thread.buyerId) !== claims.uid || msg.senderRole !== 'user' || String(msg.senderId) !== claims.uid) throw err(403, 'forbidden', 'Tidak diizinkan.');
+  const isOwner = thread.ownerType === 'user' && String(thread.ownerId) === claims.uid;
+  const isBuyer = String(thread.buyerId) === claims.uid;
+  if ((!isOwner && !isBuyer) || String(msg.senderId) !== claims.uid ||
+      msg.senderRole !== (isOwner ? 'owner' : 'user')) throw err(403, 'forbidden', 'Tidak diizinkan.');
   if (msg.emailNotifiedAt || Date.now() - Number(msg.createdAt || 0) > 10 * 60 * 1000) return res.status(200).json({ success: true, sent: false });
   const label = thread.itemName ? `Barang: ${clean(thread.itemName, 120)}` : thread.orderId ? `Sewa: ${clean(thread.orderId, 60)}` : 'Pertanyaan umum';
-  const link = `${siteUrl()}/admin/rental-chat.html?thread=${encodeURIComponent(threadId)}`;
   const body = clean(msg.text, 1000);
+  let recipient = adminMail();
+  let link = `${siteUrl()}/admin/rental-chat.html?thread=${encodeURIComponent(threadId)}`;
+  let recipientName = clean(thread.buyerName || 'Penyewa', 80);
+  if (thread.ownerType === 'user') {
+    if (isOwner) {
+      recipient = String(thread.buyerEmail || '').trim().toLowerCase();
+      if (thread.orderId) {
+        const orderSnap = await db.collection('rental_orders').doc(String(thread.orderId)).get();
+        if (orderSnap.exists) recipient = String(orderSnap.data()?.buyerEmail || recipient).trim().toLowerCase();
+      }
+      recipientName = clean(thread.ownerName || 'Pemilik', 80);
+    } else {
+      const ownerProfile = await db.collection('marketplace_users').doc(String(thread.ownerId)).get();
+      recipient = String(ownerProfile.data()?.email || '').trim().toLowerCase();
+      link = `${siteUrl()}/user/rental/chat.html?thread=${encodeURIComponent(threadId)}`;
+    }
+  }
+  if (!recipient) throw err(409, 'recipient-unavailable', 'Email penerima belum tersedia.');
   await mail({
-    to: adminMail(), subject: `Pesan baru Rental Mantan dari ${clean(thread.buyerName || 'Penyewa', 80)} - ${label}`,
+    to: recipient, subject: `Pesan baru Rental Mantan dari ${recipientName} - ${label}`,
     text: `${label}\n\n${body}\n\nBalas: ${link}`,
     html: `<p><b>${esc(label)}</b></p><p style="white-space:pre-wrap">${esc(body)}</p><p><a href="${esc(link)}">Buka & balas chat</a></p>`
   }, threadId);
@@ -390,19 +453,188 @@ async function notifyChat(req, res, claims) {
   return res.status(200).json({ success: true, sent: true });
 }
 
+const ITEM_CATEGORIES = ['elektronik', 'kamera', 'outdoor', 'kendaraan', 'pesta', 'lainnya'];
+const IMAGE_DATA_URL = /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i;
+
+function ownerProfileArea(profile) {
+  const shipping = profile?.shipping || {};
+  return [shipping.district, shipping.city].map((v) => clean(v, 60)).filter(Boolean).join(', ');
+}
+
+async function ownerSaveItem(req, res, claims) {
+  const body = req.body || {};
+  const itemId = body.itemId ? safeId(body.itemId, 'Barang') : '';
+  const name = clean(body.name, 120);
+  const category = clean(body.category, 40);
+  const priceUnit = clean(body.priceUnit, 10);
+  const pricePerDay = Number(body.pricePerDay);
+  const minDuration = Number(body.minDuration);
+  const stock = Number(body.stock);
+  const description = clean(body.description, 2000);
+  const collateralOptions = Array.isArray(body.collateralOptions)
+    ? [...new Set(body.collateralOptions.filter((key) => COLLATERALS[key]))]
+    : [];
+  const images = Array.isArray(body.images) ? body.images : [];
+  if (name.length < 2 || !ITEM_CATEGORIES.includes(category) ||
+      !UNITS[priceUnit] || !Number.isSafeInteger(pricePerDay) || pricePerDay < 1 ||
+      !Number.isInteger(minDuration) || minDuration < 1 || minDuration > UNITS[priceUnit].max ||
+      !Number.isInteger(stock) || stock < 1 || stock > 99 ||
+      !description || !collateralOptions.length) {
+    throw err(400, 'invalid-item', 'Lengkapi nama, kategori, harga, satuan, minimal durasi, stok, jaminan, dan deskripsi barang.');
+  }
+  if (images.length > 3 || images.some((image) => typeof image !== 'string' || image.length > 150000 || !IMAGE_DATA_URL.test(image)) ||
+      images.reduce((sum, image) => sum + image.length, 0) > 600000) {
+    throw err(400, 'invalid-images', 'Maksimal 3 foto JPEG/WebP; tiap foto 150.000 karakter dan total 600.000 karakter.');
+  }
+  const deliveryEnabled = body.deliveryEnabled === true;
+  const fee = Number(body.deliveryFee || 0);
+  if (!Number.isSafeInteger(fee) || fee < 0 || fee > 100000000) throw err(400, 'invalid-fee', 'Ongkos antar tidak valid.');
+  const db = getAdminDb();
+  const ref = itemId ? db.collection('rental_items').doc(itemId) : db.collection('rental_items').doc();
+  await db.runTransaction(async (tx) => {
+    const profileRef = db.collection('marketplace_users').doc(claims.uid);
+    const [existing, profile, owned] = await Promise.all([
+      tx.get(ref),
+      tx.get(profileRef),
+      tx.get(db.collection('rental_items').where('ownerId', '==', claims.uid))
+    ]);
+    if (!profile.exists) throw err(409, 'profile-incomplete', 'Lengkapi profil sebelum menambahkan barang.');
+    if (itemId && (!existing.exists || existing.data()?.ownerType !== 'user' || existing.data()?.ownerId !== claims.uid)) {
+      throw err(404, 'not-found', 'Barang tidak ditemukan.');
+    }
+    if (!itemId && owned.size >= 10) throw err(409, 'item-limit', 'Maksimal 10 barang per akun.');
+    const profileData = profile.data() || {};
+    const now = Date.now();
+    const data = {
+      name, category, priceUnit, pricePerDay, minDuration, stock, description,
+      collateralOptions, images, imageUrl: images[0] || '',
+      ownerType: 'user', ownerId: claims.uid,
+      ownerName: clean(profileData.name || claims.name, 120),
+      ownerPhotoThumb: safeImg(profileData.photoThumbUrl),
+      areaText: ownerProfileArea(profileData),
+      deliveryEnabled, deliveryFee: deliveryEnabled ? fee : 0,
+      approvalStatus: 'pending', approvalNote: '',
+      active: true, updatedAt: now,
+      ...(itemId ? {} : { createdAt: now, ratingSum: 0, ratingCount: 0, rentedCount: 0 })
+    };
+    if (itemId) tx.set(ref, data, { merge: true });
+    else tx.create(ref, data);
+  });
+  return res.status(200).json({ success: true, itemId: ref.id, approvalStatus: 'pending' });
+}
+
+async function ownerMyItems(req, res, claims) {
+  const snap = await getAdminDb().collection('rental_items').where('ownerId', '==', claims.uid).get();
+  const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
+  return res.status(200).json({ success: true, items });
+}
+
+async function ownerToggleItem(req, res, claims) {
+  const id = safeId(req.body?.itemId, 'Barang');
+  if (typeof req.body?.active !== 'boolean') throw err(400, 'invalid-active', 'Status aktif tidak valid.');
+  const ref = getAdminDb().collection('rental_items').doc(id);
+  await getAdminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.data()?.ownerId !== claims.uid || snap.data()?.ownerType !== 'user') throw err(404, 'not-found', 'Barang tidak ditemukan.');
+    tx.update(ref, { active: req.body.active, updatedAt: Date.now() });
+  });
+  return res.status(200).json({ success: true });
+}
+
+async function ownerDeleteItem(req, res, claims) {
+  const id = safeId(req.body?.itemId, 'Barang');
+  const db = getAdminDb();
+  await sweepExpired(db);
+  const ref = db.collection('rental_items').doc(id);
+  await db.runTransaction(async (tx) => {
+    const [item, orders] = await Promise.all([
+      tx.get(ref), tx.get(db.collection('rental_orders').where('itemId', '==', id))
+    ]);
+    if (!item.exists || item.data()?.ownerId !== claims.uid || item.data()?.ownerType !== 'user') throw err(404, 'not-found', 'Barang tidak ditemukan.');
+    if (orders.docs.some((d) => ACTIVE.includes(d.data()?.status))) throw err(409, 'active-rental', 'Barang tidak bisa dihapus saat masih ada sewa aktif.');
+    tx.delete(ref);
+  });
+  return res.status(200).json({ success: true });
+}
+
+async function ownerOrders(req, res, claims) {
+  await sweepExpired(getAdminDb());
+  const snap = await getAdminDb().collection('rental_orders').where('ownerId', '==', claims.uid).get();
+  const orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 100);
+  return res.status(200).json({ success: true, orders });
+}
+
+async function ownerUpdateOrder(req, res, claims) {
+  const body = req.body || {};
+  const code = safeId(body.orderId, 'Kode sewa');
+  const target = clean(body.status, 30);
+  const note = clean(body.note, 300);
+  const extraFee = target === 'completed' ? Number(body.extraFee || 0) : 0;
+  if (target === 'completed' && (!Number.isSafeInteger(extraFee) || extraFee < 0 || extraFee > 100000000)) {
+    throw err(400, 'invalid-fee', 'Denda/biaya tambahan tidak valid.');
+  }
+  const out = await applyOrderStatus(getAdminDb(), code, target, {
+    uid: claims.uid, email: clean(claims.email, 180), role: 'owner'
+  }, { note, extraFee, ownerId: claims.uid });
+  if (['confirmed', 'cancelled'].includes(target)) {
+    const txt = target === 'confirmed'
+      ? `Pemilik mengonfirmasi sewa ${code} (${out.itemName}). Tunai saat serah terima: Rp ${Number(out.cashDue || 0).toLocaleString('id-ID')}. Kontak pemilik: ${out.ownerPhone || '-'}${out.ownerAddress ? `; alamat: ${out.ownerAddress}` : ''}.`
+      : `Sewa ${code} (${out.itemName}) dibatalkan pemilik.${note ? ` Catatan: ${note}` : ''}`;
+    await mail({ to: out.buyerEmail, subject: `Rental Mantan - ${target === 'confirmed' ? 'sewa dikonfirmasi' : 'sewa dibatalkan'} ${code}`, text: txt, html: `<p>${esc(txt)}</p>` }, code);
+  }
+  return res.status(200).json({ success: true, message: 'Status sewa diperbarui.', pointsEarned: out.pointsEarned || 0 });
+}
+
+async function adminReviewItemAction(req, res, authResult) {
+  const body = req.body || {};
+  const id = safeId(body.itemId, 'Barang');
+  const status = clean(body.status, 20);
+  const note = clean(body.note, 500);
+  if (!['approved', 'rejected'].includes(status)) throw err(400, 'invalid-review', 'Pilih setujui atau tolak.');
+  const ref = getAdminDb().collection('rental_items').doc(id);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data()?.ownerType !== 'user') throw err(404, 'not-found', 'Barang pengguna tidak ditemukan.');
+  await ref.update({
+    approvalStatus: status, approvalNote: note,
+    active: status === 'approved',
+    reviewedBy: clean(authResult?.claims?.email || OWNER_EMAIL, 180),
+    reviewedAt: Date.now(), updatedAt: Date.now()
+  });
+  return res.status(200).json({ success: true });
+}
+
 export async function handleRentalAction(action, req, res, { requireBuyer }) {
   try {
     if (action === 'rental-public-items') return await publicItems(req, res);
     if (action === 'rental-public-reviews') return await publicReviews(req, res);
     if (req.method !== 'POST') return fail(res, 405, 'method-not-allowed', 'Method not allowed.');
-    if (action === 'rental-check') return await check(req, res);
+    if (action === 'rental-check') {
+      const token = String(req.headers?.authorization || '');
+      let claims = null;
+      if (/^Bearer\s+\S+/i.test(token)) {
+        claims = await requireBuyer(req, res);
+        if (!claims) return;
+      }
+      return await check(req, res, claims);
+    }
     const claims = await requireBuyer(req, res);
     if (!claims) return;
+    if (action.startsWith('rental-owner-') && String(claims.email || '').toLowerCase() === OWNER_EMAIL.toLowerCase()) {
+      return fail(res, 403, 'admin-not-allowed', 'Aksi ini hanya tersedia untuk akun pengguna.');
+    }
     if (action === 'rental-create-order') return await createOrder(req, res, claims);
     if (action === 'rental-my-orders') return await myOrders(req, res, claims);
     if (action === 'rental-cancel-order') return await cancelOrder(req, res, claims);
     if (action === 'rental-submit-review') return await submitReview(req, res, claims);
     if (action === 'rental-notify-chat') return await notifyChat(req, res, claims);
+    if (action === 'rental-owner-save-item') return await ownerSaveItem(req, res, claims);
+    if (action === 'rental-owner-my-items') return await ownerMyItems(req, res, claims);
+    if (action === 'rental-owner-toggle-item') return await ownerToggleItem(req, res, claims);
+    if (action === 'rental-owner-delete-item') return await ownerDeleteItem(req, res, claims);
+    if (action === 'rental-owner-orders') return await ownerOrders(req, res, claims);
+    if (action === 'rental-owner-update-order') return await ownerUpdateOrder(req, res, claims);
     return fail(res, 404, 'unknown-action', 'Aksi rental tidak dikenal.');
   } catch (error) {
     console.error('[rental] gagal:', { action, code: error.code || 'unknown', message: error.message });
@@ -412,52 +644,67 @@ export async function handleRentalAction(action, req, res, { requireBuyer }) {
 
 /* ===================== ADMIN ===================== */
 // Dipanggil dari api/admin/[action].js setelah requireAdmin() lolos.
-export async function adminUpdateOrderStatus(req, res, authResult) {
-  try {
-    const body = req.body || {};
-    const code = safeId(body.orderId, 'Kode sewa');
-    const target = clean(body.status, 30);
-    const note = clean(body.note, 300);
-    const email = clean(authResult?.claims?.email || OWNER_EMAIL, 180);
-    let extraFee = 0;
-    if (target === 'completed') {
-      extraFee = Number(body.extraFee || 0);
-      if (!Number.isSafeInteger(extraFee) || extraFee < 0 || extraFee > 100000000) throw err(400, 'invalid-fee', 'Denda/biaya tambahan tidak valid.');
+export async function applyOrderStatus(db, code, target, actor, { note = '', extraFee = 0, ownerId = '', adminOverrideCancellation = false } = {}) {
+  const orderRef = db.collection('rental_orders').doc(code);
+  return db.runTransaction(async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists) throw err(404, 'not-found', 'Sewa tidak ditemukan.');
+    const order = orderSnap.data() || {};
+    if (ownerId && (order.ownerType !== 'user' || order.ownerId !== ownerId)) throw err(404, 'not-found', 'Sewa tidak ditemukan.');
+    const overrideCancel = adminOverrideCancellation && target === 'cancelled' && ACTIVE.includes(order.status);
+    if (!(TRANSITIONS[order.status] || []).includes(target) && !overrideCancel) throw err(409, 'invalid-transition', `Status ${order.status} tidak dapat diubah menjadi ${target}.`);
+    const now = Date.now();
+    const itemRef = db.collection('rental_items').doc(String(order.itemId));
+    const pointsRef = db.collection('marketplace_points').doc(String(order.userId));
+    const recheck = target === 'confirmed' && Number(order.confirmExpiresAt || 0) <= now;
+    const awardPoints = target === 'completed' && order.ownerType !== 'user';
+    const pointRules = awardPoints ? await getPointRules() : null;
+    const profileRef = target === 'confirmed' && order.ownerType === 'user'
+      ? db.collection('marketplace_users').doc(String(order.ownerId))
+      : null;
+    const [itemSnap, pointsSnap, othersSnap, ownerProfileSnap] = await Promise.all([
+      tx.get(itemRef),
+      awardPoints ? tx.get(pointsRef) : Promise.resolve(null),
+      recheck ? tx.get(db.collection('rental_orders').where('itemId', '==', order.itemId)) : Promise.resolve(null),
+      profileRef ? tx.get(profileRef) : Promise.resolve(null)
+    ]);
+    if (recheck) {
+      const stock = itemSnap.exists ? stockOf(itemSnap.data()) : 0;
+      const [rs, re] = rangeOf(order) || [0, 0];
+      const peak = peakLoad(othersSnap.docs.map((d) => d.data()), rs, re, now, code);
+      if (peak + Number(order.qty) > stock) throw err(409, 'not-available', 'Stok pada tanggal itu sudah terisi pesanan lain. Sewa tidak bisa dikonfirmasi.');
     }
-    const db = getAdminDb();
-    const orderRef = db.collection('rental_orders').doc(code);
-    const pointRules = await getPointRules();
-    const out = await db.runTransaction(async (tx) => {
-      const orderSnap = await tx.get(orderRef);
-      if (!orderSnap.exists) throw err(404, 'not-found', 'Sewa tidak ditemukan.');
-      const order = orderSnap.data() || {};
-      if (!(TRANSITIONS[order.status] || []).includes(target)) throw err(409, 'invalid-transition', `Status ${order.status} tidak dapat diubah menjadi ${target}.`);
-      const now = Date.now();
-      const itemRef = db.collection('rental_items').doc(String(order.itemId));
-      const pointsRef = db.collection('marketplace_points').doc(String(order.userId));
-      const recheck = target === 'confirmed' && Number(order.confirmExpiresAt || 0) <= now;
-      const [itemSnap, pointsSnap, othersSnap] = await Promise.all([
-        tx.get(itemRef),
-        target === 'completed' ? tx.get(pointsRef) : Promise.resolve(null),
-        recheck ? tx.get(db.collection('rental_orders').where('itemId', '==', order.itemId)) : Promise.resolve(null)
-      ]);
-      if (recheck) {
-        const stock = itemSnap.exists ? stockOf(itemSnap.data()) : 0;
-        const [rs, re] = rangeOf(order) || [0, 0];
-        const peak = peakLoad(othersSnap.docs.map((d) => d.data()), rs, re, now, code);
-        if (peak + Number(order.qty) > stock) throw err(409, 'not-available', 'Stok pada tanggal itu sudah terisi pesanan lain. Sewa tidak bisa dikonfirmasi.');
+    const actorLabel = clean(actor?.email || actor?.uid || OWNER_EMAIL, 180);
+    const update = {
+      status: target, updatedAt: now, updatedBy: actorLabel,
+      statusHistory: [...(Array.isArray(order.statusHistory) ? order.statusHistory : []), { status: target, at: now, by: actorLabel, ...(note ? { note } : {}) }]
+    };
+    if (target === 'confirmed') {
+      update.confirmedAt = now;
+      update.confirmExpiresAt = 0;
+      if (order.ownerType === 'user') {
+        const profile = ownerProfileSnap?.data() || {};
+        const shipping = profile.shipping || {};
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email || '')) ||
+            !phoneOk(profile.phone || shipping.phone)) {
+          throw err(409, 'owner-profile-incomplete', 'Lengkapi email dan nomor WhatsApp di Profil sebelum mengonfirmasi sewa.');
+        }
+        update.ownerEmail = clean(profile.email, 180).toLowerCase();
+        update.ownerPhone = clean(profile.phone || shipping.phone, 40);
+        update.ownerAddress = [
+          shipping.address || profile.address,
+          shipping.village, shipping.district || profile.district,
+          shipping.city || profile.city
+        ].map((v) => clean(v, 120)).filter(Boolean).join(', ');
       }
-      const update = {
-        status: target, updatedAt: now, updatedBy: email,
-        statusHistory: [...(Array.isArray(order.statusHistory) ? order.statusHistory : []), { status: target, at: now, by: email, ...(note ? { note } : {}) }]
-      };
-      if (target === 'confirmed') { update.confirmedAt = now; update.confirmExpiresAt = 0; }
-      if (target === 'ongoing') { update.pickedUpAt = now; update.paymentStatus = 'PAID'; update.paidAt = now; } // tunai diterima saat serah terima
-      if (target === 'cancelled') { update.cancelledAt = now; update.paymentStatus = 'UNPAID'; if (note) update.cancellationNote = note; }
-      if (target === 'completed') {
-        update.returnedAt = now; update.completedAt = now; update.extraFee = extraFee; update.collateralReturned = true;
-        if (Number(order.depositAmount) > 0) update.depositReturned = true; // pesanan lama
-        update.finalAmount = Number(order.totalAmount || 0) + extraFee;
+    }
+    if (target === 'ongoing') { update.pickedUpAt = now; update.paymentStatus = 'PAID'; update.paidAt = now; }
+    if (target === 'cancelled') { update.cancelledAt = now; update.paymentStatus = 'UNPAID'; if (note) update.cancellationNote = note; }
+    if (target === 'completed') {
+      update.returnedAt = now; update.completedAt = now; update.extraFee = extraFee; update.collateralReturned = true;
+      if (Number(order.depositAmount) > 0) update.depositReturned = true;
+      update.finalAmount = Number(order.totalAmount || 0) + extraFee;
+      if (awardPoints) {
         const earn = calcEarn(order.rentAmount, pointRules);
         if (!order.pointsAwarded && earn > 0) {
           const p = pointsSnap?.exists ? pointsSnap.data() || {} : {};
@@ -467,12 +714,34 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
           tx.create(pointsRef.collection('history').doc(), { type: 'rental', amount: earn, orderId: code, note: `Poin dari sewa ${code}.`, createdAt: now });
           update.pointsAwarded = true; update.pointsEarned = earn;
         }
-        if (itemSnap.exists) tx.update(itemRef, { rentedCount: FieldValue.increment(Number(order.qty) || 1), updatedAt: now });
       }
-      tx.update(orderRef, update);
-      return { ...order, ...update };
-    });
+      if (itemSnap.exists) tx.update(itemRef, { rentedCount: FieldValue.increment(Number(order.qty) || 1), updatedAt: now });
+    }
+    tx.update(orderRef, update);
+    return { ...order, ...update };
+  });
+}
 
+export async function adminUpdateOrderStatus(req, res, authResult) {
+  try {
+    const body = req.body || {};
+    const code = safeId(body.orderId, 'Kode sewa');
+    const target = clean(body.status, 30);
+    const note = clean(body.note, 300);
+    const email = clean(authResult?.claims?.email || OWNER_EMAIL, 180);
+    const extraFee = target === 'completed' ? Number(body.extraFee || 0) : 0;
+    if (target === 'completed' && (!Number.isSafeInteger(extraFee) || extraFee < 0 || extraFee > 100000000)) {
+      throw err(400, 'invalid-fee', 'Denda/biaya tambahan tidak valid.');
+    }
+    const db = getAdminDb();
+    const orderSnap = await db.collection('rental_orders').doc(code).get();
+    const userOrder = orderSnap.exists && orderSnap.data()?.ownerType === 'user';
+    if (userOrder && target !== 'cancelled') {
+      throw err(403, 'admin-user-rental-readonly', 'Admin hanya dapat membatalkan sewa barang pengguna.');
+    }
+    const out = await applyOrderStatus(db, code, target, { uid: authResult?.uid, email, role: 'admin' }, {
+      note, extraFee, adminOverrideCancellation: Boolean(userOrder)
+    });
     if (['confirmed', 'cancelled'].includes(target)) {
       const txt = target === 'confirmed'
         ? `Sewa ${code} (${out.itemName}) dikonfirmasi. Waktu sewa ${periodText(out)}. Siapkan uang tunai Rp ${Number(out.cashDue || 0).toLocaleString('id-ID')} dan bawa ${out.collateralLabel || 'identitas'} ASLI sebagai jaminan (dikembalikan saat barang kembali).`
@@ -483,5 +752,15 @@ export async function adminUpdateOrderStatus(req, res, authResult) {
   } catch (error) {
     console.error('[rental admin] gagal:', { code: error.code || 'unknown', message: error.message });
     return fail(res, error.statusCode || 500, error.code || 'rental-admin-failed', error.statusCode ? error.message : 'Gagal memperbarui sewa.');
+  }
+}
+
+export async function adminReviewItem(req, res, authResult) {
+  try {
+    if (req.method !== 'POST') return fail(res, 405, 'method-not-allowed', 'Method not allowed.');
+    return await adminReviewItemAction(req, res, authResult);
+  } catch (error) {
+    console.error('[rental admin] review barang gagal:', { code: error.code || 'unknown', message: error.message });
+    return fail(res, error.statusCode || 500, error.code || 'rental-admin-failed', error.statusCode ? error.message : 'Gagal meninjau barang.');
   }
 }

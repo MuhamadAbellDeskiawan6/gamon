@@ -25,10 +25,10 @@
   <script src="/admin/partials/sidebar.js"></script>
   <main class="px-4 py-6 lg:px-8">
     <h1 class="mb-1 text-2xl font-bold text-slate-900">Chat Penyewa</h1>
-    <p class="mb-4 text-sm text-slate-500">Percakapan Rental Mantan per barang, per sewa, atau pertanyaan umum.</p>
+    <p class="mb-4 text-sm text-slate-500">Percakapan Rental Mantan per barang, per sewa, atau pertanyaan umum. Chat antar pengguna hanya dapat dibaca admin.</p>
     <div class="layout">
       <section id="listPanel" class="panel overflow-hidden">
-        <div class="border-b border-slate-200 p-3"><input id="search" type="search" placeholder="Cari nama penyewa / barang…" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm" /></div>
+        <div class="border-b border-slate-200 p-3"><label class="mb-3 flex items-center gap-2 text-xs font-semibold"><input id="userChats" type="checkbox" class="h-4 w-4"> Tampilkan chat antar pengguna (read-only)</label><input id="search" type="search" placeholder="Cari nama penyewa / barang…" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm" /></div>
         <div id="list" class="overflow-y-auto"><p class="p-5 text-sm text-slate-500">Memuat…</p></div>
       </section>
       <section id="convPanel" class="panel">
@@ -59,7 +59,8 @@
 
   function renderList() {
     const q = $('search').value.trim().toLowerCase();
-    const list = threads.filter((t) => !q || `${t.buyerName} ${label(t)}`.toLowerCase().includes(q))
+    const list = threads.filter((t) => $('userChats').checked || t.ownerType !== 'user')
+      .filter((t) => !q || `${t.buyerName} ${label(t)}`.toLowerCase().includes(q))
       .sort((a, b) => ms(b.lastMessageAt || b.updatedAt) - ms(a.lastMessageAt || a.updatedAt));
     $('list').innerHTML = list.length ? list.map((t) => {
       const u = Math.max(0, Number(t.unreadForAdmin || 0));
@@ -85,28 +86,31 @@
     if (!t) return;
     stopMsgs(); active = t;
     $('page').dataset.view = 'conv';
+    const userThread = t.ownerType === 'user';
     $('who').textContent = t.buyerName || 'Penyewa';
-    $('topic').textContent = `${label(t)}${t.buyerEmail ? ` · ${t.buyerEmail}` : ''}`;
+    $('topic').textContent = `${label(t)}${userThread ? ' · read-only (chat antar pengguna)' : t.buyerEmail ? ` · ${t.buyerEmail}` : ''}`;
     $('ordersLink').classList.remove('hidden');
     $('ordersLink').href = `/admin/rental-orders.html?buyerId=${encodeURIComponent(t.buyerId || '')}`;
-    $('input').disabled = false; $('send').disabled = false; $('input').placeholder = 'Tulis balasan…'; $('err').textContent = '';
+    $('input').disabled = userThread; $('send').disabled = userThread; $('input').placeholder = userThread ? 'Chat antar pengguna bersifat read-only.' : 'Tulis balasan…'; $('err').textContent = '';
+    $('form').classList.toggle('hidden', userThread);
     history.replaceState(null, '', `/admin/rental-chat.html?thread=${encodeURIComponent(id)}`);
     renderList();
     const ref = doc(db, 'rental_chats', id);
-    if (Number(t.unreadForAdmin || 0) > 0) updateDoc(ref, { unreadForAdmin: 0 }).catch((e) => console.error(e));
+    if (!userThread && Number(t.unreadForAdmin || 0) > 0) updateDoc(ref, { unreadForAdmin: 0 }).catch((e) => console.error(e));
     stopMsgs = onSnapshot(query(collection(ref, 'messages'), orderBy('createdAt', 'asc')), (s) => renderMsgs(s.docs.map((d) => d.data())),
       (e) => { $('err').textContent = `Pesan gagal dimuat: ${e.code || 'unknown'}`; });
   }
 
   $('list').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id); });
   $('search').addEventListener('input', renderList);
+  $('userChats').addEventListener('change', renderList);
   $('back').addEventListener('click', () => { $('page').dataset.view = 'threads'; });
   $('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } });
 
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = $('input').value.trim();
-    if (!active || !text || $('send').disabled) return;
+    if (!active || active.ownerType === 'user' || !text || $('send').disabled) return;
     const createdAt = Date.now();
     const ref = doc(db, 'rental_chats', active.id);
     const msgRef = doc(collection(ref, 'messages'));
@@ -130,7 +134,7 @@
     if (!opened) {
       const wanted = p.get('thread'); const uid = p.get('userId');
       const id = wanted && threads.some((t) => t.id === wanted) ? wanted : uid ? threads.filter((t) => t.buyerId === uid).sort((a, b) => ms(b.lastMessageAt || b.updatedAt) - ms(a.lastMessageAt || a.updatedAt))[0]?.id : '';
-      if (id) { opened = true; select(id); }
+      if (id) { if (threads.find((t) => t.id === id)?.ownerType === 'user') $('userChats').checked = true; opened = true; renderList(); select(id); }
     }
   }, (e) => { $('list').innerHTML = `<p class="p-5 text-sm text-rose-700">Gagal memuat: ${escapeHtml(e.code || 'unknown')}</p>`; });
 </script>

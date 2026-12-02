@@ -20,7 +20,7 @@
 </div></header>
 <main class="container user-layout"><div class="user-shell">
 <aside class="sidebar">
-  <div class="profile-box"><div class="avatar-lg" data-user-avatar></div><div><strong style="display:block;color:var(--primary-strong);" data-user-name>Pengguna</strong><small class="muted">Penyewa</small></div></div>
+  <div class="profile-box"><div class="avatar-lg" data-user-avatar></div><div><strong style="display:block;color:var(--primary-strong);" data-user-name>Pengguna</strong><small class="muted">Penyewa &amp; pemilik</small></div></div>
   <nav aria-label="Sidebar navigasi"></nav>
   <a class="logout-link" href="../../index.html" data-logout-button>Keluar</a>
 </aside>
@@ -32,9 +32,11 @@
     <section class="cards-3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));">
       <div class="stat-card"><div class="label">Menunggu konfirmasi</div><div class="value" data-rt-stat="awaiting">0</div><div class="delta">Menunggu admin</div></div>
       <div class="stat-card"><div class="label">Sewa aktif</div><div class="value" data-rt-stat="active">0</div><div class="delta">Dikonfirmasi atau sedang disewa</div></div>
-      <div class="stat-card"><div class="label">Sewa selesai</div><div class="value" data-rt-stat="done">0</div><div class="delta">Setiap selesai = poin</div></div>
+      <div class="stat-card"><div class="label">Sewa selesai</div><div class="value" data-rt-stat="done">0</div><div class="delta">Poin hanya untuk sewa barang resmi.</div></div>
       <div class="stat-card"><div class="label">Chat belum dibaca</div><div class="value" data-rt-stat="chat">0</div><div class="delta">Dari admin</div></div>
       <div class="stat-card"><div class="label">Poin saya</div><div class="value" data-points-balance>0</div><div class="delta">Streak: <span data-points-streak>0</span> hari</div><button class="btn btn-primary" type="button" data-points-checkin>Check-in harian</button></div>
+      <a class="stat-card" href="barang-saya.html" style="text-decoration:none;color:inherit"><div class="label">Barang saya</div><div class="value" data-rt-stat="my-items">0</div><div class="delta">Kelola barang yang kamu sewakan</div></a>
+      <a class="stat-card" href="sewa-masuk.html" style="text-decoration:none;color:inherit"><div class="label">Sewa masuk (perlu tindakan)</div><div class="value" data-rt-stat="incoming">0</div><div class="delta">Permintaan untuk barang milikmu</div></a>
     </section>
     <section class="panel"><h3>Sewa terbaru</h3><div data-rt-recent><p class="muted">Memuat…</p></div></section>
   </div>

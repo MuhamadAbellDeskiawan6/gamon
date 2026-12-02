@@ -2968,6 +2968,13 @@ export default async function handler(req, res) {
             if (!authResult) return;
             const rental = await import('../_lib/rental.js');
             return rental.adminUpdateOrderStatus(req, res, authResult);
+        }
+        case 'rental-admin-review-item': {
+            if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+            const authResult = await requireAdmin(req, res);
+            if (!authResult) return;
+            const rental = await import('../_lib/rental.js');
+            return rental.adminReviewItem(req, res, authResult);
         }default:
             return res.status(404).json({ success: false, message: 'Admin action tidak ditemukan.' });
     }

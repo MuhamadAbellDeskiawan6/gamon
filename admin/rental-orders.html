@@ -15,7 +15,7 @@
   <script src="/admin/partials/sidebar.js"></script>
   <main class="px-4 py-8 lg:px-8">
     <h1 class="text-2xl font-bold text-slate-900">Sewa Masuk</h1>
-    <p class="mt-1 mb-5 text-sm text-slate-500">Alur COD: konfirmasi → serah terima (uang tunai diterima + identitas asli dipegang) → barang kembali (identitas dikembalikan, poin otomatis masuk ke penyewa).</p>
+    <p class="mt-1 mb-5 text-sm text-slate-500">Alur COD: konfirmasi → serah terima → barang kembali. Poin hanya untuk sewa barang resmi; sewa barang pengguna hanya dapat dilihat atau dibatalkan admin.</p>
     <p id="pageStatus" class="mb-4 text-sm text-rose-700" role="status"></p>
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -26,6 +26,7 @@
     </div>
 
     <div class="mb-4 flex flex-wrap gap-2">
+      <select id="ownerFilter" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="all">Semua jenis</option><option value="official">Resmi</option><option value="user">Pengguna</option></select>
       <select id="statusFilter" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
         <option value="active">Aktif (perlu tindakan)</option><option value="all">Semua</option>
         <option value="awaiting_confirmation">Menunggu konfirmasi</option><option value="confirmed">Dikonfirmasi</option>
@@ -65,6 +66,7 @@
   function actions(o) {
     const b = (s, label, cls) => `<button data-act="${s}" data-code="${escapeHtml(o.id)}" class="rounded-lg px-3 py-1.5 text-xs font-semibold ${cls}">${label}</button>`;
     const ok = 'bg-pink-600 text-white hover:bg-pink-500', no = 'border border-rose-200 bg-rose-50 text-rose-700';
+    if (o.ownerType === 'user') return ['awaiting_confirmation', 'confirmed', 'ongoing'].includes(o.status) ? b('cancelled', 'Batalkan (override)', no) : '';
     if (o.status === 'awaiting_confirmation') return b('confirmed', 'Konfirmasi', ok) + b('cancelled', 'Tolak / batalkan', no);
     if (o.status === 'confirmed') return b('ongoing', 'Serah terima (uang + ID diterima)', ok) + b('cancelled', 'Batalkan', no);
     if (o.status === 'ongoing') return b('completed', 'Barang kembali (selesai)', ok);
@@ -72,8 +74,9 @@
   }
 
   function render() {
-    const f = $('statusFilter').value, q = $('search').value.trim().toLowerCase();
+    const f = $('statusFilter').value, ownerKind = $('ownerFilter').value, q = $('search').value.trim().toLowerCase();
     const list = orders.filter((o) => {
+      if (ownerKind !== 'all' && (o.ownerType === 'user' ? 'user' : 'official') !== ownerKind) return false;
       if (buyerFilter && o.userId !== buyerFilter) return false;
       if (f === 'active' && !['awaiting_confirmation', 'confirmed', 'ongoing'].includes(o.status)) return false;
       if (!['active', 'all'].includes(f) && o.status !== f) return false;
@@ -96,7 +99,8 @@
       const locBtn = 'rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-pink-600 hover:bg-pink-50';
       return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div><p class="font-bold text-slate-900">${escapeHtml(o.orderCode || o.id)} · ${escapeHtml(o.itemName || '-')} ×${Number(o.qty) || 1}</p>
+          <div><p class="font-bold text-slate-900">${escapeHtml(o.orderCode || o.id)} · ${escapeHtml(o.itemName || '-')} ×${Number(o.qty) || 1}
+            <span class="ml-1 rounded-full px-2 py-0.5 text-[10px] ${o.ownerType === 'user' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">${o.ownerType === 'user' ? `Pengguna · ${escapeHtml(o.ownerName || 'Pemilik')}` : '✔ Resmi Rental Mantan'}</span></p>
             <p class="text-xs text-slate-500">${escapeHtml(periodText(o))} (${escapeHtml(durText(o))})</p></div>
           <div class="flex gap-2">${late ? '<span class="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white">Terlambat kembali</span>' : ''}${expired ? '<span class="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700">Lewat 24 jam</span>' : ''}<span class="rounded-full px-2.5 py-1 text-[11px] font-semibold ${COLOR[o.status] || 'bg-slate-100'}">${escapeHtml(LABEL[o.status] || o.status)}</span></div>
         </div>
@@ -113,7 +117,7 @@
           <p><b>Sewa:</b> ${money(o.rentAmount)}${Number(o.deliveryFee) ? ` + antar ${money(o.deliveryFee)}` : ''}${Number(o.extraFee) ? ` + denda ${money(o.extraFee)}` : ''}</p>
           <p><b>Jaminan:</b> ${o.collateralLabel ? `${escapeHtml(o.collateralLabel)} (asli)${o.collateralReturned ? ' · sudah dikembalikan' : ''}` : (Number(o.depositAmount) ? `uang ${money(o.depositAmount)}` : '-')} · <b>Tunai saat serah terima:</b> ${money(o.cashDue)}</p>
           ${o.note ? `<p class="sm:col-span-2"><b>Catatan:</b> ${escapeHtml(o.note)}</p>` : ''}
-          ${Number(o.pointsEarned) ? `<p class="text-emerald-700 sm:col-span-2">+${Number(o.pointsEarned)} poin sudah diberikan.</p>` : ''}
+          ${o.ownerType !== 'user' && Number(o.pointsEarned) ? `<p class="text-emerald-700 sm:col-span-2">+${Number(o.pointsEarned)} poin sudah diberikan.</p>` : ''}
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">${actions(o)}<a class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs" href="/admin/rental-chat.html?userId=${encodeURIComponent(o.userId)}">Chat penyewa</a></div>
       </article>`;
@@ -149,6 +153,7 @@
     } catch (err) { $('pageStatus').className = 'mb-4 text-sm text-rose-700'; $('pageStatus').textContent = err.message; btn.disabled = false; }
   });
   $('statusFilter').addEventListener('change', render);
+  $('ownerFilter').addEventListener('change', render);
   $('search').addEventListener('input', render);
 
   await requireAdmin();

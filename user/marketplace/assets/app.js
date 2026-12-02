@@ -7144,7 +7144,9 @@ const RENTAL_SIDEBAR_LINKS = [
   { href: 'dashboard.html', icon: 'dashboard', label: 'Dashboard' },
   { href: 'index.html', icon: 'inventory_2', label: 'Katalog' },
   { href: 'pesanan.html', icon: 'event_available', label: 'Sewa Saya' },
-  { href: 'chat.html', icon: 'chat', label: 'Chat Admin' },
+  { href: 'barang-saya.html', icon: 'inventory', label: 'Barang saya' },
+  { href: 'sewa-masuk.html', icon: 'inbox', label: 'Sewa masuk' },
+  { href: 'chat.html', icon: 'chat', label: 'Chat' },
   { href: 'profil.html', icon: 'person', label: 'Profil' }
 ];
 
@@ -7231,7 +7233,7 @@ function rentalSkeleton(kind, n = 4) {
   return '';
 }
 async function initRentalPage(page) {
-  const protectedPages = ['rental-dashboard', 'rental-orders', 'rental-chat', 'rental-profile'];
+  const protectedPages = ['rental-dashboard', 'rental-orders', 'rental-chat', 'rental-profile', 'rental-my-items', 'rental-incoming'];
   rentalBindImageFit();
   renderRentalSidebar();
   bindLogoutButtons();
@@ -7254,6 +7256,8 @@ async function initRentalPage(page) {
     if (page === 'rental-dashboard') return await renderRentalDashboard(user);
     if (page === 'rental-orders') return await renderRentalOrders(user);
     if (page === 'rental-chat') return await renderRentalChat(user);
+    if (page === 'rental-my-items') return await renderRentalMyItems(user);
+    if (page === 'rental-incoming') return await renderRentalIncoming(user);
     if (page === 'rental-profile') return renderProfile();
   } catch (error) {
     console.error('[rental] halaman gagal dimuat:', error);
@@ -7269,18 +7273,25 @@ async function renderRentalHome() {
   if (!grid) return;
   let items = [];
   let category = 'all';
+  let ownerFilter = 'all';
 
   const draw = () => {
     const q = String(searchInput?.value || '').trim().toLocaleLowerCase('id');
-    const list = items.filter((i) => (category === 'all' || i.category === category) && (!q || i.name.toLocaleLowerCase('id').includes(q)));
+    const list = items.filter((i) => (category === 'all' || i.category === category) &&
+      (ownerFilter === 'all' || (i.ownerType === 'user' ? 'user' : 'official') === ownerFilter) &&
+      (!q || i.name.toLocaleLowerCase('id').includes(q)));
     if (!list.length) { grid.innerHTML = '<p class="muted">Belum ada barang yang cocok.</p>'; return; }
     grid.innerHTML = list.map((i) => {
       const img = safeMarketplaceImageUrl(i.imageUrl);
       const rating = i.ratingCount ? `★ ${(i.ratingSum / i.ratingCount).toFixed(1)} (${i.ratingCount})` : 'Belum ada ulasan';
+      const ownerBadge = i.ownerType === 'user'
+        ? `<span class="rt-owner-badge user">${i.ownerPhotoThumb ? `<img src="${escapeHtml(safeMarketplaceImageUrl(i.ownerPhotoThumb))}" alt="">` : ''}Milik pengguna: ${escapeHtml(i.ownerName || 'Pemilik')}</span>`
+        : '<span class="rt-owner-badge official">✔ Resmi Rental Mantan</span>';
       return `<a class="rt-card" href="item.html?id=${encodeURIComponent(i.id)}">
         ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(i.name)}" loading="lazy">` : '<div class="rt-noimg">Tanpa foto</div>'}
         <div class="rt-card-body">
           <span class="rt-tag ${i.stock <= 0 ? 'out' : ''}">${i.stock <= 0 ? 'Tidak tersedia' : escapeHtml(rentalCategoryLabel(i.category))}</span>
+          ${ownerBadge}
           <h3>${escapeHtml(i.name)}</h3>
           <div class="rt-price">${formatCurrency(i.pricePerDay)} <span class="rt-meta">/ ${rentalUnitLabel(i)}</span></div>
           <div class="rt-meta">${rating}${i.rentedCount ? ` · disewa ${i.rentedCount}x` : ''}</div>
@@ -7289,13 +7300,18 @@ async function renderRentalHome() {
   };
 
   if (filterBox) {
-    filterBox.innerHTML = [{ value: 'all', label: 'Semua' }, ...RENTAL_CATEGORIES]
-      .map((c) => `<button type="button" class="rt-chip ${c.value === 'all' ? 'is-active' : ''}" data-cat="${c.value}">${c.label}</button>`).join('');
+    filterBox.innerHTML = `<div class="rt-filter-row">${[{ value: 'all', label: 'Semua' }, ...RENTAL_CATEGORIES]
+      .map((c) => `<button type="button" class="rt-chip ${c.value === 'all' ? 'is-active' : ''}" data-cat="${c.value}">${c.label}</button>`).join('')}</div>
+      <div class="rt-filter-row" aria-label="Jenis pemilik">${[['all', 'Semua pemilik'], ['official', 'Resmi'], ['user', 'Pengguna']]
+        .map(([value, label]) => `<button type="button" class="rt-chip ${value === 'all' ? 'is-active' : ''}" data-owner="${value}">${label}</button>`).join('')}</div>`;
     filterBox.addEventListener('click', (event) => {
       const btn = event.target.closest('[data-cat]');
-      if (!btn) return;
-      category = btn.dataset.cat;
-      filterBox.querySelectorAll('.rt-chip').forEach((b) => b.classList.toggle('is-active', b === btn));
+      const ownerBtn = event.target.closest('[data-owner]');
+      if (!btn && !ownerBtn) return;
+      if (btn) category = btn.dataset.cat;
+      if (ownerBtn) ownerFilter = ownerBtn.dataset.owner;
+      const group = ownerBtn ? '[data-owner]' : '[data-cat]';
+      filterBox.querySelectorAll(group).forEach((b) => b.classList.toggle('is-active', b === (ownerBtn || btn)));
       draw();
     });
   }
@@ -7351,6 +7367,8 @@ async function renderRentalItem(user) {
   if (!snap.exists() || snap.data().active === false) { root.innerHTML = notFound; return; }
 
   const item = { id: snap.id, ...snap.data() };
+  item.ownerType = item.ownerType === 'user' ? 'user' : 'official';
+  const ownItem = item.ownerType === 'user' && item.ownerId === user?.uid;
   const images = (Array.isArray(item.images) ? item.images : []).map(safeMarketplaceImageUrl).filter(Boolean);
   const price = Number(item.pricePerDay) || 0;
   const stock = Number.isInteger(Number(item.stock)) && Number(item.stock) >= 0 ? Number(item.stock) : 1;
@@ -7386,7 +7404,8 @@ async function renderRentalItem(user) {
       </div>`;
 
   let formBlock;
-  if (stock <= 0) formBlock = '<p class="rt-tag out">Barang sedang tidak tersedia</p>';
+  if (ownItem) formBlock = '<p class="rt-tag out">Ini barang milikmu</p>';
+  else if (stock <= 0) formBlock = '<p class="rt-tag out">Barang sedang tidak tersedia</p>';
   else if (!user) formBlock = '<p class="muted">Masuk dulu untuk mengajukan sewa.</p><a class="btn btn-primary" href="masuk.html">Masuk</a> <a class="btn btn-secondary" href="daftar.html">Daftar</a>';
   else if (!profileOk) formBlock = `<p class="commerce-error">Lengkapi nama dan nomor HP di Profil dulu.</p><a class="btn btn-primary" href="${profileLink}">Lengkapi profil</a>`;
   else formBlock = `<form class="rt-form" data-rt-form novalidate>
@@ -7394,8 +7413,8 @@ async function renderRentalItem(user) {
       <div class="field"><label for="rtQty">Jumlah unit</label><input id="rtQty" name="qty" type="number" min="1" max="${stock}" value="1" required></div>
       <div class="field"><label>Serah terima</label>
         <div class="rt-radio">
-          <label><input type="radio" name="handover" value="pickup" checked> Ambil di lokasi</label>
-          <label><input type="radio" name="handover" value="delivery"> Diantar ke alamat profil (gratis ongkir)</label>
+          <label><input type="radio" name="handover" value="pickup" checked> ${item.ownerType === 'user' ? 'Sepakati lokasi dengan pemilik lewat chat' : 'Ambil di lokasi'}</label>
+          ${item.ownerType !== 'user' || item.deliveryEnabled === true ? `<label><input type="radio" name="handover" value="delivery"> Diantar ke alamat profil${item.ownerType === 'user' ? ` (${formatCurrency(item.deliveryFee || 0)})` : ' (gratis ongkir)'}</label>` : ''}
         </div>
         <small class="muted" data-rt-addr-hint hidden>${addressOk ? 'Barang diantar ke alamat di Profil.' : `Alamat Profil belum lengkap. <a href="${profileLink}">Lengkapi alamat</a>.`}</small>
       </div>
@@ -7412,7 +7431,7 @@ async function renderRentalItem(user) {
       <div class="rt-summary" data-rt-summary></div>
       <p class="rt-error" data-rt-error role="alert"></p>
       <button class="btn btn-primary" type="submit" data-rt-submit>Ajukan sewa (bayar tunai)</button>
-      <small class="muted">Pembayaran COD: tunai saat serah terima. Pesanan perlu dikonfirmasi admin (maksimal 24 jam).</small>
+      <small class="muted">Pembayaran COD: tunai langsung ${item.ownerType === 'user' ? 'antara penyewa dan pemilik' : 'saat serah terima'}. ${item.ownerType === 'user' ? 'Pemilik akan mengonfirmasi sewa.' : 'Pesanan perlu dikonfirmasi admin (maksimal 24 jam).'}</small>
     </form>`;
 
   root.innerHTML = `
@@ -7423,12 +7442,15 @@ async function renderRentalItem(user) {
       </div>
       <div>
         <span class="eyebrow">${escapeHtml(rentalCategoryLabel(item.category))}</span>
+        ${item.ownerType === 'user'
+          ? `<div class="rt-owner-card"><span class="rt-owner-badge user">${item.ownerPhotoThumb ? `<img src="${escapeHtml(safeMarketplaceImageUrl(item.ownerPhotoThumb))}" alt="">` : ''}Milik pengguna: ${escapeHtml(item.ownerName || 'Pemilik')}</span><p><strong>${escapeHtml(item.ownerName || 'Pemilik')}</strong>${item.areaText ? ` · ${escapeHtml(item.areaText)}` : ''}</p><small>${Number(item.ratingCount) || 0} ulasan · disewa ${Number(item.rentedCount) || 0}x</small><p class="rt-disclaimer">Transaksi langsung antara kamu dan pemilik. Rental Mantan hanya perantara.</p></div>`
+          : '<span class="rt-owner-badge official">✔ Resmi Rental Mantan</span>'}
         <h1 style="margin:10px 0;font-size:1.8rem">${escapeHtml(item.name || 'Barang')}</h1>
         <p class="rt-price" style="font-size:1.4rem">${formatCurrency(price)} <span class="rt-meta">/ ${unitLabel}</span></p>
         <p class="rt-meta">${minDur > 1 ? `Minimal sewa ${minDur} ${unitLabel} · ` : ''}Jaminan: identitas asli (${escapeHtml(collateralLabels.join(', '))}), dikembalikan saat barang kembali · Stok ${stock} unit · ${rating}</p>
         <p style="white-space:pre-line;margin-top:12px">${escapeHtml(item.description || '')}</p>
         ${formBlock}
-        <p style="margin-top:12px"><a class="btn btn-secondary" href="chat.html?itemId=${encodeURIComponent(id)}&itemName=${encodeURIComponent(item.name || '')}">Tanya admin</a></p>
+        <p style="margin-top:12px"><a class="btn btn-secondary" href="chat.html?itemId=${encodeURIComponent(id)}&itemName=${encodeURIComponent(item.name || '')}">${item.ownerType === 'user' ? 'Tanya pemilik' : 'Tanya admin'}</a></p>
       </div>
     </section>
     <section class="panel"><h2>Ulasan penyewa</h2><div data-rt-reviews>${rentalSkeleton('rows', 2)}</div></section>`;
@@ -7508,7 +7530,7 @@ async function renderRentalItem(user) {
     const cText = collateralText(v);
     const until = endText(v);
     summaryEl.innerHTML = row(`${formatCurrency(price)} × ${qty} unit × ${dur} ${unitLabel}`, formatCurrency(rent))
-      + (v.handover === 'delivery' ? row('Ongkos antar', 'Gratis') : '')
+      + (v.handover === 'delivery' ? row('Ongkos antar', formatCurrency(fee)) : '')
       + row('Total tunai saat serah terima', formatCurrency(rent + delivery), true)
       + (cText ? row('Jaminan identitas (dipegang admin)', escapeHtml(cText)) : '')
       + (until ? `<small class="muted">Kembali paling lambat: ${escapeHtml(until)}</small>` : '');
@@ -7523,7 +7545,9 @@ async function renderRentalItem(user) {
     availEl.textContent = 'Memeriksa ketersediaan…';
     timer = setTimeout(async () => {
       try {
-        const r = await fetch('/api/marketplace?action=rental-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: id, startDate: v.startDate, startTime: v.startTime, duration: v.duration }) });
+        const headers = { 'Content-Type': 'application/json' };
+        if (user) headers.Authorization = `Bearer ${await user.getIdToken()}`;
+        const r = await fetch('/api/marketplace?action=rental-check', { method: 'POST', headers, body: JSON.stringify({ itemId: id, startDate: v.startDate, startTime: v.startTime, duration: v.duration }) });
         const data = await r.json();
         if (!r.ok || !data.success) throw new Error(data.message || 'Gagal memeriksa.');
         available = data.available; fee = Number(data.deliveryFee) || 0;
@@ -7555,7 +7579,7 @@ async function renderRentalItem(user) {
     setButtonLoading(submitBtn, true, 'Mengirim…');
     try {
       const result = await jasaRequest('rental-create-order', { itemId: id, ...v, note: f.note.value }, user);
-      showToast('Sewa diajukan. Menunggu konfirmasi admin.', 'success');
+      showToast(item.ownerType === 'user' ? 'Sewa diajukan. Menunggu konfirmasi pemilik.' : 'Sewa diajukan. Menunggu konfirmasi admin.', 'success');
       window.location.href = `pesanan.html?orderId=${encodeURIComponent(result.orderId)}`;
     } catch (error) {
       errorEl.textContent = error.message || 'Pengajuan gagal. Coba lagi.';
@@ -7571,10 +7595,12 @@ async function renderRentalDashboard(user) {
     document.querySelectorAll('[data-rt-stat]').forEach((el) => { el.textContent = '…'; });
   const recentBox = document.querySelector('[data-rt-recent]');
   if (recentBox) recentBox.innerHTML = rentalSkeleton('rows', 3);
-  const [ordersRes, chatsRes, pointsRes] = await Promise.allSettled([
+  const [ordersRes, chatsRes, pointsRes, incomingRes, ownedItemsRes] = await Promise.allSettled([
     getDocs(query(collection(db, 'rental_orders'), where('userId', '==', uid))),
     getDocs(query(collection(db, 'rental_chats'), where('buyerId', '==', uid))),
-    loadPointsInfo()
+    loadPointsInfo(),
+    jasaRequest('rental-owner-orders', {}, user),
+    jasaRequest('rental-owner-my-items', {}, user)
   ]);
   const orders = ordersRes.status === 'fulfilled' ? ordersRes.value.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
   const unread = chatsRes.status === 'fulfilled' ? chatsRes.value.docs.reduce((n, d) => n + Math.max(0, Number(d.data().unreadForUser || 0)), 0) : 0;
@@ -7584,6 +7610,10 @@ async function renderRentalDashboard(user) {
   set('active', orders.filter((o) => ['confirmed', 'ongoing'].includes(o.status)).length);
   set('done', orders.filter((o) => o.status === 'completed').length);
   set('chat', unread);
+  if (incomingRes.status === 'fulfilled') set('incoming', incomingRes.value.orders.filter((o) => ['awaiting_confirmation', 'confirmed', 'ongoing'].includes(o.status)).length);
+  else { console.error('[rental] jumlah sewa masuk gagal dimuat:', incomingRes.reason); set('incoming', '—'); }
+  if (ownedItemsRes.status === 'fulfilled') set('my-items', ownedItemsRes.value.items.length);
+  else { console.error('[rental] jumlah barang gagal dimuat:', ownedItemsRes.reason); set('my-items', '—'); }
   showPointsPromo(points);
   const balanceEl = document.querySelector('[data-points-balance]');
   const streakEl = document.querySelector('[data-points-streak]');
@@ -7631,12 +7661,15 @@ async function renderRentalOrders(user) {
 
   const period = (o) => `${rentalPeriodText(o)} (${rentalDurationText(o)})`;
   const badge = (o) => { const [label, cls] = RENTAL_STATUS[o.status] || [o.status || '-', '']; return `<span class="commerce-status ${cls}">${escapeHtml(label)}</span>`; };
+  const ownerBadge = (o) => o.ownerType === 'user'
+    ? `<span class="rt-owner-badge user">${o.ownerPhotoThumb ? `<img src="${escapeHtml(safeMarketplaceImageUrl(o.ownerPhotoThumb))}" alt="">` : ''}Milik pengguna: ${escapeHtml(o.ownerName || 'Pemilik')}</span>`
+    : '<span class="rt-owner-badge official">✔ Resmi Rental Mantan</span>';
 
   const renderList = () => {
     if (!orders.length) { box.innerHTML = '<div class="commerce-empty">Belum ada sewa. <a href="index.html">Pilih barang dari katalog</a>.</div>'; return; }
     box.innerHTML = `<div class="rt-order-list">${orders.map((o) => `<a class="rt-order" href="pesanan.html?orderId=${encodeURIComponent(o.id)}">
       <div class="rt-order-top"><strong class="rt-order-code">${escapeHtml(o.orderCode || o.id)}</strong>${badge(o)}</div>
-      <div class="rt-order-item">${escapeHtml(o.itemName || 'Barang')} × ${Number(o.qty) || 1}</div>
+      <div class="rt-order-item">${escapeHtml(o.itemName || 'Barang')} × ${Number(o.qty) || 1} ${ownerBadge(o)}</div>
       <div class="rt-order-meta">${escapeHtml(period(o))}</div>
       <div class="rt-order-foot"><div><small>Total sewa</small><strong>${formatCurrency(o.totalAmount || 0)}</strong></div><span class="rt-order-go">Lihat detail →</span></div>
     </a>`).join('')}</div>`;
@@ -7661,32 +7694,33 @@ async function renderRentalOrders(user) {
           </form></section>`;
         box.innerHTML = `
       <a class="btn btn-secondary rt-back" href="pesanan.html"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Semua sewa</a>
-      <div class="order-banner tone-info" role="status"><div><h3>${escapeHtml((RENTAL_STATUS[o.status] || [o.status])[0])}</h3><p>${escapeHtml(RENTAL_HINT[o.status] || '')}</p></div></div>
+      <div class="order-banner tone-info" role="status"><div><h3>${escapeHtml((RENTAL_STATUS[o.status] || [o.status])[0])}</h3><p>${escapeHtml(o.ownerType === 'user' ? 'Transaksi tunai langsung antara penyewa dan pemilik. Rental Mantan hanya perantara.' : RENTAL_HINT[o.status] || '')}</p></div></div>
       <div class="rt-detail-head"><div><strong>${escapeHtml(o.orderCode || o.id)}</strong><small>Diajukan ${escapeHtml(new Date(getCreatedAtMs(o.createdAt)).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))}</small></div>${badge(o)}</div>
       <div class="order-detail-grid"><div>
         <section class="order-detail-card"><h3>Barang</h3>
-          <p><a href="item.html?id=${encodeURIComponent(o.itemId)}"><strong>${escapeHtml(o.itemName || 'Barang')}</strong></a> × ${Number(o.qty) || 1}</p>
+          <p><a href="item.html?id=${encodeURIComponent(o.itemId)}"><strong>${escapeHtml(o.itemName || 'Barang')}</strong></a> × ${Number(o.qty) || 1} ${ownerBadge(o)}</p>
           <p class="muted">${escapeHtml(period(o))}</p>
           <div class="order-sum-row"><span>Sewa (${formatCurrency(o.pricePerDay)} × ${Number(o.qty) || 1} × ${escapeHtml(rentalDurationText(o))})</span><span>${formatCurrency(o.rentAmount || 0)}</span></div>
           ${Number(o.deliveryFee) ? `<div class="order-sum-row"><span>Ongkos antar</span><span>${formatCurrency(o.deliveryFee)}</span></div>` : ''}
           ${Number(o.extraFee) ? `<div class="order-sum-row"><span>Denda / biaya tambahan</span><span>${formatCurrency(o.extraFee)}</span></div>` : ''}
           ${Number(o.depositAmount) ? `<div class="order-sum-row"><span>Jaminan ${o.depositReturned ? '(sudah dikembalikan)' : '(dikembalikan saat barang kembali)'}</span><span>${formatCurrency(o.depositAmount)}</span></div>` : ''}
           <div class="order-sum-row is-total"><span>${o.status === 'completed' ? 'Total biaya' : 'Tunai saat serah terima'}</span><span>${formatCurrency(o.status === 'completed' ? (o.finalAmount || o.totalAmount) : (o.cashDue || 0))}</span></div>
-          ${Number(o.pointsEarned) ? `<p style="margin-top:8px"><strong>+${Number(o.pointsEarned)} poin</strong> didapat dari sewa ini.</p>` : ''}
+          ${o.ownerType !== 'user' && Number(o.pointsEarned) ? `<p style="margin-top:8px"><strong>+${Number(o.pointsEarned)} poin</strong> didapat dari sewa ini.</p>` : ''}
         </section>
         ${reviewBlock}
       </div><div>
         <section class="order-detail-card"><h3>Serah terima</h3>
-          <p>${o.handover === 'delivery' ? `Diantar ke: ${addr || '-'}` : 'Ambil di lokasi Rental Mantan.'}</p>
+          <p>${o.handover === 'delivery' ? `Diantar ke: ${addr || '-'}` : o.ownerType === 'user' ? 'Lokasi serah terima disepakati lewat chat dengan pemilik.' : 'Ambil di lokasi Rental Mantan.'}</p>
+          ${o.ownerType === 'user' && o.status !== 'awaiting_confirmation' && o.status !== 'cancelled' && o.status !== 'expired' ? `<p><b>Kontak pemilik:</b> ${escapeHtml(o.ownerPhone || '-')} ${o.ownerAddress ? `· ${escapeHtml(o.ownerAddress)}` : ''}</p>` : ''}
           ${o.note ? `<p class="muted">Catatan: ${escapeHtml(o.note)}</p>` : ''}
-          ${o.collateralLabel ? `<p><b>Jaminan identitas:</b> ${escapeHtml(o.collateralLabel)} asli ${o.collateralReturned ? '(sudah dikembalikan)' : '(dipegang admin, dikembalikan saat barang kembali)'}</p>` : ''}
+          ${o.collateralLabel ? `<p><b>Jaminan identitas:</b> ${escapeHtml(o.collateralLabel)} asli ${o.collateralReturned ? '(sudah dikembalikan)' : o.ownerType === 'user' ? '(diserahkan langsung kepada pemilik saat serah terima)' : '(dipegang admin, dikembalikan saat barang kembali)'}</p>` : ''}
           <p class="muted">Pembayaran: COD (tunai)</p>
         </section>
         <section class="order-detail-card"><h3>Riwayat</h3>${history.length ? `<ol class="order-timeline">${history.map((h) => `<li><strong>${escapeHtml((RENTAL_STATUS[h.status] || [h.status])[0])}</strong><small>${escapeHtml(new Date(Number(h.at || 0)).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))}</small></li>`).join('')}</ol>` : '<p class="muted">Belum ada riwayat.</p>'}</section>
       </div></div>
       <div class="order-detail-actions">
         ${canCancel ? '<button class="btn btn-secondary" type="button" data-rt-cancel>Batalkan sewa</button>' : ''}
-        <a class="btn btn-secondary" href="chat.html?orderId=${encodeURIComponent(o.id)}">Tanya admin</a>
+        <a class="btn btn-secondary" href="chat.html?orderId=${encodeURIComponent(o.id)}">${o.ownerType === 'user' ? 'Tanya pemilik' : 'Tanya admin'}</a>
         <a class="btn btn-soft" href="index.html">Lanjut menyewa</a>
       </div>`;
   };
@@ -7745,12 +7779,222 @@ async function renderRentalOrders(user) {
   await load();
 }
 
+/* ===================== BARANG SAYA ===================== */
+async function renderRentalMyItems(user) {
+  const form = document.querySelector('[data-owner-item-form]');
+  const list = document.querySelector('[data-owner-items]');
+  const statusEl = document.querySelector('[data-owner-status]');
+  if (!form || !list) return;
+  const imageInput = form.querySelector('[data-owner-images]');
+  const previews = form.querySelector('[data-owner-previews]');
+  const photoStatus = form.querySelector('[data-owner-photo-status]');
+  const errorEl = form.querySelector('[data-owner-form-error]');
+  const deliveryEnabled = form.elements.deliveryEnabled;
+  const deliveryFeeRow = document.querySelector('[data-owner-delivery-fee]');
+  let items = [], images = [], editingId = '', saving = false;
+  const say = (text, error) => {
+    if (!statusEl) return;
+    statusEl.textContent = text || '';
+    statusEl.className = error ? 'commerce-error' : 'rt-owner-success';
+  };
+  const resizeImage = (file) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 480; canvas.height = 640;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(480 / image.width, 640 / image.height);
+        const width = image.width * scale, height = image.height * scale;
+        ctx.drawImage(image, (480 - width) / 2, (640 - height) / 2, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
+      } catch (error) { reject(error); }
+      finally { URL.revokeObjectURL(url); }
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Foto gagal dibaca.')); };
+    image.src = url;
+  });
+  const renderPreviews = () => {
+    previews.innerHTML = images.map((src, index) => `<div class="rt-owner-preview"><img src="${escapeHtml(src)}" alt="Foto ${index + 1}"><button type="button" data-remove-photo="${index}" aria-label="Hapus foto">×</button></div>`).join('');
+    photoStatus.textContent = `${images.length}/3 foto`;
+  };
+  previews.addEventListener('click', (event) => {
+    const remove = event.target.closest('[data-remove-photo]');
+    if (!remove) return;
+    images.splice(Number(remove.dataset.removePhoto), 1);
+    renderPreviews();
+  });
+  imageInput.addEventListener('change', async () => {
+    const files = Array.from(imageInput.files || []);
+    imageInput.value = '';
+    if (!files.length) return;
+    try {
+      for (const file of files.slice(0, Math.max(0, 3 - images.length))) {
+        const image = await resizeImage(file);
+        if (image.length > 150000) throw new Error(`Foto "${file.name}" terlalu besar setelah dikompres.`);
+        if (images.reduce((sum, current) => sum + current.length, 0) + image.length > 600000) throw new Error('Ukuran total foto melewati 600.000 karakter.');
+        images.push(image);
+      }
+      if (files.length > 3) photoStatus.textContent = 'Maksimal 3 foto.';
+      renderPreviews();
+    } catch (error) { say(error.message, true); }
+  });
+  const reset = () => {
+    form.reset(); editingId = ''; images = []; errorEl.textContent = '';
+    document.querySelector('[data-owner-form-title]').textContent = 'Tambah barang';
+    deliveryFeeRow.hidden = true;
+    renderPreviews();
+  };
+  form.querySelector('[data-owner-reset]').addEventListener('click', reset);
+  deliveryEnabled.addEventListener('change', () => { deliveryFeeRow.hidden = !deliveryEnabled.checked; });
+  const load = async () => {
+    const result = await jasaRequest('rental-owner-my-items', {}, user);
+    items = result.items || [];
+    list.innerHTML = items.length ? items.map((item) => {
+      const approval = item.approvalStatus || 'approved';
+      const label = { pending: 'Menunggu', approved: 'Disetujui', rejected: 'Ditolak' }[approval] || 'Menunggu';
+      const tone = { pending: 'pending', approved: 'approved', rejected: 'rejected' }[approval] || 'pending';
+      const photo = safeMarketplaceImageUrl(item.imageUrl || item.images?.[0] || '');
+      return `<article class="rt-owner-item">
+        ${photo ? `<img class="rt-owner-item-image" src="${escapeHtml(photo)}" alt="">` : '<div class="rt-owner-item-image rt-noimg">Tanpa foto</div>'}
+        <div class="rt-owner-item-body"><div class="rt-owner-item-title"><h3>${escapeHtml(item.name || 'Barang')}</h3><span class="rt-approval ${tone}">${label}</span></div>
+          <p>${formatCurrency(item.pricePerDay || 0)} / ${escapeHtml(rentalUnitLabel(item))} · stok ${Number(item.stock) || 0} · ${item.active === false ? 'Nonaktif' : 'Aktif'}</p>
+          ${item.approvalNote ? `<p class="rt-owner-note">Catatan admin: ${escapeHtml(item.approvalNote)}</p>` : ''}
+          <div class="rt-owner-actions"><button type="button" class="btn btn-secondary" data-owner-edit="${escapeHtml(item.id)}">Edit</button><button type="button" class="btn btn-secondary" data-owner-toggle="${escapeHtml(item.id)}">${item.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button><button type="button" class="btn btn-soft" data-owner-delete="${escapeHtml(item.id)}">Hapus</button></div>
+        </div></article>`;
+    }).join('') : '<p class="muted">Belum ada barang. Isi formulir di atas untuk mulai menyewakan.</p>';
+  };
+  list.addEventListener('click', async (event) => {
+    const edit = event.target.closest('[data-owner-edit]');
+    const toggle = event.target.closest('[data-owner-toggle]');
+    const remove = event.target.closest('[data-owner-delete]');
+    try {
+      if (edit) {
+        const item = items.find((entry) => entry.id === edit.dataset.ownerEdit);
+        if (!item) return;
+        editingId = item.id; images = Array.isArray(item.images) ? item.images.slice(0, 3) : [];
+        form.elements.name.value = item.name || '';
+        form.elements.category.value = item.category || 'lainnya';
+        form.elements.priceUnit.value = rentalUnitOf(item);
+        form.elements.pricePerDay.value = Number(item.pricePerDay) || '';
+        form.elements.minDuration.value = Number(item.minDuration) || 1;
+        form.elements.stock.value = Number(item.stock) || 1;
+        form.elements.description.value = item.description || '';
+        form.querySelectorAll('[name="collateral"]').forEach((input) => { input.checked = rentalCollateralKeys(item).includes(input.value); });
+        deliveryEnabled.checked = item.deliveryEnabled === true;
+        form.elements.deliveryFee.value = Number(item.deliveryFee) || 0;
+        deliveryFeeRow.hidden = !deliveryEnabled.checked;
+        document.querySelector('[data-owner-form-title]').textContent = 'Edit barang';
+        renderPreviews(); form.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      if (toggle) {
+        const item = items.find((entry) => entry.id === toggle.dataset.ownerToggle);
+        await jasaRequest('rental-owner-toggle-item', { itemId: item.id, active: item.active === false }, user);
+        await load();
+      }
+      if (remove && window.confirm('Hapus barang ini? Barang dengan sewa aktif tidak dapat dihapus.')) {
+        await jasaRequest('rental-owner-delete-item', { itemId: remove.dataset.ownerDelete }, user);
+        await load();
+      }
+    } catch (error) { say(error.message || 'Perubahan barang gagal.', true); }
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (saving) return;
+    errorEl.textContent = '';
+    const collateralOptions = [...form.querySelectorAll('[name="collateral"]:checked')].map((input) => input.value);
+    const payload = {
+      ...(editingId ? { itemId: editingId } : {}),
+      name: form.elements.name.value.trim(), category: form.elements.category.value,
+      priceUnit: form.elements.priceUnit.value, pricePerDay: Number(form.elements.pricePerDay.value),
+      minDuration: Number(form.elements.minDuration.value), stock: Number(form.elements.stock.value),
+      collateralOptions, description: form.elements.description.value.trim(), images,
+      deliveryEnabled: deliveryEnabled.checked, deliveryFee: Number(form.elements.deliveryFee.value || 0)
+    };
+    if (!collateralOptions.length) { errorEl.textContent = 'Pilih minimal satu jenis jaminan.'; return; }
+    if (images.length > 3 || images.reduce((sum, image) => sum + image.length, 0) > 600000) { errorEl.textContent = 'Maksimal 3 foto dan total 600.000 karakter.'; return; }
+    saving = true;
+    try {
+      await jasaRequest('rental-owner-save-item', payload, user);
+      reset(); say('Barang tersimpan dan menunggu persetujuan admin.');
+      await load();
+    } catch (error) { errorEl.textContent = error.message || 'Barang gagal disimpan.'; }
+    finally { saving = false; }
+  });
+  try { await load(); }
+  catch (error) { list.innerHTML = `<p class="commerce-error">${escapeHtml(error.message || 'Barang gagal dimuat.')}</p>`; }
+}
+
+/* ===================== SEWA MASUK ===================== */
+async function renderRentalIncoming(user) {
+  const list = document.querySelector('[data-owner-orders]');
+  const statusEl = document.querySelector('[data-owner-status]');
+  if (!list) return;
+  const say = (text, error) => {
+    if (!statusEl) return;
+    statusEl.textContent = text || '';
+    statusEl.className = error ? 'commerce-error' : 'rt-owner-success';
+  };
+  const waLink = (phone) => {
+    let digits = String(phone || '').replace(/\D/g, '');
+    if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+    return digits ? `https://wa.me/${digits}` : '';
+  };
+  const render = (orders) => {
+    const sorted = [...orders].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    list.innerHTML = sorted.length ? sorted.map((order) => {
+      const [label, className] = RENTAL_STATUS[order.status] || [order.status, ''];
+      const wa = waLink(order.buyerPhone);
+      let actions = '';
+      if (order.status === 'awaiting_confirmation') actions = `<button class="btn btn-primary" data-owner-status-action="confirmed" data-order="${escapeHtml(order.id)}">Konfirmasi</button><button class="btn btn-secondary" data-owner-status-action="cancelled" data-order="${escapeHtml(order.id)}">Tolak</button>`;
+      if (order.status === 'confirmed') actions = `<button class="btn btn-primary" data-owner-status-action="ongoing" data-order="${escapeHtml(order.id)}">Serah terima (uang + ID diterima)</button><button class="btn btn-secondary" data-owner-status-action="cancelled" data-order="${escapeHtml(order.id)}">Batalkan</button>`;
+      if (order.status === 'ongoing') actions = `<button class="btn btn-primary" data-owner-status-action="completed" data-order="${escapeHtml(order.id)}">Barang kembali</button>`;
+      return `<article class="rt-owner-item rt-incoming-item">
+        <div class="rt-owner-item-body"><div class="rt-owner-item-title"><h3>${escapeHtml(order.itemName || 'Barang')} × ${Number(order.qty) || 1}</h3><span class="commerce-status ${className}">${escapeHtml(label)}</span></div>
+          <p><strong>Penyewa:</strong> ${escapeHtml(order.buyerName || 'Penyewa')} · ${wa ? `<a href="${wa}" target="_blank" rel="noopener">${escapeHtml(order.buyerPhone || 'WhatsApp')}</a>` : escapeHtml(order.buyerPhone || '-')}</p>
+          <p>${escapeHtml(rentalPeriodText(order))} (${escapeHtml(rentalDurationText(order))}) · ${order.handover === 'delivery' ? 'Diantar' : 'Lokasi disepakati lewat chat'}</p>
+          <p><strong>Jaminan:</strong> ${escapeHtml(order.collateralLabel || '-')} · <strong>Tunai diterima saat serah terima:</strong> ${formatCurrency(order.cashDue || 0)}${Number(order.extraFee) ? ` · Denda ${formatCurrency(order.extraFee)}` : ''}</p>
+          <div class="rt-owner-actions">${actions}<a class="btn btn-secondary" href="chat.html?orderId=${encodeURIComponent(order.id)}">Chat penyewa</a></div>
+        </div></article>`;
+    }).join('') : '<p class="muted">Belum ada sewa masuk.</p>';
+  };
+  list.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-owner-status-action]');
+    if (!button) return;
+    const status = button.dataset.ownerStatusAction;
+    const body = { orderId: button.dataset.order, status };
+    if (status === 'completed') {
+      const fee = window.prompt('Denda/biaya tambahan (Rp, isi 0 bila tidak ada):', '0');
+      if (fee === null) return;
+      body.extraFee = Number(String(fee).replace(/\D/g, '')) || 0;
+      body.note = window.prompt('Catatan kondisi barang (opsional):') || '';
+    } else if (status === 'cancelled') {
+      body.note = window.prompt('Alasan penolakan/pembatalan (opsional):') || '';
+    } else if (!window.confirm(status === 'ongoing' ? 'Pastikan uang tunai dan identitas asli sudah diterima.' : 'Konfirmasi sewa ini?')) return;
+    button.disabled = true;
+    try {
+      await jasaRequest('rental-owner-update-order', body, user);
+      say('Status sewa diperbarui.');
+      await load();
+    } catch (error) { say(error.message || 'Status sewa gagal diperbarui.', true); button.disabled = false; }
+  });
+  const load = async () => {
+    const result = await jasaRequest('rental-owner-orders', {}, user);
+    render(result.orders || []);
+  };
+  try { await load(); }
+  catch (error) { list.innerHTML = `<p class="commerce-error">${escapeHtml(error.message || 'Sewa masuk gagal dimuat.')}</p>`; }
+}
+
 /* ===================== CHAT (chat.html) ===================== */
 async function renderRentalChat(user) {
   const params = new URLSearchParams(window.location.search);
   const orderId = (params.get('orderId') || '').trim();
   const itemId = (params.get('itemId') || '').trim();
   const itemName = (params.get('itemName') || '').trim();
+  const threadParam = (params.get('thread') || '').trim();
   const uid = user.uid;
   const profile = currentUser() || {};
   const myName = getSafeUserName(profile.name || user.displayName || 'Penyewa');
@@ -7761,21 +8005,44 @@ async function renderRentalChat(user) {
   const input = composer?.querySelector('textarea'), submit = composer?.querySelector('button[type="submit"]');
   if (!layout || !listEl || !threadEl || !composer || !input || !submit) return;
   listEl.innerHTML = rentalSkeleton('rows', 4);
-  let threads = [], draft = null, activeId = '', listening = '', msgUnsub = () => {}, reading = false, first = true;
+  let threads = [], buyerThreads = [], ownerThreads = [], draft = null, activeId = '', listening = '', msgUnsub = () => {}, reading = false, first = true;
   const say = (m) => { if (statusEl) statusEl.textContent = m || ''; };
   const clean = (v) => String(v || '').replace(/[^A-Za-z0-9_-]/g, '_');
   const idOf = (c) => c.orderId ? `${uid}__o_${clean(c.orderId)}` : c.itemId ? `${uid}__i_${clean(c.itemId)}` : `${uid}__general`;
   const find = (id) => threads.find((t) => t.id === id) || (draft && draft.id === id ? { ...draft, isDraft: true } : null);
-  const label = (t) => t.orderId ? `Sewa ${t.orderId}` : t.itemId ? (t.itemName || 'Barang') : 'Pertanyaan umum';
+  const isOwner = (t) => t?.ownerType === 'user' && t.ownerId === uid && t.buyerId !== uid;
+  const label = (t) => isOwner(t)
+    ? `${t.buyerName || 'Penyewa'} · ${t.itemName || (t.orderId ? `Sewa ${t.orderId}` : 'Barang')}`
+    : t.itemId ? `${t.itemName || 'Barang'}${t.ownerType === 'user' && t.ownerName ? ` · ${t.ownerName}` : ''}` : t.orderId ? `Sewa ${t.orderId}` : 'Pertanyaan umum';
   const rel = (v) => { const t = getCreatedAtMs(v); if (!t) return ''; const e = Math.max(0, Date.now() - t); return e < 60000 ? 'Baru saja' : e < 3600000 ? `${Math.floor(e / 60000)} mnt` : e < 86400000 ? `${Math.floor(e / 3600000)} jam` : new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }); };
+
+  function mergeThreads() {
+    const merged = new Map();
+    [...buyerThreads, ...ownerThreads].forEach((thread) => merged.set(thread.id, { ...merged.get(thread.id), ...thread }));
+    threads = [...merged.values()].sort((a, b) => getCreatedAtMs(b.lastMessageAt || b.updatedAt) - getCreatedAtMs(a.lastMessageAt || a.updatedAt));
+    if (draft && threads.some((t) => t.id === draft.id)) draft = null;
+    if (activeId && listening !== activeId && threads.some((t) => t.id === activeId)) attach(activeId);
+    renderList(); renderHeader(); markRead();
+    if (threadParam && activeId !== threadParam && threads.some((thread) => thread.id === threadParam)) {
+      first = false;
+      select(threadParam);
+    } else if (first) {
+      first = false;
+      if (orderId) startContext({ orderId }).catch((error) => say(error.message || 'Chat gagal dibuka.'));
+      else if (itemId) startContext({ itemId, itemName }).catch((error) => say(error.message || 'Chat gagal dibuka.'));
+      else if (threads.length && window.innerWidth >= 900) select(threads[0].id);
+    }
+  }
 
   function renderList() {
     const items = [...threads];
     if (draft && !items.some((t) => t.id === draft.id)) items.unshift({ ...draft, isDraft: true });
-    if (!items.length) { listEl.innerHTML = '<p class="chat-list-empty">Belum ada percakapan. Gunakan "+ Pertanyaan umum" atau tombol "Tanya admin" di barang/sewa.</p>'; return; }
+    if (!items.length) { listEl.innerHTML = '<p class="chat-list-empty">Belum ada percakapan. Gunakan "+ Pertanyaan umum" atau tombol tanya di barang/sewa.</p>'; return; }
     listEl.innerHTML = items.map((t) => {
-      const unread = Math.max(0, Number(t.unreadForUser || 0));
-      const last = t.isDraft ? 'Percakapan baru, belum ada pesan' : `${t.lastSenderRole === 'admin' ? '' : 'Anda: '}${t.lastMessage || ''}`;
+      const ownerView = isOwner(t);
+      const unread = Math.max(0, Number(ownerView ? t.unreadForOwner || 0 : t.unreadForUser || 0));
+      const ownRole = ownerView ? 'owner' : 'user';
+      const last = t.isDraft ? 'Percakapan baru, belum ada pesan' : `${t.lastSenderRole === ownRole ? 'Anda: ' : ''}${t.lastMessage || ''}`;
       return `<button type="button" class="chat-list-item ${t.id === activeId ? 'is-active' : ''}" data-thread-id="${escapeHtml(t.id)}">
         <span class="chat-list-thumb"><span class="material-symbols-outlined" aria-hidden="true">${t.orderId ? 'event_available' : t.itemId ? 'inventory_2' : 'help'}</span></span>
         <span class="chat-list-body">
@@ -7787,7 +8054,9 @@ async function renderRentalChat(user) {
   }
   function renderHeader() {
     const t = activeId ? find(activeId) : null;
-    if (titleEl) titleEl.textContent = t ? label(t) : 'Pilih percakapan';
+    if (titleEl) titleEl.textContent = t ? (isOwner(t) ? `Penyewa: ${t.buyerName || 'Penyewa'}` : label(t)) : 'Pilih percakapan';
+    const contact = $('[data-chat-contact]');
+    if (contact) contact.textContent = t?.ownerType === 'user' ? 'Transaksi langsung · Rental Mantan hanya perantara' : 'Rental Mantan · Toko Resmi';
     if (!ctxEl) return;
     if (t?.itemId) { ctxEl.hidden = false; ctxEl.innerHTML = `<span class="chat-product-context-label">Barang</span><a class="chat-product-context-link" href="item.html?id=${encodeURIComponent(t.itemId)}"><span>${escapeHtml(t.itemName || 'Lihat barang')}</span></a>`; }
     else if (t?.orderId) { ctxEl.hidden = false; ctxEl.innerHTML = `<span class="chat-product-context-label">Sewa</span><a class="chat-product-context-link" href="pesanan.html?orderId=${encodeURIComponent(t.orderId)}"><span>${escapeHtml(t.orderId)}</span></a>`; }
@@ -7805,9 +8074,10 @@ async function renderRentalChat(user) {
   }
   function markRead() {
     const t = threads.find((x) => x.id === activeId);
-    if (!t || reading || Number(t.unreadForUser || 0) <= 0) return;
+    const field = isOwner(t) ? 'unreadForOwner' : 'unreadForUser';
+    if (!t || reading || Number(t[field] || 0) <= 0) return;
     reading = true;
-    updateDoc(doc(db, 'rental_chats', t.id), { unreadForUser: 0 }).catch((e) => console.error(e)).finally(() => { reading = false; });
+    updateDoc(doc(db, 'rental_chats', t.id), { [field]: 0 }).catch((e) => console.error(e)).finally(() => { reading = false; });
   }
   function select(id) {
     const t = find(id);
@@ -7819,27 +8089,59 @@ async function renderRentalChat(user) {
     else { threadEl.innerHTML = '<div class="empty-state">Memuat pesan...</div>'; attach(id); }
     renderHeader(); renderList(); markRead();
   }
-  function startContext(ctx) {
+  async function startContext(ctx) {
+    const found = threads.find((thread) => (ctx.orderId && thread.orderId === ctx.orderId) || (ctx.itemId && thread.itemId === ctx.itemId));
+    if (found) { draft = null; select(found.id); return; }
     const id = idOf(ctx);
-    if (threads.some((t) => t.id === id)) { draft = null; select(id); return; }
-    draft = { id, buyerId: uid, buyerName: myName, buyerEmail: myEmail, participantIds: [uid, 'admin'], ...(ctx.orderId ? { type: 'order', orderId: String(ctx.orderId) } : ctx.itemId ? { type: 'item', itemId: String(ctx.itemId), itemName: ctx.itemName || '' } : { type: 'general' }) };
+    let ownerId = 'admin', ownerName = 'Rental Mantan', ownerType = 'official', buyerId = uid, buyerName = myName, buyerEmail = myEmail;
+    let resolvedItemId = ctx.itemId || '', resolvedItemName = ctx.itemName || '';
+    if (ctx.itemId) {
+      const itemSnap = await getDoc(doc(db, 'rental_items', ctx.itemId));
+      if (!itemSnap.exists()) { say('Barang tidak ditemukan.'); return; }
+      const item = itemSnap.data() || {};
+      ownerType = item.ownerType === 'user' ? 'user' : 'official';
+      ownerId = ownerType === 'user' ? String(item.ownerId || '') : 'admin';
+      ownerName = ownerType === 'user' ? String(item.ownerName || 'Pemilik') : 'Rental Mantan';
+      resolvedItemName = item.name || resolvedItemName;
+      if (ownerId === uid) { say('Ini barang milikmu.'); return; }
+    } else if (ctx.orderId) {
+      const fromThreads = threads.find((thread) => thread.orderId === ctx.orderId);
+      if (fromThreads) { select(fromThreads.id); return; }
+      const [buyerResult, ownerResult] = await Promise.all([
+        jasaRequest('rental-my-orders', {}, user).catch(() => ({ orders: [] })),
+        jasaRequest('rental-owner-orders', {}, user).catch(() => ({ orders: [] }))
+      ]);
+      const currentThread = threads.find((thread) => thread.orderId === ctx.orderId);
+      if (currentThread) { select(currentThread.id); return; }
+      const order = [...(buyerResult.orders || []), ...(ownerResult.orders || [])].find((entry) => entry.id === ctx.orderId);
+      if (!order) { say('Sewa tidak ditemukan.'); return; }
+      buyerId = String(order.userId || uid);
+      buyerName = String(order.buyerName || myName);
+      buyerEmail = String(order.buyerEmail || myEmail);
+      ownerType = order.ownerType === 'user' ? 'user' : 'official';
+      ownerId = ownerType === 'user' ? String(order.ownerId || '') : 'admin';
+      ownerName = String(order.ownerName || 'Rental Mantan');
+      resolvedItemId = String(order.itemId || '');
+      resolvedItemName = String(order.itemName || '');
+    }
+    const participantIds = [buyerId, ownerId || 'admin'];
+    draft = {
+      id, buyerId, buyerName, buyerEmail, ownerId, ownerName, ownerType, participantIds,
+      ...(ctx.orderId ? { type: 'order', orderId: String(ctx.orderId) } : ctx.itemId ? { type: 'item', itemId: resolvedItemId, itemName: resolvedItemName } : { type: 'general' })
+    };
     select(id);
   }
 
   onSnapshot(query(collection(db, 'rental_chats'), where('buyerId', '==', uid)), (snap) => {
-    threads = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => getCreatedAtMs(b.lastMessageAt || b.updatedAt) - getCreatedAtMs(a.lastMessageAt || a.updatedAt));
-    if (draft && threads.some((t) => t.id === draft.id)) draft = null;
-    if (activeId && listening !== activeId && threads.some((t) => t.id === activeId)) attach(activeId);
-    renderList(); renderHeader(); markRead();
-    if (first) {
-      first = false;
-      if (orderId) startContext({ orderId });
-      else if (itemId) startContext({ itemId, itemName });
-      else if (threads.length && window.innerWidth >= 900) select(threads[0].id);
-    }
-  }, (error) => { console.error('[rental chat] daftar gagal:', error); listEl.innerHTML = `<p class="chat-list-empty">Daftar chat gagal dimuat (${escapeHtml(error?.code || 'unknown')}).</p>`; });
+    buyerThreads = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    mergeThreads();
+  }, (error) => { console.error('[rental chat] daftar penyewa gagal:', error); say(`Daftar chat gagal dimuat (${error?.code || 'unknown'}).`); });
+  onSnapshot(query(collection(db, 'rental_chats'), where('ownerId', '==', uid)), (snap) => {
+    ownerThreads = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    mergeThreads();
+  }, (error) => { console.error('[rental chat] daftar pemilik gagal:', error); });
 
-  newBtn?.addEventListener('click', () => startContext({}));
+  newBtn?.addEventListener('click', () => startContext({}).catch((error) => say(error.message || 'Chat gagal dibuka.')));
   backBtn?.addEventListener('click', () => { layout.dataset.view = 'list'; });
   input.maxLength = 2000;
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); composer.requestSubmit(); } });
@@ -7851,17 +8153,25 @@ async function renderRentalChat(user) {
     const createdAt = Date.now();
     const threadRef = doc(db, 'rental_chats', t.id);
     const msgRef = doc(collection(threadRef, 'messages'));
+    const ownerView = isOwner(t);
+    const senderRole = ownerView ? 'owner' : 'user';
     const ctx = { ...(t.orderId ? { orderId: String(t.orderId) } : {}), ...(t.itemId ? { itemId: String(t.itemId), itemName: t.itemName || '' } : {}) };
     submit.disabled = true; say('Mengirim pesan...');
     try {
       const batch = writeBatch(db);
-      batch.set(msgRef, { senderId: uid, senderRole: 'user', text, createdAt, ...ctx });
-      batch.set(threadRef, {
-        buyerId: uid, buyerName: myName, buyerEmail: myEmail, participantIds: [uid, 'admin'],
-        type: t.type || (t.orderId ? 'order' : t.itemId ? 'item' : 'general'), ...ctx,
-        lastMessage: text, lastMessageAt: createdAt, lastSenderRole: 'user', updatedAt: createdAt,
-        unreadForAdmin: increment(1), ...(t.isDraft ? { unreadForUser: 0, createdAt } : {})
-      }, { merge: true });
+      batch.set(msgRef, { senderId: uid, senderRole, text, createdAt, ...ctx });
+      const threadUpdate = ownerView
+        ? { lastMessage: text, lastMessageAt: createdAt, lastSenderRole: senderRole, updatedAt: createdAt, unreadForUser: increment(1), unreadForOwner: 0 }
+        : {
+          buyerId: t.buyerId || uid, buyerName: t.buyerName || myName, buyerEmail: t.buyerEmail || myEmail,
+          ownerId: t.ownerId || 'admin', ownerName: t.ownerName || 'Rental Mantan', ownerType: t.ownerType || 'official',
+          participantIds: t.participantIds || [uid, 'admin'],
+          type: t.type || (t.orderId ? 'order' : t.itemId ? 'item' : 'general'), ...ctx,
+          lastMessage: text, lastMessageAt: createdAt, lastSenderRole: senderRole, updatedAt: createdAt,
+          ...(t.ownerType === 'user' ? { unreadForOwner: increment(1) } : { unreadForAdmin: increment(1) }),
+          ...(t.isDraft ? { unreadForUser: 0, createdAt } : {})
+        };
+      batch.set(threadRef, threadUpdate, { merge: true });
       await batch.commit();
       input.value = ''; say('');
       jasaRequest('rental-notify-chat', { threadId: t.id, messageId: msgRef.id }, user).catch((e) => console.warn('[rental chat] email dilewati:', e?.message));
