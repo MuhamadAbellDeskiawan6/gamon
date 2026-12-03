@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { getAdminDb, getAdminAuth } from './_lib/firebase-admin.js';
 import { verifyAdminSession } from './_lib/admin-session.js';
 import { getDokuConfig } from './marketplace.js';
+import { getSiteUrl } from './_lib/site-url.js';
 
 // bodyParser dimatikan supaya body mentah bisa dipakai verifikasi signature webhook Digiflazz.
 export const config = { api: { bodyParser: false } };
@@ -12,7 +13,7 @@ const clean = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, 
 const dokuSafe = (v, n = 100, fb = '-') =>
   String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9.\-\/+,=_:'@%() ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) || fb;
-const SITE = () => String(process.env.SITE_URL || 'https://gamon-space.vercel.app').replace(/\/$/, '');
+const SITE = () => getSiteUrl();
 
 /* =========================================================================
  * DIGIFLAZZ
@@ -223,7 +224,7 @@ async function createPayment(order, config, email) {
     payment,
     customer: {
       name: dokuSafe(order.buyerName, 100, 'Pembeli'),
-      email: /@/.test(email) ? String(email).slice(0, 120) : 'pembeli@gamon-space.vercel.app'
+      email: /@/.test(email) ? String(email).slice(0, 120) : 'pembeli@gamonspace.my.id'
     },
     additional_info: { override_notification_url: `${config.siteUrl}/api/doku-notify` }
   });

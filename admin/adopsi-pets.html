@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hewan Adopsi - Admin Gamon</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+  <div data-admin-sidebar></div><script src="/admin/partials/sidebar.js"></script>
+  <main class="px-4 py-8 lg:px-8">
+    <h1 class="text-2xl font-bold">Hewan Adopsi</h1>
+    <p class="mt-1 mb-5 text-sm text-slate-500">Setujui, tolak, atau tambahkan hewan resmi.</p>
+    <p id="pageStatus" class="mb-4 text-sm" role="status"></p>
+    <form id="petForm" class="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-2">
+      <h2 id="formTitle" class="text-lg font-bold md:col-span-2">Tambah hewan resmi</h2>
+      <label>Nama<input name="name" required maxlength="120" class="w-full rounded-lg border px-3 py-2"></label>
+      <label>Jenis<select name="species" class="w-full rounded-lg border px-3 py-2"><option value="kucing">Kucing</option><option value="anjing">Anjing</option><option value="kelinci">Kelinci</option><option value="burung">Burung</option><option value="hamster">Hamster</option><option value="ikan">Ikan</option><option value="reptil">Reptil</option><option value="lainnya">Lainnya</option></select></label>
+      <label>Ras<input name="breed" class="w-full rounded-lg border px-3 py-2"></label>
+      <label>Jenis kelamin<select name="sex" class="w-full rounded-lg border px-3 py-2"><option value="jantan">Jantan</option><option value="betina">Betina</option><option value="tidak_diketahui">Tidak diketahui</option></select></label>
+      <label>Umur bulan<input name="ageMonths" type="number" min="0" max="360" value="12" class="w-full rounded-lg border px-3 py-2"></label>
+      <label>Biaya rehoming<input name="rehomingFee" type="number" min="0" max="150000" value="0" class="w-full rounded-lg border px-3 py-2"></label>
+      <label class="flex items-center gap-2"><input type="checkbox" name="vaccinated"> Sudah vaksin</label>
+      <label class="flex items-center gap-2"><input type="checkbox" name="sterilized"> Sudah steril</label>
+      <label>Kota<select name="city" class="w-full rounded-lg border px-3 py-2"><option>Kota Banjarmasin</option><option>Kota Banjarbaru</option><option>Kabupaten Banjar</option><option>Kabupaten Barito Kuala</option><option>Kabupaten Tanah Laut</option><option>Kabupaten Tapin</option><option>Kabupaten Hulu Sungai Selatan</option><option>Kabupaten Hulu Sungai Tengah</option><option>Kabupaten Hulu Sungai Utara</option><option>Kabupaten Tabalong</option><option>Kabupaten Tanah Bumbu</option><option>Kabupaten Balangan</option><option>Kabupaten Kotabaru</option></select></label>
+      <label>Kecamatan<input name="district" required class="w-full rounded-lg border px-3 py-2"></label>
+      <label>Latitude<input name="lat" type="number" step="any" required class="w-full rounded-lg border px-3 py-2"></label>
+      <label>Longitude<input name="lng" type="number" step="any" required class="w-full rounded-lg border px-3 py-2"></label>
+      <label class="md:col-span-2">Deskripsi<textarea name="description" maxlength="2000" required rows="3" class="w-full rounded-lg border px-3 py-2"></textarea></label>
+      <label class="md:col-span-2">Catatan kesehatan<textarea name="healthNote" maxlength="1000" rows="2" class="w-full rounded-lg border px-3 py-2"></textarea></label>
+      <label class="md:col-span-2">Syarat adopter<textarea name="requirements" maxlength="500" rows="2" class="w-full rounded-lg border px-3 py-2"></textarea></label>
+      <label class="md:col-span-2">Alasan rehoming<input name="reasonRehoming" maxlength="500" class="w-full rounded-lg border px-3 py-2"></label>
+      <label class="md:col-span-2">Wilayah singkat<input name="areaText" class="w-full rounded-lg border px-3 py-2"></label>
+      <label class="md:col-span-2">Foto (maks 3)<input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="mt-1 block"></label>
+      <div id="preview" class="flex flex-wrap gap-2 md:col-span-2"></div>
+      <div class="flex justify-end gap-2 md:col-span-2"><button type="reset" class="rounded-lg border px-4 py-2">Reset</button><button type="submit" class="rounded-lg bg-pink-600 px-4 py-2 text-white">Simpan hewan resmi</button></div>
+    </form>
+    <section class="rounded-2xl border border-slate-200 bg-white"><div class="border-b p-4 font-bold">Daftar hewan</div><div id="list" class="divide-y"><p class="p-5 text-slate-400">Memuat…</p></div></section>
+  </main>
+</div>
+<script type="module">
+  import { escapeHtml, requireAdmin } from '/admin/admin-firebase.js';
+  const $ = (id) => document.getElementById(id);
+  const form = $('petForm');
+  let pets = [], images = [];
+  async function loadPets() {
+    const r = await fetch('/api/admin/adopsi-admin-list', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.success) throw new Error(d.message || 'Gagal memuat hewan.');
+    pets = Array.isArray(d.pets) ? d.pets : [];
+    render();
+  }
+  async function resize(file) {
+    const src = await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)});
+    const img = await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src});
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=640;
+    const ctx=canvas.getContext('2d');const scale=Math.max(480/img.width,640/img.height);
+    ctx.drawImage(img,(480-img.width*scale)/2,(640-img.height*scale)/2,img.width*scale,img.height*scale);
+    return canvas.toDataURL('image/jpeg',0.7);
+  }
+  $('photoInput').addEventListener('change',async(e)=>{
+    const files=Array.from(e.target.files||[]).slice(0,3-images.length);e.target.value='';
+    for(const file of files){const image=await resize(file);if(image.length<=150000&&images.reduce((n,x)=>n+x.length,0)+image.length<=600000)images.push(image)}
+    $('preview').innerHTML=images.map((src,i)=>`<img src="${escapeHtml(src)}" class="h-32 w-24 rounded-lg border object-cover" alt="Foto ${i+1}">`).join('');
+  });
+  function render(){
+    $('list').innerHTML=pets.length?pets.map(p=>`<article class="p-4"><div class="flex flex-wrap items-start justify-between gap-3"><div><p class="font-bold">${escapeHtml(p.name||'-')} <span class="text-xs text-slate-500">${escapeHtml(p.ownerType==='official'?'Resmi':'Pengguna')}</span></p><p class="text-sm text-slate-500">${escapeHtml(p.species)} · ${escapeHtml(p.city||'')} · ${escapeHtml(p.approvalStatus||'pending')}</p>${p.approvalNote?`<p class="text-sm text-rose-700">Catatan: ${escapeHtml(p.approvalNote)}</p>`:''}</div><div class="flex gap-2">${p.ownerType==='user'?(p.approvalStatus==='pending'?`<button data-review="approved" data-id="${escapeHtml(p.id)}" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white">Setujui</button><button data-review="rejected" data-id="${escapeHtml(p.id)}" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs text-white">Tolak</button>`:''):''}</div></div></article>`).join(''):'<p class="p-5 text-slate-400">Belum ada hewan.</p>';
+  }
+  await requireAdmin();
+  try {
+    await loadPets();
+  } catch (error) {
+    $('pageStatus').textContent = `Gagal memuat hewan (${error.message || 'unknown'}).`;
+  }
+  $('list').addEventListener('click',async(e)=>{
+    const btn=e.target.closest('[data-review]');if(!btn)return;
+    const note=btn.dataset.review==='rejected'?prompt('Alasan penolakan:')||'':'';
+    btn.disabled=true;
+    try{const r=await fetch('/api/admin/adopsi-admin-pet-review',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({petId:btn.dataset.id,status:btn.dataset.review,note})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal meninjau.');$('pageStatus').textContent='Status hewan diperbarui.';await loadPets()}catch(err){$('pageStatus').textContent=err.message;btn.disabled=false}
+  });
+  form.addEventListener('submit',async(e)=>{
+    e.preventDefault();const fd=new FormData(form);
+    if(!images.length){$('pageStatus').textContent='Minimal satu foto hewan.';return}
+    const payload={name:fd.get('name'),species:fd.get('species'),breed:fd.get('breed'),sex:fd.get('sex'),ageMonths:Number(fd.get('ageMonths')),rehomingFee:Number(fd.get('rehomingFee')),vaccinated:fd.get('vaccinated')==='on',sterilized:fd.get('sterilized')==='on',city:fd.get('city'),district:fd.get('district'),lat:Number(fd.get('lat')),lng:Number(fd.get('lng')),description:fd.get('description'),healthNote:fd.get('healthNote'),requirements:fd.get('requirements'),reasonRehoming:fd.get('reasonRehoming'),areaText:fd.get('areaText'),images};
+    try{const r=await fetch('/api/admin/adopsi-admin-pet-save',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal menyimpan.');form.reset();images=[];$('preview').innerHTML='';$('pageStatus').textContent='Hewan resmi tersimpan.';await loadPets()}catch(err){$('pageStatus').textContent=err.message}
+  });
+</script>
+</body>
+</html>

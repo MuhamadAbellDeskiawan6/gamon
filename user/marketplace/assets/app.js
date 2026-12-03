@@ -986,6 +986,9 @@ function getSafeReturnUrl() {
 
 function getAppContext() {
   const page = String(document.body.dataset.page || '');
+  if (page.startsWith('adopsi-')) {
+    return { app: 'adopsi', brand: 'Adopsi Mantan', destination: 'dashboard.html', loginPage: 'masuk.html', registerPage: 'daftar.html' };
+  }
   if (page.startsWith('rental-')) {
     return { app: 'rental', brand: 'Rental Mantan', destination: 'dashboard.html', loginPage: 'masuk.html', registerPage: 'daftar.html' };
   }
@@ -1005,6 +1008,20 @@ function getSafeJasaReturnTo() {
 function getPostAuthDestination() {
   const context = getAppContext();
   const raw = String(localStorage.getItem('gamon_return_to') || '').trim();
+  if (context.app === 'adopsi') {
+    const returnTo = /^[A-Za-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(raw) ? raw : '';
+    if (returnTo) {
+      localStorage.removeItem('gamon_return_to');
+      return returnTo;
+    }
+    if (/^\.\.\/adopsi\/[A-Za-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(raw)) {
+      const file = raw.replace(/^\.\.\/adopsi\//, '');
+      localStorage.removeItem('gamon_return_to');
+      return file;
+    }
+    if (raw) localStorage.removeItem('gamon_return_to');
+    return context.destination;
+  }
   if (context.app === 'jasa') {
     const returnTo = getSafeJasaReturnTo();
     if (returnTo) {
@@ -1354,7 +1371,9 @@ function hydrateUserProfileUI() {
 }
 
 function getAuthTarget() {
-  return String(document.body.dataset.page || '').startsWith('rental-') ? 'masuk.html' : 'login.html';
+  const page = String(document.body.dataset.page || '');
+  if (page.startsWith('adopsi-')) return 'masuk.html';
+  return page.startsWith('rental-') ? 'masuk.html' : 'login.html';
 }
 
 function requireAuth() {
@@ -3458,7 +3477,7 @@ async function handleAuthSubmit(event) {
   const form = event.currentTarget;
   const submitButton = form.querySelector('button[type="submit"]');
   const context = getAppContext();
-  const isRegister = ['register', 'jasa-register', 'rental-register'].includes(document.body.dataset.page);
+  const isRegister = ['register', 'jasa-register', 'rental-register', 'adopsi-register'].includes(document.body.dataset.page);
   const idleLabel = isRegister ? 'Buat akun' : `Masuk ke ${context.brand}`;
 
   const resetButton = () => {
@@ -3670,8 +3689,8 @@ async function handleForgotPassword(event) {
 async function bindAuthPage() {
   const page = document.body.dataset.page;
   const appContext = getAppContext();
-  const isRegister = page === 'register' || page === 'jasa-register' || page === 'rental-register';
-  const isLogin = page === 'login' || page === 'jasa-login' || page === 'rental-login';
+  const isRegister = page === 'register' || page === 'jasa-register' || page === 'rental-register' || page === 'adopsi-register';
+  const isLogin = page === 'login' || page === 'jasa-login' || page === 'rental-login' || page === 'adopsi-login';
   if (!isLogin && !isRegister) return;
 
   const form = document.querySelector('[data-auth-form]');
@@ -6100,6 +6119,12 @@ async function init() {
     return initRentalPage(initialPage);
   }
 
+  if (initialPage.startsWith('adopsi-')) {
+    bindPasswordToggles();
+    if (initialPage === 'adopsi-login' || initialPage === 'adopsi-register') return bindAuthPage();
+    return initAdopsiPage(initialPage);
+  }
+
   ensureDemoData();
    ensureGamonSpaceNavLink();
    renderUserSidebar();   
@@ -8196,6 +8221,682 @@ async function renderRentalChat(user) {
   });
 }
 // === RENTAL END ===
+
+// === ADOPSI START ===
+const ADOPSI_SPECIES = [
+  ['all', 'Semua'], ['kucing', 'Kucing'], ['anjing', 'Anjing'], ['kelinci', 'Kelinci'],
+  ['burung', 'Burung'], ['hamster', 'Hamster'], ['ikan', 'Ikan'], ['reptil', 'Reptil'], ['lainnya', 'Lainnya']
+];
+const ADOPSI_STATUS = {
+  submitted: ['Diajukan', 'status-awaiting_confirmation'],
+  interview: ['Tanya jawab', 'status-shipped'],
+  approved: ['Disetujui', 'status-paid'],
+  completed: ['Selesai', 'status-completed'],
+  rejected: ['Ditolak', 'status-cancelled'],
+  cancelled: ['Dibatalkan', 'status-cancelled'],
+  expired: ['Kedaluwarsa', 'status-cancelled']
+};
+
+function adopsiResizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 480;
+        canvas.height = 640;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(480 / image.width, 640 / image.height);
+        const width = image.width * scale;
+        const height = image.height * scale;
+        ctx.drawImage(image, (480 - width) / 2, (640 - height) / 2, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.7));
+      } catch (error) {
+        reject(error);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Foto gagal dibaca.'));
+    };
+    image.src = url;
+  });
+}
+
+function adopsiRenderNav(user) {
+  const nav = document.querySelector('[data-adopsi-nav]');
+  if (!nav) return;
+  nav.innerHTML = user
+    ? '<a class="btn btn-secondary" href="../../index.html">Gamon Space</a><a class="btn btn-secondary" href="index.html">Katalog</a><a class="btn btn-secondary" href="pengajuan.html">Adopsi Saya</a><a class="btn btn-primary" href="dashboard.html">Dashboard</a>'
+    : '<a class="btn btn-secondary" href="../../index.html">Gamon Space</a><a class="btn btn-secondary" href="index.html">Katalog</a><a class="btn btn-secondary" href="masuk.html">Masuk</a><a class="btn btn-primary" href="daftar.html">Daftar</a>';
+}
+
+async function adopsiBoot(needLogin) {
+  const user = await jasaWaitForUser();
+  const ok = Boolean(user && user.emailVerified && String(user.email || '').toLowerCase() !== ADMIN_ACCOUNT_EMAIL);
+  if (needLogin && !ok) {
+    window.location.replace('masuk.html');
+    return null;
+  }
+  if (ok) {
+    try {
+      await syncCurrentUserFromFirebase(user, localStorage.getItem('gamon_marketplace_remember_me') === '1');
+    } catch (error) {
+      console.error('[adopsi] gagal sinkron sesi:', error);
+    }
+  }
+  adopsiRenderNav(ok ? user : null);
+  return ok ? user : null;
+}
+
+function adopsiSidebar() {
+  const nav = document.querySelector('.sidebar nav');
+  if (!nav) return;
+  const file = window.location.pathname.split('/').pop() || 'index.html';
+  const links = [
+    ['dashboard.html', 'dashboard', 'Dashboard'],
+    ['index.html', 'pets', 'Katalog'],
+    ['hewan-saya.html', 'cruelty_free', 'Hewan Saya'],
+    ['pengajuan-masuk.html', 'move_to_inbox', 'Pengajuan Masuk'],
+    ['pengajuan.html', 'favorite', 'Adopsi Saya'],
+    ['chat.html', 'chat', 'Chat'],
+    ['profil.html', 'person', 'Profil']
+  ];
+  nav.innerHTML = links.map(([href, icon, label]) =>
+    `<a class="${href === file ? 'active' : ''}" href="${href}"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">${icon}</span> ${label}</a>`
+  ).join('');
+}
+
+async function renderAdopsiHome() {
+  const grid = document.querySelector('[data-adopsi-grid]');
+  if (!grid) return;
+  let pets = [];
+  let species = 'all';
+  let sex = 'all';
+  const search = document.querySelector('[data-adopsi-search]');
+  const draw = () => {
+    const q = String(search?.value || '').trim().toLowerCase();
+    const list = pets.filter((pet) =>
+      (species === 'all' || pet.species === species) &&
+      (sex === 'all' || pet.sex === sex) &&
+      (!q || `${pet.name} ${pet.breed || ''} ${pet.city || ''}`.toLowerCase().includes(q))
+    );
+    grid.innerHTML = list.length ? list.map((pet) => {
+      const image = safeMarketplaceImageUrl(pet.imageUrl || pet.images?.[0]);
+      return `<a class="ad-card" href="hewan.html?id=${encodeURIComponent(pet.id)}">
+        ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(pet.name)}" loading="lazy">` : '<div class="ad-noimg">Tanpa foto</div>'}
+        <div class="ad-card-body"><span class="ad-tag">${escapeHtml(pet.species)}</span><h3>${escapeHtml(pet.name)}</h3>
+        <div class="ad-meta">${escapeHtml(pet.breed || 'Ras tidak diketahui')} · ${escapeHtml(pet.sex === 'jantan' ? 'Jantan' : pet.sex === 'betina' ? 'Betina' : 'Tidak diketahui')}</div>
+        <div class="ad-meta">${Number(pet.ageMonths) || 0} bulan · ${escapeHtml(pet.city || '')}</div></div></a>`;
+    }).join('') : '<p class="muted">Belum ada hewan yang cocok.</p>';
+  };
+  const filter = document.querySelector('[data-adopsi-filters]');
+  if (filter) {
+    filter.innerHTML = ADOPSI_SPECIES.map(([value, label]) =>
+      `<button type="button" class="ad-chip ${value === 'all' ? 'is-active' : ''}" data-species="${value}">${label}</button>`
+    ).join('') +
+      `<select class="ad-select" data-adopsi-sex aria-label="Jenis kelamin"><option value="all">Semua jenis kelamin</option><option value="jantan">Jantan</option><option value="betina">Betina</option><option value="tidak_diketahui">Tidak diketahui</option></select>`;
+    filter.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-species]');
+      if (!button) return;
+      species = button.dataset.species;
+      filter.querySelectorAll('[data-species]').forEach((item) => item.classList.toggle('is-active', item === button));
+      draw();
+    });
+    filter.querySelector('[data-adopsi-sex]').addEventListener('change', (event) => {
+      sex = event.target.value;
+      draw();
+    });
+  }
+  search?.addEventListener('input', draw);
+  try {
+    const response = await withTimeout(fetch('/api/marketplace?action=adopsi-public-pets'), 15000, 'Memuat katalog hewan');
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.message || 'Katalog gagal dimuat.');
+    pets = data.data || [];
+    draw();
+  } catch (error) {
+    grid.innerHTML = '<p class="commerce-error">Katalog belum bisa dimuat. Muat ulang halaman.</p>';
+  }
+}
+
+async function renderAdopsiPet(user) {
+  const root = document.querySelector('[data-adopsi-pet]');
+  if (!root) return;
+  const petId = (new URLSearchParams(window.location.search).get('id') || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,120}$/.test(petId)) {
+    root.innerHTML = '<section class="panel"><h2>Hewan tidak ditemukan</h2></section>';
+    return;
+  }
+  let pet;
+  try {
+    const response = await withTimeout(fetch(`/api/marketplace?action=adopsi-public-pet&id=${encodeURIComponent(petId)}`), 15000, 'Memuat hewan');
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.message || 'Hewan gagal dimuat.');
+    pet = data.pet;
+  } catch (error) {
+    console.error('[adopsi] detail hewan gagal dimuat:', error);
+    root.innerHTML = '<section class="panel"><p class="commerce-error">Hewan gagal dimuat.</p></section>';
+    return;
+  }
+  if (!pet) {
+    root.innerHTML = '<section class="panel"><h2>Hewan tidak ditemukan</h2></section>';
+    return;
+  }
+  const mainImage = pet.imageUrl || pet.images?.[0] || '';
+  root.innerHTML = `<section class="panel ad-detail">
+    <div>${mainImage ? `<img class="ad-main" src="${escapeHtml(safeMarketplaceImageUrl(mainImage))}" alt="${escapeHtml(pet.name)}">` : '<div class="ad-noimg ad-main">Tanpa foto</div>'}</div>
+    <div><span class="ad-tag">${escapeHtml(pet.species)}</span><h1>${escapeHtml(pet.name)}</h1>
+      <p class="ad-meta">${escapeHtml(pet.breed || 'Ras tidak diketahui')} · ${escapeHtml(pet.sex)} · ${Number(pet.ageMonths) || 0} bulan</p>
+      <p>${escapeHtml(pet.description || '')}</p>
+      <p><b>Kesehatan:</b> ${escapeHtml(pet.healthNote || '-')} · Vaksin: ${pet.vaccinated ? 'Ya' : 'Tidak'} · Steril: ${pet.sterilized ? 'Ya' : 'Tidak'}</p>
+      <p><b>Wilayah:</b> ${escapeHtml(pet.areaText || pet.city || '')}</p>
+      <p><b>Biaya rehoming:</b> ${formatCurrency(Number(pet.rehomingFee) || 0)} (tunai, jika ada; adopsi gratis)</p>
+      ${pet.ownerType === 'user' ? `<form class="ad-form" data-adopsi-apply-form>
+        <h3>Ajukan adopsi</h3>
+        <div class="field"><label>Status tempat tinggal</label><select name="housing" required><option value="rumah_sendiri">Rumah sendiri</option><option value="kontrakan">Kontrakan</option><option value="kos">Kos</option></select></div>
+        <label class="ad-check"><input type="checkbox" name="housingAllowsPets" required> Tempat tinggal mengizinkan hewan peliharaan</label>
+        <label class="ad-check"><input type="checkbox" name="householdAgree" required> Semua penghuni rumah setuju</label>
+        <div class="field"><label>Pengalaman memelihara</label><textarea name="experience" rows="3" maxlength="500"></textarea></div>
+        <div class="field"><label>Hewan lain di rumah</label><textarea name="otherPets" rows="2" maxlength="300"></textarea></div>
+        <div class="field"><label>Waktu bersama hewan per hari (jam)</label><input name="dailyHours" type="number" min="0" max="24" value="8" required></div>
+        <div class="field"><label>Alasan mengadopsi (minimal 30 karakter)</label><textarea name="whyAdopt" minlength="30" maxlength="600" rows="4" required></textarea></div>
+        <fieldset class="field"><legend>Komitmen wajib</legend>
+          ${[['food','Menyediakan makanan'],['vet','Siap merawat ke dokter hewan'],['noAbandon','Tidak membuang atau meninggalkan'],['noSell','Tidak menjual hewan'],['allowHomeVisit','Menerima kunjungan rumah'],['allowFollowUp','Menerima tindak lanjut d7/d30']].map(([key,label]) => `<label class="ad-check"><input type="checkbox" name="commitment_${key}" required> ${label}</label>`).join('')}
+        </fieldset>
+        <p class="commerce-error" data-adopsi-apply-error></p>
+        <button class="btn btn-primary" type="submit">Kirim pengajuan adopsi</button>
+      </form>` : '<div class="ad-form"><h3>Adopsi resmi Gamon Space</h3><p>Pengajuan resmi dilanjutkan melalui admin.</p></div>'}
+    </div></section>`;
+  const form = root.querySelector('[data-adopsi-apply-form]');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!user) {
+      localStorage.setItem('gamon_return_to', `../adopsi/hewan.html?id=${encodeURIComponent(petId)}`);
+      window.location.href = 'masuk.html';
+      return;
+    }
+    const button = form.querySelector('button[type="submit"]');
+    const errorEl = form.querySelector('[data-adopsi-apply-error]');
+    const fd = new FormData(form);
+    const commitments = {};
+    ['food','vet','noAbandon','noSell','allowHomeVisit','allowFollowUp'].forEach((key) => {
+      commitments[key] = fd.get(`commitment_${key}`) === 'on';
+    });
+    button.disabled = true;
+    try {
+      const result = await jasaRequest('adopsi-apply', {
+        petId,
+        form: {
+          housing: fd.get('housing'),
+          housingAllowsPets: fd.get('housingAllowsPets') === 'on',
+          householdAgree: fd.get('householdAgree') === 'on',
+          experience: fd.get('experience'),
+          otherPets: fd.get('otherPets'),
+          dailyHours: Number(fd.get('dailyHours')),
+          whyAdopt: fd.get('whyAdopt'),
+          commitments
+        }
+      }, user);
+      showPopup(`Pengajuan ${result.applicationCode} berhasil dikirim.`, 'Pengajuan terkirim', 'success');
+      setTimeout(() => { window.location.href = 'pengajuan.html'; }, 800);
+    } catch (error) {
+      errorEl.textContent = error.message || 'Pengajuan gagal dikirim.';
+      button.disabled = false;
+    }
+  });
+}
+
+async function renderAdopsiMyPets(user) {
+  const form = document.querySelector('[data-adopsi-pet-form]');
+  const list = document.querySelector('[data-adopsi-my-pets]');
+  if (!form || !list) return;
+  const input = form.querySelector('[data-adopsi-images]');
+  const previews = form.querySelector('[data-adopsi-previews]');
+  const status = form.querySelector('[data-adopsi-form-error]');
+  let images = [], editingId = '', pets = [];
+  const locationButton = form.querySelector('[data-adopsi-use-location]');
+  const locationStatus = form.querySelector('[data-adopsi-location-status]');
+  locationButton?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      if (locationStatus) locationStatus.textContent = 'Browser tidak mendukung lokasi otomatis.';
+      return;
+    }
+    locationButton.disabled = true;
+    if (locationStatus) locationStatus.textContent = 'Mencari lokasi saat ini…';
+    navigator.geolocation.getCurrentPosition((position) => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      if (lat < -4.3 || lat > -1.2 || lng < 114.3 || lng > 116.8) {
+        if (locationStatus) locationStatus.textContent = 'Lokasi saat ini berada di luar Kalimantan Selatan.';
+      } else {
+        form.elements.lat.value = lat.toFixed(6);
+        form.elements.lng.value = lng.toFixed(6);
+        if (locationStatus) locationStatus.textContent = `Lokasi dipakai: ${lat.toFixed(6)}, ${lng.toFixed(6)}.`;
+      }
+      locationButton.disabled = false;
+    }, (error) => {
+      const messages = {
+        1: 'Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.',
+        2: 'Lokasi tidak dapat ditentukan. Pastikan GPS aktif.',
+        3: 'Permintaan lokasi melewati batas waktu. Coba lagi.'
+      };
+      if (locationStatus) locationStatus.textContent = messages[error.code] || 'Lokasi gagal dibaca.';
+      locationButton.disabled = false;
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+  const renderPreviews = () => {
+    previews.innerHTML = images.map((src, index) => `<div class="ad-preview"><img src="${escapeHtml(src)}" alt="Foto ${index + 1}"><button type="button" data-remove-adopsi-photo="${index}">×</button></div>`).join('');
+  };
+  input.addEventListener('change', async () => {
+    const files = Array.from(input.files || []).slice(0, 3 - images.length);
+    input.value = '';
+    try {
+      for (const file of files) {
+        const image = await adopsiResizeImage(file);
+        if (image.length > 150000) throw new Error('Foto terlalu besar setelah dikompres.');
+        if (images.reduce((sum, current) => sum + current.length, 0) + image.length > 600000) throw new Error('Total foto melewati batas.');
+        images.push(image);
+      }
+      renderPreviews();
+    } catch (error) { status.textContent = error.message; }
+  });
+  previews.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-adopsi-photo]');
+    if (!button) return;
+    images.splice(Number(button.dataset.removeAdopsiPhoto), 1);
+    renderPreviews();
+  });
+  const load = async () => {
+    const result = await jasaRequest('adopsi-my-pets', {}, user);
+    pets = result.data || [];
+    list.innerHTML = pets.length ? pets.map((pet) => {
+      const image = safeMarketplaceImageUrl(pet.imageUrl || pet.images?.[0]);
+      const [label, cls] = pet.approvalStatus === 'approved' ? ['Disetujui', 'approved'] :
+        pet.approvalStatus === 'rejected' ? ['Ditolak', 'rejected'] : ['Menunggu', 'pending'];
+      return `<article class="ad-owner-item">${image ? `<img src="${escapeHtml(image)}" alt="">` : '<div class="ad-noimg">Tanpa foto</div>'}
+        <div><h3>${escapeHtml(pet.name)}</h3><span class="ad-approval ${cls}">${label}</span><p class="ad-meta">${escapeHtml(pet.species)} · ${escapeHtml(pet.city || '')}</p>
+        ${pet.approvalNote ? `<p>Catatan: ${escapeHtml(pet.approvalNote)}</p>` : ''}
+        <div class="ad-actions"><button class="btn btn-secondary" type="button" data-adopsi-edit="${escapeHtml(pet.id)}">Edit</button><button class="btn btn-secondary" type="button" data-adopsi-toggle="${escapeHtml(pet.id)}">${pet.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button><button class="btn btn-soft" type="button" data-adopsi-delete="${escapeHtml(pet.id)}">Hapus</button></div></div></article>`;
+    }).join('') : '<p class="muted">Belum ada hewan.</p>';
+  };
+  list.addEventListener('click', async (event) => {
+    const edit = event.target.closest('[data-adopsi-edit]');
+    const toggle = event.target.closest('[data-adopsi-toggle]');
+    const remove = event.target.closest('[data-adopsi-delete]');
+    try {
+      if (edit) {
+        const pet = pets.find((item) => item.id === edit.dataset.adopsiEdit);
+        if (!pet) return;
+        editingId = pet.id;
+        for (const name of ['name','species','breed','sex','ageMonths','size','color','description','healthNote','requirements','reasonRehoming','rehomingFee','areaText','city','district','lat','lng']) {
+          if (form.elements[name]) form.elements[name].value = pet[name] ?? '';
+        }
+        form.elements.confirmNonProtected.checked = true;
+        form.elements.vaccinated.checked = pet.vaccinated === true;
+        form.elements.sterilized.checked = pet.sterilized === true;
+        images = Array.isArray(pet.images) ? pet.images.slice(0, 3) : [];
+        renderPreviews();
+        form.scrollIntoView({ behavior: 'smooth' });
+      } else if (toggle) {
+        const pet = pets.find((item) => item.id === toggle.dataset.adopsiToggle);
+        await jasaRequest('adopsi-pet-toggle', { petId: pet.id, active: pet.active === false }, user);
+        await load();
+      } else if (remove && window.confirm('Hapus hewan ini?')) {
+        await jasaRequest('adopsi-pet-delete', { petId: remove.dataset.adopsiDelete }, user);
+        await load();
+      }
+    } catch (error) { status.textContent = error.message || 'Perubahan gagal.'; }
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventEvent?.();
+    event.preventDefault();
+    if (!images.length) { status.textContent = 'Minimal satu foto hewan wajib ada.'; return; }
+    const fd = new FormData(form);
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await jasaRequest('adopsi-pet-save', {
+        ...(editingId ? { petId: editingId } : {}),
+        name: fd.get('name'), species: fd.get('species'), breed: fd.get('breed'), sex: fd.get('sex'),
+        ageMonths: Number(fd.get('ageMonths')), size: fd.get('size'), color: fd.get('color'),
+        description: fd.get('description'), healthNote: fd.get('healthNote'), requirements: fd.get('requirements'),
+        temperament: String(fd.get('temperament') || '').split(',').map((v) => v.trim()).filter(Boolean),
+        vaccinated: fd.get('vaccinated') === 'on', sterilized: fd.get('sterilized') === 'on',
+        reasonRehoming: fd.get('reasonRehoming'), rehomingFee: Number(fd.get('rehomingFee') || 0),
+        areaText: fd.get('areaText'), city: fd.get('city'), district: fd.get('district'),
+        lat: Number(fd.get('lat')), lng: Number(fd.get('lng')),
+        confirmNonProtected: fd.get('confirmNonProtected') === 'on', images
+      }, user);
+      form.reset(); editingId = ''; images = []; renderPreviews();
+      status.textContent = 'Hewan tersimpan dan menunggu persetujuan admin.';
+      await load();
+    } catch (error) { status.textContent = error.message || 'Hewan gagal disimpan.'; }
+    finally { button.disabled = false; }
+  });
+  await load();
+}
+
+async function renderAdopsiIncoming(user) {
+  const list = document.querySelector('[data-adopsi-incoming]');
+  if (!list) return;
+  const load = async () => {
+    const result = await jasaRequest('adopsi-owner-applications', {}, user);
+    const apps = result.data || [];
+    list.innerHTML = apps.length ? apps.map((app) => {
+      const [label, cls] = ADOPSI_STATUS[app.status] || [app.status, ''];
+      let actions = '';
+      if (app.status === 'submitted') actions = `<button class="btn btn-primary" data-adopsi-owner-action="interview" data-code="${escapeHtml(app.id)}">Lanjut ke tanya jawab</button><button class="btn btn-secondary" data-adopsi-owner-action="rejected" data-code="${escapeHtml(app.id)}">Tolak</button>`;
+      if (app.status === 'interview') actions = `<button class="btn btn-primary" data-adopsi-owner-action="approved" data-code="${escapeHtml(app.id)}">Pilih pelamar</button><button class="btn btn-secondary" data-adopsi-owner-action="rejected" data-code="${escapeHtml(app.id)}">Tolak</button>`;
+      if (app.status === 'approved') actions = `<button class="btn btn-primary" data-adopsi-owner-action="confirm-handover" data-code="${escapeHtml(app.id)}">Verifikasi kode serah terima</button>`;
+      if (['interview','approved'].includes(app.status)) actions += `<a class="btn btn-secondary" href="chat.html?applicationCode=${encodeURIComponent(app.id)}">Chat pelamar</a>`;
+      return `<article class="ad-owner-item"><div><div class="ad-owner-item-title"><h3>${escapeHtml(app.petName)}</h3><span class="commerce-status ${cls}">${label}</span></div>
+        <p><b>Pelamar:</b> ${escapeHtml(app.applicantName)} · ${escapeHtml(app.applicantPhone)}</p>
+        <p>${escapeHtml(app.form?.whyAdopt || '')}</p><p class="ad-meta">${escapeHtml(app.meetup?.place || '')}</p>
+        <div class="ad-actions">${actions}</div></div></article>`;
+    }).join('') : '<p class="muted">Belum ada pengajuan masuk.</p>';
+  };
+  list.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-adopsi-owner-action]');
+    if (!button) return;
+    const action = button.dataset.adopsiOwnerAction;
+    const body = { applicationCode: button.dataset.code, status: action };
+    if (action === 'rejected') body.note = window.prompt('Alasan penolakan:', '') || '';
+    if (action === 'approved') {
+      body.place = window.prompt('Lokasi serah terima:', '') || '';
+      const date = window.prompt('Waktu serah terima ISO (contoh 2026-12-05T10:00:00+08:00):', '') || '';
+      body.at = Date.parse(date);
+      body.note = window.prompt('Catatan:', '') || '';
+    }
+    if (action === 'confirm-handover') body.handoverCode = window.prompt('Masukkan 6 digit dari pelamar:', '') || '';
+    button.disabled = true;
+    try {
+      await jasaRequest('adopsi-owner-update', body, user);
+      showPopup(action === 'approved' ? 'Pelamar dipilih. Kode serah terima dikirim kepada pelamar.' : 'Pengajuan diperbarui.', 'Berhasil', 'success');
+      await load();
+    } catch (error) { showPopup(error.message || 'Pembaruan gagal.', 'Gagal', 'error'); button.disabled = false; }
+  });
+  await load();
+}
+
+async function renderAdopsiChat(user) {
+  const uid = user.uid;
+  const list = document.querySelector('[data-adopsi-chat-list]');
+  const threadEl = document.querySelector('[data-adopsi-chat-thread]');
+  const form = document.querySelector('[data-adopsi-chat-form]');
+  const title = document.querySelector('[data-adopsi-chat-title]');
+  const status = document.querySelector('[data-adopsi-chat-status]');
+  if (!list || !threadEl || !form) return;
+  let threads = [];
+  let activeId = '';
+  let refreshing = false;
+  let refreshTimer;
+  const say = (text) => { if (status) status.textContent = text || ''; };
+
+  const drawList = () => {
+    list.innerHTML = threads.length ? threads.map((thread) =>
+      `<button type="button" class="ad-chat-item ${thread.id === activeId ? 'is-active' : ''}" data-ad-thread="${escapeHtml(thread.id)}">
+        <strong>${escapeHtml(thread.petName || 'Adopsi')}</strong>
+        <span>${escapeHtml(thread.lastMessage || 'Belum ada pesan')}</span>
+      </button>`
+    ).join('') : '<p class="muted">Chat tersedia setelah pemilik memulai tahap tanya jawab.</p>';
+  };
+
+  const loadMessages = async (threadId) => {
+    try {
+      const result = await jasaRequest('adopsi-chat-messages', { threadId }, user);
+      if (activeId !== threadId) return;
+      const messages = result.data || [];
+      threadEl.innerHTML = messages.length ? messages.map((message) =>
+        `<div class="ad-chat-message ${message.senderId === uid ? 'is-mine' : ''}">
+          <strong>${escapeHtml(message.senderName || (message.senderRole === 'owner' ? 'Pemilik' : 'Pelamar'))}</strong>
+          <p>${escapeHtml(message.text || '')}</p>
+        </div>`
+      ).join('') : '<p class="muted">Belum ada pesan.</p>';
+      threadEl.scrollTop = threadEl.scrollHeight;
+    } catch (error) {
+      if (activeId === threadId) say(`Pesan gagal dimuat (${error.code || error.message || 'unknown'}).`);
+    }
+  };
+
+  const loadThreads = async () => {
+    try {
+      const result = await jasaRequest('adopsi-chat-list', {}, user);
+      threads = result.data || [];
+      drawList();
+      const thread = threads.find((item) => item.id === activeId);
+      if (thread && title) title.textContent = thread.petName || 'Percakapan adopsi';
+      say('');
+    } catch (error) {
+      say(`Chat gagal dimuat (${error.code || error.message || 'unknown'}).`);
+    }
+  };
+
+  const selectThread = async (threadId) => {
+    activeId = threadId;
+    drawList();
+    const thread = threads.find((item) => item.id === activeId);
+    if (title) title.textContent = thread?.petName || 'Percakapan adopsi';
+    const input = form.querySelector('textarea');
+    const submit = form.querySelector('button[type="submit"]');
+    if (input) input.disabled = false;
+    if (submit) submit.disabled = false;
+    await loadMessages(threadId);
+  };
+
+  const refresh = async () => {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      await loadThreads();
+      if (activeId) await loadMessages(activeId);
+    } finally {
+      refreshing = false;
+    }
+  };
+
+  await refresh();
+  refreshTimer = window.setInterval(refresh, 5000);
+  window.addEventListener('beforeunload', () => {
+    window.clearInterval(refreshTimer);
+  }, { once: true });
+
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ad-thread]');
+    if (button) selectThread(button.dataset.adThread);
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = form.querySelector('textarea');
+    const submit = form.querySelector('button[type="submit"]');
+    const message = String(input?.value || '').trim();
+    if (!activeId || !message || submit?.disabled) return;
+    if (submit) submit.disabled = true;
+    try {
+      await jasaRequest('adopsi-notify-chat', { threadId: activeId, message }, user);
+      if (input) input.value = '';
+      say('');
+      await refresh();
+    } catch (error) {
+      say(error.message || 'Pesan gagal dikirim.');
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  });
+}
+
+async function renderAdopsiApplications(user) {
+  const list = document.querySelector('[data-adopsi-applications]');
+  if (!list) return;
+  const resizePhoto = adopsiResizeImage;
+  const followupWindow = (app, phase) => {
+    if (app.status !== 'completed' || !Number(app.completedAt)) return { open: false, label: 'Menunggu serah terima selesai' };
+    const day = (Date.now() - Number(app.completedAt)) / 86400000;
+    if (phase === 'd7') return day < 5 ? { open: false, label: 'Jendela d7 belum dibuka (H+5)' } : day >= 11 ? { open: false, label: 'Jendela d7 sudah berakhir' } : { open: true, label: 'Jendela d7 terbuka (H+5 s/d H+10)' };
+    return day < 25 ? { open: false, label: 'Jendela d30 belum dibuka (H+25)' } : day >= 41 ? { open: false, label: 'Jendela d30 sudah berakhir' } : { open: true, label: 'Jendela d30 terbuka (H+25 s/d H+40)' };
+  };
+  const followupHtml = (app) => {
+    if (app.status !== 'completed') return '';
+    return ['d7', 'd30'].map((phase) => {
+      const report = app.followUps?.[phase];
+      const windowInfo = followupWindow(app, phase);
+      const statusLabel = report?.status === 'verified' ? 'Diverifikasi admin' : report?.status === 'pending' ? 'Menunggu verifikasi admin' : report?.status === 'rejected' ? 'Ditolak admin' : windowInfo.label;
+      return `<section class="ad-followup"><h4>Laporan ${phase === 'd7' ? '7 hari' : '30 hari'}</h4><p class="ad-meta">${escapeHtml(statusLabel)}</p>
+        ${report?.status === 'pending' || report?.status === 'verified' ? `<p>${escapeHtml(report.note || '')}</p>${report.photo ? `<img class="ad-followup-photo" src="${escapeHtml(safeMarketplaceImageUrl(report.photo))}" alt="Foto tindak lanjut ${phase}">` : ''}` : ''}
+        ${windowInfo.open && !report ? `<label>Foto laporan<input type="file" accept="image/jpeg,image/png,image/webp" data-ad-followup-photo="${escapeHtml(app.id)}:${phase}"></label><label>Catatan<textarea rows="3" maxlength="1000" data-ad-followup-note="${escapeHtml(app.id)}:${phase}" required></textarea></label><button class="btn btn-primary" type="button" data-ad-followup-submit="${escapeHtml(app.id)}:${phase}">Kirim laporan ${phase}</button>` : ''}</section>`;
+    }).join('');
+  };
+  const reviewHtml = (app) => {
+    if (app.status !== 'completed' || app.followUps?.d7?.status !== 'verified') return '';
+    return `<form class="ad-review-form" data-ad-review-form="${escapeHtml(app.id)}"><h4>Beri ulasan adopsi</h4><label>Rating<select name="rating" required><option value="5">5 - Sangat baik</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1 - Kurang baik</option></select></label><label>Komentar<textarea name="comment" maxlength="600" rows="3"></textarea></label><button class="btn btn-secondary" type="submit">Kirim ulasan (+50 poin)</button></form>`;
+  };
+  const load = async () => {
+    const result = await jasaRequest('adopsi-my-applications', {}, user);
+    const apps = result.data || [];
+    list.innerHTML = apps.length ? apps.map((app) => {
+      const [label, cls] = ADOPSI_STATUS[app.status] || [app.status, ''];
+      let actions = '';
+      if (['submitted','interview','approved'].includes(app.status)) actions += `<button class="btn btn-secondary" data-adopsi-cancel="${escapeHtml(app.id)}">Batalkan</button>`;
+      if (['interview','approved'].includes(app.status)) actions += `<a class="btn btn-secondary" href="chat.html?applicationCode=${encodeURIComponent(app.id)}">Chat pemilik/pelamar</a>`;
+      if (app.status === 'approved') actions += `<button class="btn btn-primary" data-adopsi-received="${escapeHtml(app.id)}">Saya sudah menerima hewan</button>`;
+      if (app.status === 'completed') actions += `<a class="btn btn-secondary" href="#${encodeURIComponent(app.id)}">Lihat tindak lanjut</a>`;
+      return `<article class="ad-owner-item"><div><div class="ad-owner-item-title"><h3>${escapeHtml(app.petName)}</h3><span class="commerce-status ${cls}">${label}</span></div>
+        <p class="ad-meta">${escapeHtml(app.id)} · Pemilik: ${escapeHtml(app.ownerName || '-')}</p>
+        ${app.meetup ? `<p><b>Temu:</b> ${escapeHtml(app.meetup.place)} · ${new Date(Number(app.meetup.at)).toLocaleString('id-ID')}</p>` : ''}
+        ${app.status === 'approved' ? '<p class="muted">Kode 6 digit dikirim sekali melalui email saat pemilik memilih Anda. Bersiap untuk serah terima.</p>' : ''}
+        ${app.rejectionNote ? `<p>Catatan: ${escapeHtml(app.rejectionNote)}</p>` : ''}
+        ${followupHtml(app)}${reviewHtml(app)}
+        <div class="ad-actions">${actions}</div></div></article>`;
+    }).join('') : '<p class="muted">Belum ada pengajuan adopsi.</p>';
+  };
+  list.addEventListener('click', async (event) => {
+    const cancel = event.target.closest('[data-adopsi-cancel]');
+    const received = event.target.closest('[data-adopsi-received]');
+    const followupButton = event.target.closest('[data-ad-followup-submit]');
+    try {
+      if (cancel) await jasaRequest('adopsi-cancel', { applicationCode: cancel.dataset.adopsiCancel }, user);
+      if (received) await jasaRequest('adopsi-confirm-received', { applicationCode: received.dataset.adopsiReceived }, user);
+      if (followupButton) {
+        const [applicationCode, phase] = followupButton.dataset.adFollowupSubmit.split(':');
+        const fileInput = list.querySelector(`[data-ad-followup-photo="${CSS.escape(applicationCode)}:${phase}"]`);
+        const noteInput = list.querySelector(`[data-ad-followup-note="${CSS.escape(applicationCode)}:${phase}"]`);
+        const file = fileInput?.files?.[0];
+        if (!file) throw new Error('Pilih foto laporan.');
+        const photo = await resizePhoto(file);
+        if (photo.length > 150000) throw new Error('Foto terlalu besar setelah dikompres.');
+        const note = String(noteInput?.value || '').trim();
+        if (note.length < 10) throw new Error('Catatan tindak lanjut minimal 10 karakter.');
+        followupButton.disabled = true;
+        await jasaRequest('adopsi-followup-submit', { applicationCode, phase, photo, note }, user);
+        showPopup(`Laporan ${phase} dikirim dan menunggu verifikasi admin.`, 'Laporan terkirim', 'success');
+      }
+      await load();
+    } catch (error) { showPopup(error.message || 'Pembaruan gagal.', 'Gagal', 'error'); }
+  });
+  list.addEventListener('submit', async (event) => {
+    const form = event.target.closest('[data-ad-review-form]');
+    if (!form) return;
+    event.preventEvent?.();
+    event.preventDefault();
+    const applicationCode = form.dataset.adReviewForm;
+    const fd = new FormData(form);
+    try {
+      await jasaRequest('adopsi-submit-review', {
+        applicationCode,
+        rating: Number(fd.get('rating')),
+        comment: fd.get('comment')
+      }, user);
+      showPopup('Ulasan dikirim. Poin 50 dapat masuk setelah validasi.', 'Ulasan terkirim', 'success');
+      await load();
+    } catch (error) {
+      showPopup(error.message || 'Ulasan gagal dikirim.', 'Gagal', 'error');
+    }
+  });
+  await load();
+}
+
+async function renderAdopsiDashboard(user) {
+  const greet = document.querySelector('[data-greeting]');
+  if (greet) greet.textContent = `Halo, ${currentUser()?.name || user?.displayName || 'Pengguna'}`;
+  try {
+    const points = await loadPointsInfo();
+    if (points?.success) {
+      document.querySelectorAll('[data-points-balance]').forEach((el) => { el.textContent = Number(points.balance || 0).toLocaleString('id-ID'); });
+      document.querySelectorAll('[data-points-streak]').forEach((el) => { el.textContent = Number(points.streak || 0).toLocaleString('id-ID'); });
+    }
+  } catch (error) {
+    console.warn('[adopsi] poin gagal dimuat:', error.message);
+  }
+  const checkin = document.querySelector('[data-points-checkin]');
+  checkin?.addEventListener('click', async () => {
+    checkin.disabled = true;
+    try {
+      const result = await callMarketplaceApi('points-checkin');
+      if (result.success) {
+        document.querySelectorAll('[data-points-balance]').forEach((el) => { el.textContent = Number(result.balance || 0).toLocaleString('id-ID'); });
+        document.querySelectorAll('[data-points-streak]').forEach((el) => { el.textContent = Number(result.streak || 0).toLocaleString('id-ID'); });
+        showPopup(`Check-in berhasil. Poin: ${Number(result.balance || 0).toLocaleString('id-ID')}.`, 'Berhasil', 'success');
+      }
+    } catch (error) {
+      showPopup(error.message || 'Check-in gagal.', 'Gagal', 'error');
+    } finally {
+      checkin.disabled = false;
+    }
+  });
+  const [mine, incoming, adopted] = await Promise.allSettled([
+    jasaRequest('adopsi-my-pets', {}, user),
+    jasaRequest('adopsi-owner-applications', {}, user),
+    jasaRequest('adopsi-my-applications', {}, user)
+  ]);
+  const myPets = mine.status === 'fulfilled' ? mine.value.data || [] : [];
+  const incomingApps = incoming.status === 'fulfilled' ? incoming.value.data || [] : [];
+  const adoptedApps = adopted.status === 'fulfilled' ? adopted.value.data || [] : [];
+  document.querySelectorAll('[data-ad-stat="pets"]').forEach((el) => { el.textContent = myPets.length; });
+  document.querySelectorAll('[data-ad-stat="incoming"]').forEach((el) => { el.textContent = incomingApps.filter((app) => ['submitted','interview'].includes(app.status)).length; });
+  document.querySelectorAll('[data-ad-stat="applications"]').forEach((el) => { el.textContent = adoptedApps.filter((app) => ['submitted','interview','approved'].includes(app.status)).length; });
+  document.querySelectorAll('[data-ad-stat="completed"]').forEach((el) => { el.textContent = adoptedApps.filter((app) => app.status === 'completed').length; });
+  const recent = document.querySelector('[data-ad-recent]');
+  if (recent) {
+    recent.innerHTML = adoptedApps.length
+      ? adoptedApps.slice(0, 5).map((app) => {
+          const [label, cls] = ADOPSI_STATUS[app.status] || [app.status, ''];
+          return `<a class="commerce-panel" style="display:block;margin-bottom:10px;text-decoration:none;color:inherit" href="pengajuan.html"><strong>${escapeHtml(app.petName)}</strong> <span class="commerce-status ${cls}">${escapeHtml(label)}</span></a>`;
+        }).join('')
+      : '<p class="muted">Belum ada pengajuan adopsi.</p>';
+  }
+}
+
+async function initAdopsiPage(page) {
+  const protectedPages = ['adopsi-dashboard','adopsi-my-pets','adopsi-incoming','adopsi-applications','adopsi-profile','adopsi-chat'];
+  adopsiSidebar();
+  bindLogoutButtons();
+  bindMobileSidebar();
+  if (page === 'adopsi-home') {
+    const homeJob = renderAdopsiHome().catch((error) => console.error('[adopsi] katalog gagal:', error));
+    await adopsiBoot(false);
+    return homeJob;
+  }
+  const user = await adopsiBoot(protectedPages.includes(page));
+  if (protectedPages.includes(page) && !user) return;
+  hydrateUserProfileUI();
+  try {
+    if (page === 'adopsi-pet') return await renderAdopsiPet(user);
+    if (page === 'adopsi-dashboard') return await renderAdopsiDashboard(user);
+    if (page === 'adopsi-my-pets') return await renderAdopsiMyPets(user);
+    if (page === 'adopsi-incoming') return await renderAdopsiIncoming(user);
+    if (page === 'adopsi-applications') return await renderAdopsiApplications(user);
+    if (page === 'adopsi-chat') return await renderAdopsiChat(user);
+    if (page === 'adopsi-profile') return renderProfile();
+  } catch (error) {
+    console.error('[adopsi] halaman gagal dimuat:', error);
+    showPopup(error.message || 'Halaman gagal dimuat.', 'Gagal', 'error');
+  }
+}
+// === ADOPSI END ===
 
 /* =========================================================================
  * PRODUCT TOUR

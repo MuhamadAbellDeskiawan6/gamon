@@ -5,6 +5,12 @@
       "has": [{ "type": "host", "value": "gamon-space.vercel.app" }],
       "destination": "https://gamonspace.my.id/$1",
       "permanent": true
+    },
+    {
+      "source": "/((?!api/).*)",
+      "has": [{ "type": "host", "value": "gamon-tawing.vercel.app" }],
+      "destination": "https://gamonspace.my.id/$1",
+      "permanent": true
     }
   ],
   "rewrites": [

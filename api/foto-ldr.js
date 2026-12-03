@@ -2,21 +2,22 @@ import admin from "firebase-admin";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { normalizeSiteUrl } from './_lib/site-url.js';
 const SESSION_TIME_LIMIT_SECONDS = 60;
 const LDR_PAYMENT_AMOUNT = 2000;
 const DOKU_CLIENT_ID = String(process.env.DOKU_CLIENT_ID || '').trim();
 const DOKU_SECRET_KEY = String(process.env.DOKU_SECRET_KEY || '').trim();
 const DOKU_BASE_URL = String(process.env.DOKU_BASE_URL || 'https://api.doku.com').trim().replace(/\/$/, '');
-const SITE_URL_ENV = String(
+const SITE_URL_ENV = normalizeSiteUrl(
   process.env.SITE_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')
-).trim().replace(/\/$/, '');
+);
 
 function resolveSiteUrl(req) {
   if (SITE_URL_ENV) return SITE_URL_ENV;
   const host = String(req?.headers?.["x-forwarded-host"] || req?.headers?.host || "").split(",")[0].trim();
   if (!host || /^(localhost|127\.)/.test(host)) return "";
-  return `https://${host}`;
+  return normalizeSiteUrl(`https://${host}`);
 }
 
 function getFirebaseAdmin() {

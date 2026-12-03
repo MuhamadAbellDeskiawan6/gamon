@@ -3,10 +3,11 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { applyMarketplacePayment, releaseOrderStock, sendEmail } from './_lib/marketplace-orders.js';
 import { applyTopupPayment, markTopupUnpaid } from './topup.js';
+import { normalizeSiteUrl } from './_lib/site-url.js';
 
 const DOKU_CLIENT_ID = String(process.env.DOKU_CLIENT_ID || '').trim();
 const DOKU_SECRET_KEY = String(process.env.DOKU_SECRET_KEY || '').trim();
-const SITE_URL = String(process.env.SITE_URL || '').trim().replace(/\/$/, '');
+const SITE_URL = normalizeSiteUrl(process.env.SITE_URL);
 
 export const config = {
     api: {

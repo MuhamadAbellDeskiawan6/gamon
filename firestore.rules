@@ -268,6 +268,56 @@ service cloud.firestore {
     }
 
     /* =====================================================================
+     * ADOPSI MANTAN
+     * Semua tulis data adopsi hanya lewat API server.
+     * ===================================================================== */
+    match /adopsi_pets/{petId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid) ||
+        (resource.data.active == true &&
+         resource.data.approvalStatus == 'approved' &&
+         resource.data.status == 'available');
+      allow create, update, delete: if false;
+    }
+
+    match /adopsi_applications/{code} {
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        (resource.data.applicantId == request.auth.uid ||
+         resource.data.ownerId == request.auth.uid)
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /adopsi_reviews/{applicationCode} {
+      allow read: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /adopsi_photo_hashes/{photoHash} {
+      allow read: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /adopsi_chats/{chatId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && (
+          resource.data.applicantId == request.auth.uid ||
+          resource.data.ownerId == request.auth.uid
+        ));
+      allow create, update, delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() ||
+          (isSignedIn() && (
+            get(/databases/$(database)/documents/adopsi_chats/$(chatId)).data.applicantId == request.auth.uid ||
+            get(/databases/$(database)/documents/adopsi_chats/$(chatId)).data.ownerId == request.auth.uid
+          ));
+        allow create, update, delete: if false;
+      }
+    }
+
+    /* =====================================================================
      * FOTO LDR  (baca publik, tulis hanya lewat API server)
      * ===================================================================== */
 

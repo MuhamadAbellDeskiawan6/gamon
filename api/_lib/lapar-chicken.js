@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { getAdminDb } from './firebase-admin.js';
 import { verifyAdminSession } from './admin-session.js';
+import { getSiteUrl } from './site-url.js';
 
 const PAY_WINDOW_MS = 60 * 60 * 1000;
 const VALID_DAYS = 7;
@@ -12,7 +13,7 @@ const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 // Alamat situs untuk return/callback DOKU. Tidak pernah memakai localhost.
 const LC_SITE_URL = (() => {
   const s = String(process.env.SITE_URL || '').trim().replace(/\/+$/, '');
-  return /^https:\/\/[A-Za-z0-9.-]+$/.test(s) && !/localhost|127\.0\.0\.1/.test(s) ? s : 'https://gamon-space.vercel.app';
+  return /^https:\/\/[A-Za-z0-9.-]+$/.test(s) && !/localhost|127\.0\.0\.1/.test(s) ? getSiteUrl(s) : getSiteUrl();
 })();
 
 const fail = (status, code, message) => Object.assign(new Error(message), { statusCode: status, code });
@@ -119,7 +120,7 @@ async function createPayment(order, config, deps, profile) {
     payment,
     customer: {
       name: dokuSafe(order.buyerName, 100, 'Pembeli'),
-      email: email.includes('@') ? email.slice(0, 120) : 'pembeli@gamon-space.vercel.app',
+      email: email.includes('@') ? email.slice(0, 120) : 'pembeli@gamonspace.my.id',
       phone: String(profile?.phone || '').replace(/[^0-9+]/g, '').slice(0, 20) || '0000000000',
       address: 'Voucher digital'
     },

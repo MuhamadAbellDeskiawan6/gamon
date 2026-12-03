@@ -6,11 +6,11 @@ import { getAdminAuth, getAdminDb } from './_lib/firebase-admin.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { applyMarketplacePayment, notifyAdminNewCodOrder, reconcilePaidOrdersStock, releaseExpiredReservations, releaseOrderStock, sendEmail, syncPaidOrdersCart } from './_lib/marketplace-orders.js';
 import { getPointRules, calcEarn, activeMultiplier } from './_lib/points.js';
+import { DEFAULT_SITE_URL, getSiteUrl as getResolvedSiteUrl } from './_lib/site-url.js';
 
 const PAYMENT_WINDOW_MS = 60 * 60 * 1000;
 const COD_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const POINT_RULES = { earnRate: 0.01, checkin: 50, streakBonus: 200, streakDays: 7, minRedeem: 1000, maxRedeemPercent: 50 };
-const DEFAULT_SITE_URL = 'https://gamon-space.vercel.app';
 const DEFAULT_DOKU_BASE_URL = 'https://api.doku.com';
 const KALSEL_CITIES = new Set([
   'Kota Banjarmasin', 'Kota Banjarbaru', 'Kabupaten Banjar', 'Kabupaten Barito Kuala',
@@ -148,10 +148,10 @@ function getDokuConfig(req) {
   }
 
   // URL publik (HTTPS) untuk webhook DOKU. localhost tidak bisa dijangkau DOKU.
-  let siteUrl = String(process.env.SITE_URL || '').trim().replace(/\/$/, '');
-  if (!/^https:\/\//i.test(siteUrl)) {
-    if (siteUrl) console.warn(`[marketplace] SITE_URL "${siteUrl}" bukan HTTPS publik, webhook memakai ${DEFAULT_SITE_URL}`);
-    siteUrl = DEFAULT_SITE_URL;
+  const configuredSiteUrl = String(process.env.SITE_URL || '').trim();
+  const siteUrl = getResolvedSiteUrl(configuredSiteUrl);
+  if (configuredSiteUrl && !/^https:\/\//i.test(configuredSiteUrl)) {
+    console.warn(`[marketplace] SITE_URL bukan HTTPS publik, webhook memakai ${DEFAULT_SITE_URL}`);
   }
 
   // URL tujuan redirect browser setelah bayar: kalau dites di localhost, kembali ke localhost.
@@ -215,7 +215,7 @@ function dokuSafePhone(value) {
 
 function dokuSafeEmail(value) {
   const email = String(value ?? '').trim().replace(/[^A-Za-z0-9.\-+_@%]/g, '');
-  return email.includes('@') ? email.slice(0, 120) : 'pembeli@gamon-space.vercel.app';
+  return email.includes('@') ? email.slice(0, 120) : 'pembeli@gamonspace.my.id';
 }
 
 function readShippingAddress(profile) {
@@ -1275,11 +1275,6 @@ function escapeMailHtml(value) {
   }[char]));
 }
 
-function getSiteUrl() {
-  const siteUrl = String(process.env.SITE_URL || '').trim().replace(/\/$/, '');
-  return /^https:\/\//i.test(siteUrl) ? siteUrl : DEFAULT_SITE_URL;
-}
-
 async function notifyChat(req, res, claims) {
   const threadId = String(req.body?.threadId || '').trim();
   const messageId = String(req.body?.messageId || '').trim();
@@ -1308,7 +1303,7 @@ async function notifyChat(req, res, claims) {
   const label = thread.productName
     ? `Produk: ${cleanText(thread.productName, 120)}`
     : thread.orderId ? `Pesanan: ${cleanText(thread.orderId, 60)}` : 'Pertanyaan umum';
-  const link = `${getSiteUrl()}/admin/marketplace-chat.html?thread=${encodeURIComponent(threadId)}`;
+  const link = `${getResolvedSiteUrl()}/admin/marketplace-chat.html?thread=${encodeURIComponent(threadId)}`;
   const body = cleanText(message.text, 1000);
 
   try {
@@ -1362,7 +1357,7 @@ async function jasaNotifyChat(req, res, claims) {
   const label = thread.serviceName
     ? `Layanan: ${cleanText(thread.serviceName, 120)}`
     : thread.orderId ? `Pesanan: ${cleanText(thread.orderId, 60)}` : 'Pertanyaan umum';
-  const link = `${getSiteUrl()}/admin/jasa-chat.html?thread=${encodeURIComponent(threadId)}`;
+  const link = `${getResolvedSiteUrl()}/admin/jasa-chat.html?thread=${encodeURIComponent(threadId)}`;
   const body = cleanText(message.text, 1000);
 
   try {
@@ -1629,7 +1624,7 @@ async function sendPasswordReset(req, res) {
 
     const host = String(req.headers?.host || '');
     const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-    const baseUrl = isLocalHost ? `http://${host}` : getSiteUrl();
+    const baseUrl = isLocalHost ? `http://${host}` : getResolvedSiteUrl();
     const appQuery = app !== 'marketplace' ? `&app=${app}` : '';
     const link = `${baseUrl}/api/marketplace?action=reset-password&token=${encodeURIComponent(createResetToken(user.uid, email, user.passwordHash, app))}${appQuery}`;
 
@@ -1804,7 +1799,7 @@ async function sendVerification(req, res) {
   try {
     const host = String(req.headers?.host || '');
     const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-    const baseUrl = isLocalHost ? `http://${host}` : getSiteUrl();
+    const baseUrl = isLocalHost ? `http://${host}` : getResolvedSiteUrl();
     const appQuery = app !== 'marketplace' ? `&app=${app}` : '';
     const link = `${baseUrl}/api/marketplace?action=verify-email&token=${encodeURIComponent(createVerifyToken(claims.uid, email, app))}${appQuery}`;
 
@@ -2127,7 +2122,7 @@ async function jasaSendPaymentConfirmation(order) {
 
 async function jasaNotifyAdmin(order) {
   const to = String(process.env.ADMIN_NOTIFY_EMAIL || 'muhamadabelldeskiawan@gmail.com').trim();
-  const adminUrl = `${String(process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, '')}/admin/jasa-orders.html`;
+  const adminUrl = `${getResolvedSiteUrl()}/admin/jasa-orders.html`;
   const free = order.isFreeClaim === true;
   const subject = `${free ? 'Klaim Jasa Gratis' : 'Pesanan Jasa Baru'} ${order.orderCode}`;
   const place = [order.address?.address, order.address?.village, order.address?.district, order.address?.city].filter(Boolean).join(', ');
@@ -2691,6 +2686,11 @@ export default async function handler(req, res) {
   if (action.startsWith('rental-')) {
     const rental = await import('./_lib/rental.js');
     return rental.handleRentalAction(action, req, res, { requireBuyer });
+  }
+
+  if (action.startsWith('adopsi-')) {
+    const adopsi = await import('./_lib/adopsi.js');
+    return adopsi.handleAdopsiAction(action, req, res, { requireBuyer });
   }
 
   if (action === 'jasa-image') {

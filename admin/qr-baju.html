@@ -215,14 +215,22 @@
 
     <script>
         const API = '/api/admin/';
-        const DEFAULT_SITE = 'https://gamon-space.vercel.app';
+        const DEFAULT_SITE = 'https://gamonspace.my.id';
         const state = { tags: [], current: null, selected: new Set() };
 
         const $ = (id) => document.getElementById(id);
         const siteInput = $('siteUrl');
         try { siteInput.value = localStorage.getItem('qrbaju_site') || DEFAULT_SITE; } catch (e) { siteInput.value = DEFAULT_SITE; }
 
-        function siteUrl() { return (siteInput.value.trim() || DEFAULT_SITE).replace(/\/+$/, ''); }
+        function siteUrl() {
+            const value = (siteInput.value.trim() || DEFAULT_SITE).replace(/\/+$/, '');
+            try {
+                if (new URL(value).hostname.toLowerCase().endsWith('.vercel.app')) return DEFAULT_SITE;
+            } catch (e) {
+                return DEFAULT_SITE;
+            }
+            return value;
+        }
         const frontLink = (t) => `${siteUrl()}/qr.html?c=${t.code}`;
         const hiddenLink = (t) => `${siteUrl()}/qr-atur.html?k=${t.secret}`;
 

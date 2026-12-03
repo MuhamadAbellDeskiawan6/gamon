@@ -3,9 +3,9 @@ import path from 'path';
 import nodemailer from 'nodemailer';
 import { getAdminDb } from './firebase-admin.js';
 import { getPointRules, calcEarn } from './points.js';
+import { getSiteUrl } from './site-url.js';
 
 const DEFAULT_ADMIN_EMAIL = 'muhamadabelldeskiawan@gmail.com';
-const DEFAULT_SITE_URL = 'https://gamon-tawing.vercel.app';
 const DEFAULT_MAIL_FROM = 'Marketplace Mantan <onboarding@resend.dev>';
 
 function makeError(message, code = 'marketplace-order-error') {
@@ -248,8 +248,7 @@ async function notifyAdminNewOrder(orderId) {
     if (!order) return { sent: false, reason: 'already-sent-or-not-paid' };
 
     const adminEmail = readEnv('ADMIN_NOTIFY_EMAIL') || DEFAULT_ADMIN_EMAIL;
-    let siteUrl = readEnv('SITE_URL').replace(/\/$/, '');
-    if (!/^https:\/\//i.test(siteUrl)) siteUrl = DEFAULT_SITE_URL;
+    const siteUrl = getSiteUrl(readEnv('SITE_URL'));
 
     const email = buildAdminEmail(order, siteUrl);
 
@@ -291,8 +290,7 @@ export async function notifyAdminNewCodOrder(orderId) {
     if (!order) return { sent: false, reason: 'already-sent-or-not-cod' };
 
     const adminEmail = readEnv('ADMIN_NOTIFY_EMAIL') || DEFAULT_ADMIN_EMAIL;
-    let siteUrl = readEnv('SITE_URL').replace(/\/$/, '');
-    if (!/^https:\/\//i.test(siteUrl)) siteUrl = DEFAULT_SITE_URL;
+    const siteUrl = getSiteUrl(readEnv('SITE_URL'));
     const code = order.orderCode || order.orderId || order.id;
     const isFreeClaim = order.isFreeClaim === true;
     const shipping = order.shippingAddress || {};

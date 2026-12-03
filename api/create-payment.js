@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { normalizeSiteUrl } from './_lib/site-url.js';
 
 export default async function handler(req, res) {
     if (req.method !== "POST") {
@@ -10,7 +11,7 @@ export default async function handler(req, res) {
     const clientId = String(process.env.DOKU_CLIENT_ID || '').trim();
     const secretKey = String(process.env.DOKU_SECRET_KEY || '').trim();
     const baseUrl = String(process.env.DOKU_BASE_URL || '').trim().replace(/\/$/, '');
-    const siteUrl = String(process.env.SITE_URL || '').trim().replace(/\/$/, '');
+    const siteUrl = normalizeSiteUrl(process.env.SITE_URL);
 
     try {
         const { amount, orderId } = req.body;

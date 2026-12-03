@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pengajuan Adopsi - Admin Gamon</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" />
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+  <div data-admin-sidebar></div><script src="/admin/partials/sidebar.js"></script>
+  <main class="px-4 py-8 lg:px-8">
+    <h1 class="text-2xl font-bold">Pengajuan Adopsi</h1>
+    <p class="mt-1 mb-5 text-sm text-slate-500">Pantau pengajuan, batalkan, verifikasi tindak lanjut, dan tandai penelantaran.</p>
+    <p id="pageStatus" class="mb-4 text-sm" role="status"></p>
+    <div class="mb-4 flex flex-wrap gap-2">
+      <select id="statusFilter" class="rounded-lg border bg-white px-3 py-2"><option value="all">Semua status</option><option value="submitted">Diajukan</option><option value="interview">Tanya jawab</option><option value="approved">Disetujui</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option><option value="rejected">Ditolak</option><option value="expired">Kedaluwarsa</option></select>
+      <input id="search" type="search" placeholder="Cari kode/hewan/pelamar" class="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2">
+    </div>
+    <div id="list" class="space-y-3"><p class="text-sm text-slate-400">Memuat…</p></div>
+  </main>
+</div>
+<script type="module">
+  import { db, escapeHtml, requireAdmin, formatDate } from '/admin/admin-firebase.js';
+  const $ = (id) => document.getElementById(id);
+  let apps = [];
+  const LABEL = { submitted:'Diajukan',interview:'Tanya jawab',approved:'Disetujui',completed:'Selesai',cancelled:'Dibatalkan',rejected:'Ditolak',expired:'Kedaluwarsa' };
+  async function loadApplications() {
+    const r = await fetch('/api/admin/adopsi-admin-list', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.success) throw new Error(d.message || 'Gagal memuat pengajuan.');
+    apps = Array.isArray(d.applications) ? d.applications : [];
+    render();
+  }
+  function render(){
+    const status=$('statusFilter').value,q=$('search').value.trim().toLowerCase();
+    const list=apps.filter(a=>(status==='all'||a.status===status)&&(!q||`${a.id} ${a.petName||''} ${a.applicantName||''}`.toLowerCase().includes(q))).sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
+    $('list').innerHTML=list.length?list.map(a=>{
+      let follow='';
+      for(const phase of ['d7','d30']){
+        const report=a.followUps?.[phase];
+        if(report?.status==='pending'){
+          follow+=`<div class="mt-3 rounded-xl border border-violet-200 bg-violet-50 p-3"><p class="font-semibold">Laporan ${phase}</p><p class="text-sm text-slate-600">${escapeHtml(report.note||'-')}</p>${report.photo?`<img src="${escapeHtml(report.photo)}" class="mt-2 max-h-64 max-w-xs rounded-lg border object-contain" alt="Foto laporan ${phase}">`:''}<div class="mt-2 flex gap-2"><button data-verify="${escapeHtml(a.id)}:${phase}:verified" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white">Verifikasi &amp; beri poin</button><button data-verify="${escapeHtml(a.id)}:${phase}:rejected" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs text-white">Tolak laporan</button></div></div>`;
+        }
+      }
+      const cancellable=!['completed','cancelled','rejected','expired'].includes(a.status);
+      return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="flex flex-wrap items-start justify-between gap-2"><div><p class="font-bold">${escapeHtml(a.petName||'-')} · ${escapeHtml(a.id)}</p><p class="text-sm text-slate-500">Pelamar: ${escapeHtml(a.applicantName||'-')} · Pemilik: ${escapeHtml(a.ownerName||'-')}</p></div><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">${escapeHtml(LABEL[a.status]||a.status)}</span></div>
+        <p class="mt-2 text-sm"><b>Alasan:</b> ${escapeHtml(a.form?.whyAdopt||'-')}</p>${a.meetup?`<p class="mt-1 text-sm"><b>Serah terima:</b> ${escapeHtml(a.meetup.place||'-')} · ${formatDate(a.meetup.at)}</p>`:''}
+        ${follow}<div class="mt-3 flex flex-wrap gap-2">${cancellable?`<button data-cancel="${escapeHtml(a.id)}" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700">Batalkan</button>`:''}<button data-flag="${escapeHtml(a.applicantId||'')}:${escapeHtml(a.id)}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs">${a.flagged?'Hapus tanda':'Tandai penelantaran'}</button></div></article>`;
+    }).join(''):'<div class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600"><p class="font-semibold">Belum ada pengajuan adopsi dari calon adopter.</p><p class="mt-1">Hewan yang dikirim pemilik melalui halaman “Hewan Saya” ditinjau di <a class="font-semibold text-pink-600 underline" href="/admin/adopsi-pets.html">Hewan Adopsi</a>, bukan di daftar pengajuan ini.</p></div>';
+  }
+  await requireAdmin();
+  try {
+    await loadApplications();
+  } catch (error) {
+    $('pageStatus').textContent = `Gagal memuat pengajuan (${error.message || 'unknown'}).`;
+  }
+  $('statusFilter').addEventListener('change',render);$('search').addEventListener('input',render);
+  $('list').addEventListener('click',async(e)=>{
+    const verify=e.target.closest('[data-verify]'),cancel=e.target.closest('[data-cancel]'),flag=e.target.closest('[data-flag]');
+    try{
+      if(verify){
+        const [applicationCode,phase,status]=verify.dataset.verify.split(':');
+        const note=status==='rejected'?prompt('Alasan laporan ditolak:')||'':'';
+        verify.disabled=true;
+        const r=await fetch('/api/admin/adopsi-admin-verify-followup',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({applicationCode,phase,status,note})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal memverifikasi.');
+        $('pageStatus').textContent=status==='verified'?'Laporan diverifikasi dan poin diproses.':'Laporan ditolak.';
+        await loadApplications();
+      }else if(cancel){
+        const note=prompt('Alasan pembatalan:')||'';const r=await fetch('/api/admin/adopsi-admin-cancel',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({applicationCode:cancel.dataset.cancel,note})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal membatalkan.');
+        $('pageStatus').textContent='Pengajuan dibatalkan.';
+        await loadApplications();
+      }else if(flag){
+        const [uid,applicationCode]=flag.dataset.flag.split(':');
+        const flagged=!apps.find(a=>a.id===applicationCode)?.flagged;
+        const note=prompt('Catatan flag:',flagged?'Tindak lanjut penelantaran dilaporkan':'')||'';const r=await fetch('/api/admin/adopsi-admin-flag',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,applicationCode,flagged,note})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal menandai.');
+        $('pageStatus').textContent=flagged?'Akuntansi pengajuan ditandai.':'Tanda pengajuan dihapus.';
+      }
+    }catch(err){$('pageStatus').textContent=err.message}
+  });
+</script>
+</body>
+</html>

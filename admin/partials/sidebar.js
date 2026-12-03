@@ -40,6 +40,11 @@ menuItems.push(
         { href: '/admin/rental-items.html', label: 'Barang Rental', icon: 'inventory_2' },
         { href: '/admin/rental-chat.html', label: 'Chat Penyewa', icon: 'chat', rentalChat: true }
     );
+menuItems.push(
+        { section: 'Adopsi Mantan' },
+        { href: '/admin/adopsi-pets.html', label: 'Hewan Adopsi', icon: 'pets', adopsiPets: true },
+        { href: '/admin/adopsi-orders.html', label: 'Pengajuan Adopsi', icon: 'assignment', adopsiOrders: true }
+    );
     
     const menuMarkup = menuItems.map((item) => {
         if (item.section) {
@@ -55,15 +60,19 @@ menuItems.push(
             ? '<span data-admin-rental-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
             : item.rentalOrders
                 ? '<span data-admin-rental-orders class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                : item.chat
-                    ? '<span data-admin-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                    : item.jasaChat
-                        ? '<span data-admin-jasa-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                        : item.orders
-                            ? '<span data-admin-orders-unread class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                            : item.sell
-                                ? '<span data-admin-sell-pending class="hidden rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                                : '';
+                : item.adopsiPets
+                    ? '<span data-admin-adopsi-pets class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                    : item.adopsiOrders
+                        ? '<span data-admin-adopsi-orders class="hidden rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                        : item.chat
+                            ? '<span data-admin-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                            : item.jasaChat
+                                ? '<span data-admin-jasa-chat-unread class="hidden rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                                : item.orders
+                                    ? '<span data-admin-orders-unread class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                                    : item.sell
+                                        ? '<span data-admin-sell-pending class="hidden rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                                        : '';
         const icon = item.icon ? `<span class="material-symbols-outlined" style="font-size:20px">${item.icon}</span>` : '';
         return `<a href="${item.href}" class="${classes}"${isActive ? ' aria-current="page"' : ''}><span class="flex items-center gap-2">${icon}<span>${item.label}</span></span>${badge}</a>`;
     }).join('');
@@ -90,7 +99,9 @@ menuItems.push(
     const sellBadge = document.querySelector('[data-admin-sell-pending]');
     const rentalChatBadge = document.querySelector('[data-admin-rental-chat-unread]');
     const rentalOrdersBadge = document.querySelector('[data-admin-rental-orders]');
-    if (chatBadge || jasaChatBadge || ordersBadge || sellBadge || rentalChatBadge || rentalOrdersBadge) {
+    const adopsiPetsBadge = document.querySelector('[data-admin-adopsi-pets]');
+    const adopsiOrdersBadge = document.querySelector('[data-admin-adopsi-orders]');
+    if (chatBadge || jasaChatBadge || ordersBadge || sellBadge || rentalChatBadge || rentalOrdersBadge || adopsiPetsBadge || adopsiOrdersBadge) {
         import('/admin/admin-firebase.js').then(async ({ db, requireAdmin }) => {
             const access = await requireAdmin();
             if (!access) return;
@@ -134,6 +145,20 @@ menuItems.push(
                     rentalOrdersBadge.textContent = pending > 99 ? '99+' : String(pending);
                     rentalOrdersBadge.classList.toggle('hidden', pending === 0);
                 }, (error) => console.error('[rental orders admin] badge gagal:', error)));
+            }
+            if (adopsiPetsBadge) {
+                unsubs.push(onSnapshot(collection(db, 'adopsi_pets'), (snapshot) => {
+                    const pending = snapshot.docs.filter((d) => d.data().approvalStatus === 'pending').length;
+                    adopsiPetsBadge.textContent = pending > 99 ? '99+' : String(pending);
+                    adopsiPetsBadge.classList.toggle('hidden', pending === 0);
+                }, (error) => console.error('[adopsi pets admin] badge gagal:', error)));
+            }
+            if (adopsiOrdersBadge) {
+                unsubs.push(onSnapshot(collection(db, 'adopsi_applications'), (snapshot) => {
+                    const pending = snapshot.docs.filter((d) => d.data().followUps && ['d7', 'd30'].some((phase) => d.data().followUps?.[phase]?.status === 'pending')).length;
+                    adopsiOrdersBadge.textContent = pending > 99 ? '99+' : String(pending);
+                    adopsiOrdersBadge.classList.toggle('hidden', pending === 0);
+                }, (error) => console.error('[adopsi orders admin] badge gagal:', error)));
             }
             if (sellBadge) {
                 // Dihitung di server supaya foto (base64) tidak ikut terunduh hanya untuk badge.

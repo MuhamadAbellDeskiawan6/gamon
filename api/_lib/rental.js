@@ -5,6 +5,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from './firebase-admin.js';
 import { sendEmail } from './marketplace-orders.js';
 import { getPointRules, calcEarn } from './points.js';
+import { getSiteUrl } from './site-url.js';
 
 const OWNER_EMAIL = 'muhamadabelldeskiawan@gmail.com';
 const ACTIVE = ['awaiting_confirmation', 'confirmed', 'ongoing'];
@@ -50,10 +51,7 @@ const safeId = (v, label = 'ID') => {
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const phoneOk = (v) => /^(\+62|62|0)8\d{7,12}$/.test(String(v || '').replace(/[\s().-]/g, ''));
 const stockOf = (d) => { const v = Number(d?.stock); return Number.isInteger(v) && v >= 0 ? v : 1; };
-const siteUrl = () => {
-  const u = String(process.env.SITE_URL || '').trim().replace(/\/$/, '');
-  return /^https:\/\//i.test(u) ? u : 'https://gamon-space.vercel.app';
-};
+const siteUrl = () => getSiteUrl();
 const adminMail = () => String(process.env.ADMIN_NOTIFY_EMAIL || OWNER_EMAIL).trim();
 const deliveryFee = (item) => item?.ownerType === 'user' && item.deliveryEnabled === true
   ? Math.max(0, Number(item.deliveryFee) || 0)
