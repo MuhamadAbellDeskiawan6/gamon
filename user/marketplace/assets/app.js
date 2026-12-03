@@ -1696,6 +1696,18 @@ function ensureChatBadgeElements() {
   }
 }
 
+function ensureGamonSpaceNavLink() {
+  const actions = document.querySelector('.topbar .nav-actions');
+  if (!actions || actions.querySelector('[data-gamon-home-link]')) return;
+
+  const link = document.createElement('a');
+  link.className = 'btn btn-secondary';
+  link.href = '../../index.html';
+  link.textContent = 'Gamon Space';
+  link.setAttribute('data-gamon-home-link', '');
+  actions.prepend(link);
+}
+
 function updateChatBadges(count) {
   const total = Math.max(0, Number(count) || 0);
   window.__marketplaceChatUnread = total;
@@ -6089,6 +6101,7 @@ async function init() {
   }
 
   ensureDemoData();
+   ensureGamonSpaceNavLink();
    renderUserSidebar();   
   handleSidebarState();
   bindLogoutButtons();
@@ -6391,7 +6404,8 @@ async function initJasaPage(page) {
       const profile = profileOverride || currentUser() || {};
       const name = profile.name || user.displayName || user.email || 'Akun';
       const avatar = profile.photoThumbUrl || getUserPhotoUrl(profile);
-      nav.innerHTML = `<a class="btn btn-secondary" href="index.html">Semua jasa</a>`
+      nav.innerHTML = `<a class="btn btn-secondary" href="../../index.html">Gamon Space</a>`
+        + `<a class="btn btn-secondary" href="index.html">Semua jasa</a>`
         + `<a class="btn btn-secondary" href="pesanan.html">Pesanan saya</a>`
         + `<a class="btn btn-secondary" href="chat.html">Chat Admin <span class="chat-list-badge" data-jasa-chat-unread hidden></span></a>`
         + `<a class="btn btn-secondary jx-account-link" href="akun.html"><span class="jx-avatar" aria-hidden="true">${escapeHtml(name.charAt(0).toUpperCase())}${avatar ? `<img src="${escapeHtml(avatar)}" alt="" onerror="this.hidden=true">` : ''}</span><span>${escapeHtml(name)}</span></a>`
@@ -6417,7 +6431,7 @@ async function initJasaPage(page) {
       jasaUnreadUnsubscribe = () => {};
       jasaUnreadUid = '';
       jasaUnreadCount = 0;
-      nav.innerHTML = `<a class="btn btn-secondary" href="index.html">Semua jasa</a><a class="btn btn-primary" data-jasa-return href="masuk.html">Masuk</a><a class="btn btn-secondary" data-jasa-return href="daftar.html">Daftar</a>`;
+      nav.innerHTML = `<a class="btn btn-secondary" href="../../index.html">Gamon Space</a><a class="btn btn-secondary" href="index.html">Semua jasa</a><a class="btn btn-primary" data-jasa-return href="masuk.html">Masuk</a><a class="btn btn-secondary" data-jasa-return href="daftar.html">Daftar</a>`;
     }
     nav.querySelectorAll('[data-jasa-return]').forEach((link) => link.addEventListener('click', () => jasaSetReturnTo()));
     nav.querySelectorAll('[data-jasa-logout]').forEach((button) => button.addEventListener('click', async () => {
@@ -7177,8 +7191,8 @@ function rentalRenderNav(user) {
   const nav = document.querySelector('[data-rental-nav]');
   if (!nav) return;
   nav.innerHTML = user
-    ? '<a class="btn btn-secondary" href="index.html">Katalog</a><a class="btn btn-secondary" href="pesanan.html">Sewa saya</a><a class="btn btn-secondary" href="dashboard.html">Dashboard</a><a class="btn btn-primary" href="../../index.html" data-rental-logout>Keluar</a>'
-    : '<a class="btn btn-secondary" href="index.html">Katalog</a><a class="btn btn-secondary" href="masuk.html">Masuk</a><a class="btn btn-primary" href="daftar.html">Daftar</a>';
+    ? '<a class="btn btn-secondary" href="../../index.html">Gamon Space</a><a class="btn btn-secondary" href="index.html">Katalog</a><a class="btn btn-secondary" href="pesanan.html">Sewa saya</a><a class="btn btn-secondary" href="dashboard.html">Dashboard</a><a class="btn btn-primary" href="../../index.html" data-rental-logout>Keluar</a>'
+    : '<a class="btn btn-secondary" href="../../index.html">Gamon Space</a><a class="btn btn-secondary" href="index.html">Katalog</a><a class="btn btn-secondary" href="masuk.html">Masuk</a><a class="btn btn-primary" href="daftar.html">Daftar</a>';
   nav.querySelector('[data-rental-logout]')?.addEventListener('click', (event) => {
     event.preventDefault();
     showConfirm({ title: 'Keluar dari akun?', message: 'Anda akan keluar dari akun dan kembali ke halaman utama.', confirmText: 'Keluar', cancelText: 'Batal', tone: 'warning', onConfirm: () => handleLogout() });

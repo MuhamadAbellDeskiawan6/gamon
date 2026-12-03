@@ -25,9 +25,12 @@
   .o b { display:block; }
   .st-success { color:#15803d; } .st-failed, .st-payment_failed, .st-expired { color:#b91c1c; } .st-processing, .st-paid, .st-awaiting_payment { color:#b45309; }
   a { color:var(--ink); font-weight:700; }
+  .topbar { display:flex; justify-content:flex-end; padding:16px max(16px, calc((100% - 640px) / 2)); }
+  .home-link { display:inline-block; padding:8px 12px; border:2px solid var(--ink); border-radius:8px; background:#fff; box-shadow:3px 3px 0 var(--ink); text-decoration:none; }
 </style>
 </head>
 <body>
+<header class="topbar"><a class="home-link" href="../../index.html">Gamon Space</a></header>
 <main>
   <h1>Topup</h1>
   <p class="sub">Pulsa, paket data, game, dan e-money. Bayar lewat QRIS.</p>
