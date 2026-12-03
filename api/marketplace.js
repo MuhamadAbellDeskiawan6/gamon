@@ -1368,16 +1368,16 @@ async function jasaNotifyChat(req, res, claims) {
   try {
     await sendEmail({
       to: adminEmail,
-      subject: `Pesan baru Gamon Jasa dari ${buyerName} - ${label}`,
+      subject: `Pesan baru Jasa Mantan dari ${buyerName} - ${label}`,
       html: `
       <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #eee;border-radius:16px">
-        <h2 style="margin-top:0;color:#111827">Ada pesan baru dari pembeli Gamon Jasa</h2>
+        <h2 style="margin-top:0;color:#111827">Ada pesan baru dari pembeli Jasa Mantan</h2>
         <p style="color:#374151;margin:0 0 4px"><b>Pembeli:</b> ${escapeMailHtml(buyerName)}</p>
         <p style="color:#374151;margin:0 0 12px"><b>Topik:</b> ${escapeMailHtml(label)}</p>
         <div style="background:#f8fafc;padding:12px;border-radius:12px;font-size:14px;color:#334155;line-height:1.5;white-space:pre-wrap;">${escapeMailHtml(body)}</div>
         <p style="margin-top:18px"><a href="${escapeMailHtml(link)}" style="background:#db2777;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Buka & balas chat</a></p>
       </div>`,
-      text: `Pesan baru Gamon Jasa dari ${buyerName} (${label}):\n\n${body}\n\nBalas: ${link}`
+      text: `Pesan baru Jasa Mantan dari ${buyerName} (${label}):\n\n${body}\n\nBalas: ${link}`
     });
   } catch (error) {
     console.warn('[jasa] email notifikasi chat gagal:', error.code || '', error.message);
@@ -1417,7 +1417,7 @@ function normalizeAuthApp(value) {
 
 function authBrand(app) {
   const a = normalizeAuthApp(app);
-  if (a === 'jasa') return 'Gamon Jasa';
+  if (a === 'jasa') return 'Jasa Mantan';
   if (a === 'splitbill') return 'Gamon Split Bill';
   if (a === 'rental') return 'Rental Mantan';
   return 'Marketplace Mantan';
@@ -2119,7 +2119,7 @@ async function jasaSendPaymentConfirmation(order) {
   const assigned = order.assignedStaff?.name ? ` Petugas yang ditugaskan: ${cleanText(order.assignedStaff.name, 120)}.` : '';
   await jasaSendBuyerEmail(
     order,
-    `Pembayaran diterima — Gamon Jasa ${order.orderCode}`,
+    `Pembayaran diterima — Jasa Mantan ${order.orderCode}`,
     `Pembayaran untuk ${order.serviceName} (${order.orderCode}) berhasil diterima.${assigned}`,
     `<p>Pembayaran untuk <b>${jasaHtml(order.serviceName)}</b> (${jasaHtml(order.orderCode)}) berhasil diterima.</p>${assigned ? `<p>${jasaHtml(assigned.trim())}</p>` : ''}<p>Kami akan mengabari Anda saat jadwal dikonfirmasi.</p>`
   );
@@ -2665,7 +2665,7 @@ async function handleJasaBuyerAction(action, req, res, claims) {
   if (action === 'jasa-cancel-order') return jasaCancelOrder(req, res, claims);
   if (action === 'jasa-pay-again') return jasaPayAgain(req, res, claims);
   if (action === 'jasa-check-payment') return jasaCheckPayment(req, res, claims);
-  return responseError(res, 404, 'unknown-action', 'Aksi Gamon Jasa tidak dikenal.');
+  return responseError(res, 404, 'unknown-action', 'Aksi Jasa Mantan tidak dikenal.');
 }
 
 export { createJasaDokuPayment, getDokuConfig };

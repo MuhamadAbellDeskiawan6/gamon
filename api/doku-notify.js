@@ -345,7 +345,7 @@ const targetUrl = '/';
                         const staffHtml = staffName ? `<p>Petugas yang akan datang: ${staffName.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))}.</p>` : '';
                         await sendEmail({
                             to: order.buyerEmail,
-                            subject: `Pembayaran diterima — Gamon Jasa ${orderId}`,
+                            subject: `Pembayaran diterima — Jasa Mantan ${orderId}`,
                             text: `Pembayaran Rp ${amountText} untuk ${String(order.serviceName || 'layanan jasa').slice(0, 120)} (${orderId}) berhasil diterima.${result.paymentStatus === 'PARTIAL' ? ` Sisa pembayaran masih Rp ${Math.max(0, Number(order.totalAmount || 0) - Number(result.payment?.amount || 0)).toLocaleString('id-ID')}.` : ''}${staffText}`,
                             html: `<p>Pembayaran sebesar <b>Rp ${amountText}</b> untuk <b>${String(order.serviceName || 'layanan jasa').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))}</b> (${orderId}) berhasil diterima.</p>${result.paymentStatus === 'PARTIAL' ? '<p>Masih ada sisa pembayaran yang perlu dilunasi.</p>' : ''}${staffHtml}<p>Kami akan mengabari Anda saat jadwal dikonfirmasi.</p>`
                         });

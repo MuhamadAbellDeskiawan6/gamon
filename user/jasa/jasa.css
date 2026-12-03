@@ -1,4 +1,4 @@
-/* Gamon Jasa: komponen bersama (dimuat setelah neo.css) */
+/* Jasa Mantan: komponen bersama (dimuat setelah neo.css) */
 [data-jasa-content] { display: flex; flex-direction: column; gap: 24px; }
 .jx-stack { display: grid; gap: 24px; }
 .jx-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }

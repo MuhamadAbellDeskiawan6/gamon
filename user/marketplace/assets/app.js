@@ -991,7 +991,7 @@ function getAppContext() {
   }
   const jasa = page.startsWith('jasa-');
   return jasa
-    ? { app: 'jasa', brand: 'Gamon Jasa (Beta)', destination: 'dashboard.html', loginPage: 'masuk.html', registerPage: 'daftar.html' }
+    ? { app: 'jasa', brand: 'Jasa Mantan (Beta)', destination: 'dashboard.html', loginPage: 'masuk.html', registerPage: 'daftar.html' }
     : { app: 'marketplace', brand: 'Marketplace Mantan', destination: 'dashboard.html', loginPage: 'login.html', registerPage: 'register.html' };
 }
 
@@ -6507,7 +6507,7 @@ async function initJasaPage(page) {
       }
       content.innerHTML = `
         <section class="panel">
-          <span class="eyebrow">Gamon Jasa (Beta)</span>
+          <span class="eyebrow">Jasa Mantan (Beta)</span>
           <h1 style="margin:12px 0">Pesan jasa panggilan dengan mudah.</h1>
           <p class="muted">Lengkapi profil akun sekali, lalu pesan atau klaim layanan tanpa mengisi data berulang.</p>
         </section>
@@ -6567,7 +6567,7 @@ async function initJasaPage(page) {
       const category = (data.categories || []).find((item) => item.id === service?.categoryId);
       if (!service || !content) {
         setStatus('Layanan tidak ditemukan atau sedang tidak tersedia.', true);
-        if (content) content.innerHTML = '<div class="panel"><p>Layanan ini mungkin sudah dinonaktifkan.</p><a class="btn btn-secondary" href="index.html">Kembali ke Gamon Jasa (Beta)</a></div>';
+        if (content) content.innerHTML = '<div class="panel"><p>Layanan ini mungkin sudah dinonaktifkan.</p><a class="btn btn-secondary" href="index.html">Kembali ke Jasa Mantan (Beta)</a></div>';
         return;
       }
       const packages = Array.isArray(service.packages) ? service.packages : [];
@@ -6611,7 +6611,7 @@ async function initJasaPage(page) {
       const infoSection = `
         <section class="panel">
           <a class="btn btn-secondary" href="index.html">← Semua layanan</a>
-          <p class="eyebrow" style="margin-top:20px">${escapeHtml(category?.name || 'Gamon Jasa (Beta)')}</p>
+          <p class="eyebrow" style="margin-top:20px">${escapeHtml(category?.name || 'Jasa Mantan (Beta)')}</p>
           <h1>${escapeHtml(service.name || 'Layanan')}</h1>
           ${service.image ? `<img src="${escapeHtml(service.image)}" alt="" loading="lazy" onerror="this.hidden=true" style="width:100%;max-height:320px;aspect-ratio:16/9;object-fit:cover;border-radius:16px;margin-top:16px">` : ''}
           <p style="white-space:pre-line;margin-top:16px">${escapeHtml(service.description || service.summary || '')}</p>

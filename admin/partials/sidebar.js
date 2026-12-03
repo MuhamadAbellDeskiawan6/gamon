@@ -25,7 +25,7 @@
         { href: '/admin/lapar-chicken.html', label: 'Mantan x Lapar Chicken (Beta)', icon: 'lunch_dining' }
     ];
     menuItems.push(
-        { section: 'Gamon Jasa (Beta)' },
+        { section: 'Jasa Mantan (Beta)' },
         { href: '/admin/jasa.html', label: 'Layanan Jasa', icon: 'handyman' },
         { href: '/admin/jasa-orders.html', label: 'Pesanan Jasa', icon: 'receipt_long' },
         { href: '/admin/jasa-chat.html', label: 'Chat Jasa', icon: 'chat', jasaChat: true },

@@ -1378,16 +1378,16 @@ async function handleNotifyJasaChatReply(req, res) {
         try {
             const result = await sendChatReplyEmail({
                 to: buyerEmail,
-                subject: '💬 Admin Gamon Jasa membalas chat Anda',
+                subject: '💬 Admin Jasa Mantan membalas chat Anda',
                 html: `
                 <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #eee;border-radius:16px">
-                    <h2 style="margin-top:0;color:#111827">Ada balasan baru dari admin Gamon Jasa 💬</h2>
+                    <h2 style="margin-top:0;color:#111827">Ada balasan baru dari admin Jasa Mantan 💬</h2>
                     <p style="color:#374151;margin:0 0 12px"><b>Topik:</b> ${escapeMailHtml(label)}</p>
                     <div style="background:#f8fafc;padding:12px;border-radius:12px;font-size:14px;color:#334155;line-height:1.5;white-space:pre-wrap;">${escapeMailHtml(body)}</div>
                     <p style="margin-top:18px"><a href="${escapeMailHtml(link)}" style="background:#db2777;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:600">Buka chat</a></p>
-                    <p style="font-size:12px;color:#64748b;margin-top:14px">Anda menerima email ini karena memiliki percakapan di Gamon Jasa.</p>
+                    <p style="font-size:12px;color:#64748b;margin-top:14px">Anda menerima email ini karena memiliki percakapan di Jasa Mantan.</p>
                 </div>`,
-                text: `Balasan dari admin Gamon Jasa (${label}):\n\n${body}\n\nBuka chat: ${link}`
+                text: `Balasan dari admin Jasa Mantan (${label}):\n\n${body}\n\nBuka chat: ${link}`
             });
             console.log('[jasa chat] email balasan terkirim via', result.via, 'ke', buyerEmail);
         } catch (mailError) {
@@ -1757,7 +1757,7 @@ async function jasaAdminAction(req, res, action) {
             if (target === 'scheduled') {
                 await jasaAdminSendEmail({
                     to: result.order.buyerEmail,
-                    subject: `Jadwal Gamon Jasa dikonfirmasi — ${id}`,
+                    subject: `Jadwal Jasa Mantan dikonfirmasi — ${id}`,
                     text: `Pesanan ${id} telah dijadwalkan untuk ${result.order.schedule?.date || '-'} pukul ${result.order.schedule?.time || '-'}.`,
                     html: `<p>Pesanan <b>${jasaAdminEscape(id)}</b> telah dijadwalkan untuk ${jasaAdminEscape(result.order.schedule?.date || '-')} pukul ${jasaAdminEscape(result.order.schedule?.time || '-')}.</p>`
                 }, { orderId: id, emailType: 'scheduled' });
@@ -1847,7 +1847,7 @@ async function jasaAdminAction(req, res, action) {
             const paymentUrl = payment.paymentUrl;
             await jasaAdminSendEmail({
                 to: reservation.order.buyerEmail,
-                subject: `Tagihan pelunasan Gamon Jasa — ${id}`,
+                subject: `Tagihan pelunasan Jasa Mantan — ${id}`,
                 text: `Tagihan pelunasan untuk pesanan ${id} sebesar Rp ${reservation.payment.amount.toLocaleString('id-ID')}. Bayar dalam 60 menit: ${paymentUrl}`,
                 html: `<p>Tagihan pelunasan untuk pesanan <b>${jasaAdminEscape(id)}</b> tersedia.</p><p>Sisa pembayaran: <b>Rp ${reservation.payment.amount.toLocaleString('id-ID')}</b>. Link berlaku 60 menit.</p><p><a href="${jasaAdminEscape(paymentUrl)}">Bayar sisa</a></p>`
             }, { orderId: id, emailType: 'balance-invoice' });
@@ -1908,7 +1908,7 @@ async function jasaAdminAction(req, res, action) {
             });
             await jasaAdminSendEmail({
                 to: updated.order.buyerEmail,
-                subject: `Pembayaran tunai diterima — Gamon Jasa ${id}`,
+                subject: `Pembayaran tunai diterima — Jasa Mantan ${id}`,
                 text: `Pembayaran tunai sebesar Rp ${updated.amount.toLocaleString('id-ID')} untuk pesanan ${id} telah dicatat.`,
                 html: `<p>Pembayaran tunai sebesar <b>Rp ${updated.amount.toLocaleString('id-ID')}</b> untuk pesanan <b>${jasaAdminEscape(id)}</b> telah dicatat.</p>`
             }, { orderId: id, emailType: 'cash-payment' });
@@ -2021,9 +2021,9 @@ async function jasaAdminAction(req, res, action) {
             if (invoice.paymentUrl && paymentCreated) {
                 await jasaAdminSendEmail({
                     to: invoice.buyerEmail,
-                    subject: `Tagihan langganan Gamon Jasa — siklus ${invoice.subscription?.cycle || ''}`,
+                    subject: `Tagihan langganan Jasa Mantan — siklus ${invoice.subscription?.cycle || ''}`,
                     text: `Tagihan siklus ${invoice.subscription?.cycle || ''} untuk pesanan ${invoice.orderCode || reservation.orderId} telah tersedia. Bayar dalam 60 menit: ${invoice.paymentUrl}`,
-                    html: `<p>Tagihan siklus <b>${Number(invoice.subscription?.cycle || 0)}</b> untuk langganan Gamon Jasa sudah tersedia.</p><p><a href="${jasaAdminEscape(invoice.paymentUrl)}">Bayar tagihan</a> (berlaku 60 menit).</p>`
+                    html: `<p>Tagihan siklus <b>${Number(invoice.subscription?.cycle || 0)}</b> untuk langganan Jasa Mantan sudah tersedia.</p><p><a href="${jasaAdminEscape(invoice.paymentUrl)}">Bayar tagihan</a> (berlaku 60 menit).</p>`
                 }, { orderId: reservation.orderId, emailType: 'subscription-invoice' });
             }
             return res.status(200).json({ success: true, orderId: reservation.orderId, cycle: invoice.subscription?.cycle || 1, paymentUrl: invoice.paymentUrl || '', existing: reservation.existing, message: reservation.existing ? 'Tagihan siklus yang sama sudah tersedia.' : 'Tagihan siklus berikutnya berhasil dibuat.' });
@@ -2157,7 +2157,7 @@ async function jasaAdminAction(req, res, action) {
             try {
                 await sendEmail({
                     to: order.buyerEmail,
-                    subject: `Laporan pengerjaan ${id} — Gamon Jasa`,
+                    subject: `Laporan pengerjaan ${id} — Jasa Mantan`,
                     text: `Penyedia jasa: ${staffName}\n${note}\n\n${reportText}`,
                     html: `<p>Penyedia jasa: <b>${jasaAdminEscape(staffName)}</b></p><p><b>${jasaAdminEscape(note)}</b></p><p style="white-space:pre-wrap">${jasaAdminEscape(reportText)}</p><p>Waktu: ${new Date(visit.at).toLocaleString('id-ID')}</p>`
                 });
@@ -2248,7 +2248,7 @@ async function jasaAdminAction(req, res, action) {
                     : 'Semua contoh data sudah ada.'
             });
         }
-        return res.status(404).json({ success: false, code: 'unknown-action', message: 'Aksi Gamon Jasa tidak dikenal.' });
+        return res.status(404).json({ success: false, code: 'unknown-action', message: 'Aksi Jasa Mantan tidak dikenal.' });
     } catch (error) {
         console.error('[jasa admin] aksi gagal:', { action, code: error.code || 'unknown', message: error.message });
         return res.status(error.statusCode || 500).json({ success: false, code: error.code || 'jasa-admin-failed', message: error.message || 'Permintaan admin jasa gagal.' });
