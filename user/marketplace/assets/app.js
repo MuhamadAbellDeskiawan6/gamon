@@ -8627,6 +8627,59 @@ async function renderAdopsiHome() {
   await load();
 }
 
+/* ---------- Galeri foto geser (detail hewan) ---------- */
+function adopsiGalleryHtml(images, name) {
+  if (!images.length) return '<div class="ad-noimg ad-main">Tanpa foto</div>';
+  const single = images.length === 1 ? ' is-single' : '';
+  return `<div class="ad-gallery${single}" data-ad-gallery>
+    <div class="ad-gallery-stage">
+      <div class="ad-gallery-track" data-ad-track tabindex="0" aria-label="Foto ${escapeHtml(name)}">
+        ${images.map((src, i) => `<img class="ad-gallery-slide" src="${escapeHtml(src)}" alt="${escapeHtml(name)} foto ${i + 1}"${i ? ' loading="lazy"' : ''}>`).join('')}
+      </div>
+      <button type="button" class="ad-gallery-nav ad-gallery-prev" data-ad-prev aria-label="Foto sebelumnya"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      <button type="button" class="ad-gallery-nav ad-gallery-next" data-ad-next aria-label="Foto berikutnya"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      <span class="ad-gallery-count" data-ad-count>1 / ${images.length}</span>
+    </div>
+    <div class="ad-thumbs">
+      ${images.map((src, i) => `<button type="button" data-ad-thumb="${i}" class="${i === 0 ? 'is-active' : ''}" aria-label="Lihat foto ${i + 1}"><img src="${escapeHtml(src)}" alt=""></button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function adopsiInitGallery(root) {
+  const gallery = root.querySelector('[data-ad-gallery]');
+  const track = gallery?.querySelector('[data-ad-track]');
+  if (!track) return;
+  const total = track.children.length;
+  const prev = gallery.querySelector('[data-ad-prev]');
+  const next = gallery.querySelector('[data-ad-next]');
+  const count = gallery.querySelector('[data-ad-count]');
+  const thumbs = [...gallery.querySelectorAll('[data-ad-thumb]')];
+  const current = () => Math.round(track.scrollLeft / (track.clientWidth || 1)) || 0;
+  const goTo = (i) => track.scrollTo({ left: Math.max(0, Math.min(total - 1, i)) * track.clientWidth });
+  let ticking = false;
+  const sync = () => {
+    ticking = false;
+    const i = Math.max(0, Math.min(total - 1, current()));
+    if (count) count.textContent = `${i + 1} / ${total}`;
+    if (prev) prev.disabled = i <= 0;
+    if (next) next.disabled = i >= total - 1;
+    thumbs.forEach((t, n) => t.classList.toggle('is-active', n === i));
+  };
+  prev?.addEventListener('click', () => goTo(current() - 1));
+  next?.addEventListener('click', () => goTo(current() + 1));
+  thumbs.forEach((t) => t.addEventListener('click', () => goTo(Number(t.dataset.adThumb))));
+  track.addEventListener('scroll', () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(sync); }
+  }, { passive: true });
+  track.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowLeft') { event.preventDefault(); goTo(current() - 1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); goTo(current() + 1); }
+  });
+  window.addEventListener('resize', () => goTo(current()));
+  sync();
+}
+
 /* ===================== DETAIL HEWAN ===================== */
 async function renderAdopsiPet(user) {
   const root = document.querySelector('[data-adopsi-pet]');
@@ -8681,9 +8734,7 @@ async function renderAdopsiPet(user) {
   }
 
   root.innerHTML = `<section class="panel ad-detail">
-    <div>${images.length ? `<img class="ad-main" data-ad-main src="${escapeHtml(images[0])}" alt="${escapeHtml(pet.name)}">` : '<div class="ad-noimg ad-main">Tanpa foto</div>'}
-      ${images.length > 1 ? `<div class="ad-thumbs">${images.map((src, i) => `<button type="button" data-ad-thumb="${i}" class="${i === 0 ? 'is-active' : ''}" aria-label="Foto ${i + 1}"><img src="${escapeHtml(src)}" alt=""></button>`).join('')}</div>` : ''}
-    </div>
+    <div>${adopsiGalleryHtml(images, pet.name)}</div>
     <div>
       <span class="ad-tag">${escapeHtml(adopsiSpeciesLabel(pet.species))}</span>
       <h1 class="ad-title">${escapeHtml(pet.name)}</h1>
@@ -8704,11 +8755,7 @@ async function renderAdopsiPet(user) {
       ${applyBlock}
     </div></section>`;
 
-  root.querySelectorAll('[data-ad-thumb]').forEach((button) => button.addEventListener('click', () => {
-    const main = root.querySelector('[data-ad-main]');
-    if (main) main.src = images[Number(button.dataset.adThumb)];
-    root.querySelectorAll('[data-ad-thumb]').forEach((item) => item.classList.toggle('is-active', item === button));
-  }));
+  adopsiInitGallery(root);
   root.querySelectorAll('[data-adopsi-return]').forEach((link) => link.addEventListener('click', () => {
     localStorage.setItem('gamon_return_to', `hewan.html?id=${petId}`);
   }));

@@ -152,6 +152,11 @@ async function publicPet(req, res) {
     city: pet.city,
     rehomingFee: pet.rehomingFee,
     ownerType: pet.ownerType,
+    size: pet.size,
+    temperament: Array.isArray(pet.temperament) ? pet.temperament : [],
+    requirements: pet.requirements,
+    ownerId: pet.ownerId,
+    images: Array.isArray(pet.images) ? pet.images.filter(Boolean).slice(0, 3) : [],
     imageUrl: pet.imageUrl || pet.images?.[0] || ''
   };
   res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
