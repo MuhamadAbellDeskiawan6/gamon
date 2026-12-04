@@ -262,6 +262,37 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
  .map td:nth-child(2){color:var(--mute)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+/* Carousel adopsi */
+#adopsi .feature{align-items:center}
+.pet-carousel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%;max-width:500px;min-width:0;justify-self:center}
+.pet-window{height:620px;overflow:hidden;padding:0 7px 0 2px;-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent)}
+.pet-track{animation:pet-up 48s linear infinite;will-change:transform}
+.pet-window.down .pet-track{animation-name:pet-down}
+.pet-window:hover .pet-track,.pet-window:focus-within .pet-track{animation-play-state:paused}
+@keyframes pet-up{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@keyframes pet-down{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+.pet-card{display:block;margin-bottom:16px;border:2px solid var(--ink);border-radius:18px;background:var(--white);box-shadow:5px 5px 0 var(--ink);overflow:hidden;text-decoration:none}
+.pet-photo{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-bottom:2px solid var(--ink);background:var(--sun);font-size:72px;overflow:hidden}
+.pet-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.pet-badge{position:absolute;top:8px;left:8px;z-index:1;padding:2px 9px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font:600 .72rem var(--f-b)}
+.pet-card.is-dummy .pet-badge{background:var(--white)}
+.pet-info{padding:10px 12px 12px}
+.pet-info strong,.pet-info span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pet-info strong{font:800 1.05rem var(--f-d)}
+.pet-info span{color:var(--mute);font-size:.82rem}
+@media(max-width:520px){
+ .pet-carousel{gap:8px}
+ .pet-window{height:480px;padding:0 6px 0 0}
+ .pet-card{margin-bottom:12px;border-radius:14px;box-shadow:4px 4px 0 var(--ink)}
+ .pet-photo{font-size:52px}
+ .pet-info{padding:8px 10px 10px}
+ .pet-info strong{font-size:.95rem}
+ .pet-info span{font-size:.75rem}
+}
+@media(prefers-reduced-motion:reduce){
+ .pet-window{overflow-y:auto;-webkit-mask-image:none;mask-image:none}
+ .pet-copy{display:none}
+}
 </style>
 </head>
 <body>
@@ -510,7 +541,7 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
       </ol>
     </div>
   </section>
-  <section id="adopsi" class="band soft">
+    <section id="adopsi" class="band soft">
     <div class="wrap">
       <div class="feature">
         <div>
@@ -518,6 +549,10 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
           <h2>Adopsi hewan tanpa membeli.</h2>
           <p class="lede">Temukan hewan yang siap direhoming di Kalimantan Selatan, ajukan adopsi gratis, dan ikuti proses serah terima yang aman.</p>
           <div class="cta"><a class="btn" href="user/adopsi/">Lihat hewan</a><a class="btn alt" href="user/adopsi/daftar.html">Daftar adopter</a></div>
+        </div>
+        <div class="pet-carousel" data-pet-carousel aria-label="Hewan untuk diadopsi">
+          <div class="pet-window up"><div class="pet-track"></div></div>
+          <div class="pet-window down"><div class="pet-track"></div></div>
         </div>
       </div>
     </div>
@@ -654,6 +689,120 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
   window.addEventListener('resize',update);
   window.addEventListener('load',update);
   update();
+})();
+</script><script>
+/* Carousel hewan adopsi */
+(function(){
+  var root=document.querySelector('[data-pet-carousel]');
+  if(!root)return;
+  var tracks=root.querySelectorAll('.pet-track');
+  var MIN=8,MAX=16;
+  var dummies=[
+    {name:'Mochi',info:'Kucing domestik',icon:'🐱'},
+    {name:'Bruno',info:'Anjing kampung',icon:'🐶'},
+    {name:'Kiko',info:'Kelinci',icon:'🐰'},
+    {name:'Luna',info:'Kucing persia mix',icon:'🐈'},
+    {name:'Pipo',info:'Hamster',icon:'🐹'},
+    {name:'Coco',info:'Burung lovebird',icon:'🐦'},
+    {name:'Oyen',info:'Kucing oranye',icon:'😺'},
+    {name:'Milo',info:'Anjing mix',icon:'🐕'}
+  ];
+
+  function el(tag,cls,text){
+    var n=document.createElement(tag);
+    if(cls)n.className=cls;
+    if(text)n.textContent=text;
+    return n;
+  }
+
+  function card(pet,isCopy){
+    var a=el('a','pet-card'+(pet.dummy?' is-dummy':'')+(isCopy?' pet-copy':''));
+    a.href=pet.url||'user/adopsi/';
+    if(isCopy){a.tabIndex=-1;a.setAttribute('aria-hidden','true');}
+    var photo=el('div','pet-photo',pet.icon||'🐾');
+    if(pet.image){
+      var img=el('img');
+      img.alt=pet.name;
+      img.onerror=function(){img.remove();};
+      img.src=pet.image;
+      photo.appendChild(img);
+    }
+    photo.appendChild(el('span','pet-badge',pet.dummy?'Contoh':'Tersedia'));
+    var info=el('div','pet-info');
+    info.appendChild(el('strong','',pet.name));
+    info.appendChild(el('span','',pet.info));
+    a.appendChild(photo);
+    a.appendChild(info);
+    return a;
+  }
+
+  function render(real){
+    var list=real.slice(0,MAX);
+    for(var i=0;list.length<MIN;i++){
+      list.push(Object.assign({dummy:true},dummies[i%dummies.length]));
+    }
+    tracks.forEach(function(track,col){
+      var items=list.filter(function(_,i){return i%2===col;});
+      /* tiap kolom minimal 4 kartu supaya putarannya tidak terputus */
+      for(var i=0;items.length<4;i++)items.push(items[i]);
+      track.textContent='';
+      [false,true].forEach(function(isCopy){
+        items.forEach(function(p){track.appendChild(card(p,isCopy));});
+      });
+      track.style.animationDuration=(items.length*(col?14:12))+'s';
+    });
+  }
+
+  /* Ambil hewan asli dari halaman Adopsi Mantan (domain yang sama) */
+  function readCards(doc){
+    var grid=doc.querySelector('[data-adopsi-grid]');
+    if(!grid)return [];
+    return Array.prototype.map.call(grid.children,function(c){
+      var link=c.matches('a[href]')?c:c.querySelector('a[href]');
+      var img=c.querySelector('img');
+      var title=c.querySelector('h2,h3,h4,strong');
+      if(!title||(!img&&!link))return null;
+      if(/sudah diadopsi|teradopsi|tidak tersedia/i.test(c.textContent))return null;
+      var detail=Array.prototype.filter.call(c.querySelectorAll('p,small'),function(n){return n.textContent.trim();})[0];
+      return {
+        name:title.textContent.trim(),
+        info:detail?detail.textContent.trim():'Siap diadopsi',
+        image:img?img.src:'',
+        url:link?link.href:''
+      };
+    }).filter(Boolean);
+  }
+
+  function loadReal(){
+    var frame=document.createElement('iframe');
+    frame.src='user/adopsi/';
+    frame.title='Pemuat data adopsi';
+    frame.tabIndex=-1;
+    frame.setAttribute('aria-hidden','true');
+    frame.style.cssText='position:fixed;left:-9999px;top:0;width:1000px;height:800px;border:0;visibility:hidden';
+    var tries=0,last=0;
+    var timer=setInterval(function(){
+      var found=[];
+      try{found=readCards(frame.contentDocument);}catch(e){}
+      tries++;
+      /* selesai jika jumlah kartu sudah stabil, atau setelah 15 detik */
+      if((found.length&&found.length===last)||tries>=30){
+        clearInterval(timer);
+        if(found.length)render(found);
+        frame.remove();
+      }
+      last=found.length;
+    },500);
+    document.body.appendChild(frame);
+  }
+
+  render([]);
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      if(entries.some(function(e){return e.isIntersecting;})){io.disconnect();loadReal();}
+    },{rootMargin:'600px'});
+    io.observe(root);
+  }else loadReal();
 })();
 </script>
 </body>
