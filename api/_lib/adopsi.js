@@ -628,6 +628,75 @@ async function chatMessages(req, res, claims) {
   return res.status(200).json({ success: true, data });
 }
 
+async function adminOfficialPet(action, req, res, authResult) {
+  const body = req.body || {}, petId = safeId(body.petId, 'Hewan');
+  const db = getAdminDb(), ref = db.collection('adopsi_pets').doc(petId);
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw err(404, 'not-found', 'Hewan tidak ditemukan.');
+    const pet = snap.data() || {};
+    if (pet.ownerType !== 'official') throw err(403, 'not-official', 'Hanya hewan resmi admin yang bisa dikelola.');
+    const meta = { updatedAt: Date.now(), updatedBy: clean(authResult?.claims?.email || OWNER_EMAIL, 180) };
+
+    if (action === 'adopsi-admin-pet-toggle') {
+      if (typeof body.active !== 'boolean') throw err(400, 'invalid-active', 'Status aktif tidak valid.');
+      if (['reserved', 'adopted'].includes(pet.status)) throw err(409, 'pet-unavailable', 'Hewan yang sedang dipesan atau sudah diadopsi tidak bisa diubah.');
+      tx.update(ref, { ...meta, active: body.active, status: body.active ? 'available' : 'withdrawn' });
+      return;
+    }
+
+    if (action === 'adopsi-admin-pet-delete') {
+      const apps = await tx.get(db.collection('adopsi_applications').where('petId', '==', petId));
+      if (pet.status === 'reserved' || apps.docs.some((d) => ACTIVE_APPLICATION.includes(d.data().status))) {
+        throw err(409, 'active-application', 'Hewan masih punya pengajuan aktif. Nonaktifkan saja atau batalkan pengajuannya dulu.');
+      }
+      tx.delete(ref);
+      return;
+    }
+
+    // Edit: status, active, createdAt, dan viewCount tidak disentuh
+    const name = clean(body.name, 120), species = clean(body.species, 30), sex = clean(body.sex, 30);
+    const description = clean(body.description, 2000);
+    const city = clean(body.city, 100), district = clean(body.district, 100);
+    const ageMonths = Number(body.ageMonths), rehomingFee = Number(body.rehomingFee || 0);
+    const lat = Number(body.lat), lng = Number(body.lng);
+    if (!name || !description) throw err(400, 'invalid-pet', 'Nama dan deskripsi wajib diisi.');
+    if (!SPECIES.has(species)) throw err(400, 'invalid-species', 'Jenis hewan tidak valid.');
+    if (!SEX.has(sex)) throw err(400, 'invalid-sex', 'Jenis kelamin tidak valid.');
+    if (!Number.isInteger(ageMonths) || ageMonths < 0 || ageMonths > 360) throw err(400, 'invalid-age', 'Umur hewan tidak valid.');
+    if (!Number.isSafeInteger(rehomingFee) || rehomingFee < 0 || rehomingFee > 150000) throw err(400, 'invalid-fee', 'Biaya rehoming maksimal Rp 150.000.');
+    if (!KALSEL_CITIES.has(city) || !district) throw err(400, 'invalid-area', 'Kota dan kecamatan wajib valid.');
+    if (!(lat >= -4.3 && lat <= -1.2 && lng >= 114.3 && lng <= 116.8)) throw err(400, 'invalid-map', 'Titik peta harus berada di Kalimantan Selatan.');
+
+    const patch = {
+      ...meta, name, species, sex, description, city, district, ageMonths, rehomingFee, lat, lng,
+      breed: clean(body.breed, 120),
+      healthNote: clean(body.healthNote, 1000),
+      requirements: clean(body.requirements, 500),
+      reasonRehoming: clean(body.reasonRehoming, 500),
+      areaText: clean(body.areaText, 300),
+      vaccinated: body.vaccinated === true,
+      sterilized: body.sterilized === true
+    };
+
+    // Foto hanya diubah kalau dikirim
+    if (body.images !== undefined) {
+      const images = Array.isArray(body.images) ? body.images.map(safeImg).filter(Boolean).slice(0, 3) : [];
+      if (!images.length) throw err(400, 'photo-required', 'Minimal satu foto hewan wajib ada.');
+      const oldImages = Array.isArray(pet.images) ? pet.images : [pet.imageUrl];
+      if (images.some((v) => !oldImages.includes(v) && v.length > 150000) || images.reduce((n, v) => n + v.length, 0) > 600000) {
+        throw err(400, 'photo-too-large', 'Ukuran foto melebihi batas.');
+      }
+      patch.images = images;
+      patch.imageUrl = images[0];
+    }
+    tx.update(ref, patch);
+  });
+
+  return res.status(200).json({ success: true });
+}
+
 export async function handleAdopsiAdminAction(action, req, res, authResult) {
   try {
     const db = getAdminDb();
@@ -640,6 +709,8 @@ export async function handleAdopsiAdminAction(action, req, res, authResult) {
       const pets = petsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
       const applications = appsSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
       return res.status(200).json({ success: true, pets, applications });
+    }    if (['adopsi-admin-pet-update', 'adopsi-admin-pet-toggle', 'adopsi-admin-pet-delete'].includes(action)) {
+      return await adminOfficialPet(action, req, res, authResult);
     }
     if (action === 'adopsi-admin-pet-review') {
       const petId = safeId(req.body?.petId, 'Hewan');

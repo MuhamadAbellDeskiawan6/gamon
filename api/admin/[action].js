@@ -2973,6 +2973,9 @@ export default async function handler(req, res) {
             const rental = await import('../_lib/rental.js');
             return rental.adminReviewItem(req, res, authResult);
         }
+                case 'adopsi-admin-pet-update':
+        case 'adopsi-admin-pet-toggle':
+        case 'adopsi-admin-pet-delete':
         case 'adopsi-admin-list':
         case 'adopsi-admin-pet-review':
         case 'adopsi-admin-pet-save':

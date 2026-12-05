@@ -29,6 +29,13 @@
       <label>Kecamatan<input name="district" required class="w-full rounded-lg border px-3 py-2"></label>
       <label>Latitude<input name="lat" type="number" step="any" required class="w-full rounded-lg border px-3 py-2"></label>
       <label>Longitude<input name="lng" type="number" step="any" required class="w-full rounded-lg border px-3 py-2"></label>
+           <div class="md:col-span-2">
+        <button type="button" id="useLocationBtn" class="inline-flex items-center gap-2 rounded-lg border border-pink-600 px-4 py-2 text-pink-600 hover:bg-pink-50 disabled:opacity-50">
+          <span class="material-symbols-outlined" aria-hidden="true">my_location</span>
+          Gunakan lokasi saya saat ini
+        </button>
+        <p id="locationStatus" class="mt-1 text-sm text-slate-500" role="status">Lokasi hanya dideteksi setelah tombol ditekan.</p>
+      </div>
       <label class="md:col-span-2">Deskripsi<textarea name="description" maxlength="2000" required rows="3" class="w-full rounded-lg border px-3 py-2"></textarea></label>
       <label class="md:col-span-2">Catatan kesehatan<textarea name="healthNote" maxlength="1000" rows="2" class="w-full rounded-lg border px-3 py-2"></textarea></label>
       <label class="md:col-span-2">Syarat adopter<textarea name="requirements" maxlength="500" rows="2" class="w-full rounded-lg border px-3 py-2"></textarea></label>
@@ -45,14 +52,26 @@
   import { escapeHtml, requireAdmin } from '/admin/admin-firebase.js';
   const $ = (id) => document.getElementById(id);
   const form = $('petForm');
-  let pets = [], images = [];
-  async function loadPets() {
-    const r = await fetch('/api/admin/adopsi-admin-list', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  const submitBtn = form.querySelector('[type="submit"]');
+  const resetBtn = form.querySelector('[type="reset"]');
+  const field = (name) => form.elements.namedItem(name);
+  const TEXT_FIELDS = ['name','species','breed','sex','city','district','description','healthNote','requirements','reasonRehoming','areaText'];
+  const NUMBER_FIELDS = ['ageMonths','rehomingFee','lat','lng'];
+  let pets = [], images = [], editingId = null, photosChanged = false;
+
+  async function api(action, payload = {}) {
+    const r = await fetch(`/api/admin/${action}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.success) throw new Error(d.message || 'Gagal memuat hewan.');
+    if (!r.ok || !d.success) throw new Error(d.message || `Permintaan gagal (${r.status}).`);
+    return d;
+  }
+
+  async function loadPets() {
+    const d = await api('adopsi-admin-list');
     pets = Array.isArray(d.pets) ? d.pets : [];
     render();
   }
+
   async function resize(file) {
     const src = await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)});
     const img = await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src});
@@ -61,32 +80,172 @@
     ctx.drawImage(img,(480-img.width*scale)/2,(640-img.height*scale)/2,img.width*scale,img.height*scale);
     return canvas.toDataURL('image/jpeg',0.7);
   }
-  $('photoInput').addEventListener('change',async(e)=>{
-    const files=Array.from(e.target.files||[]).slice(0,3-images.length);e.target.value='';
-    for(const file of files){const image=await resize(file);if(image.length<=150000&&images.reduce((n,x)=>n+x.length,0)+image.length<=600000)images.push(image)}
-    $('preview').innerHTML=images.map((src,i)=>`<img src="${escapeHtml(src)}" class="h-32 w-24 rounded-lg border object-cover" alt="Foto ${i+1}">`).join('');
-  });
-  function render(){
-    $('list').innerHTML=pets.length?pets.map(p=>`<article class="p-4"><div class="flex flex-wrap items-start justify-between gap-3"><div><p class="font-bold">${escapeHtml(p.name||'-')} <span class="text-xs text-slate-500">${escapeHtml(p.ownerType==='official'?'Resmi':'Pengguna')}</span></p><p class="text-sm text-slate-500">${escapeHtml(p.species)} · ${escapeHtml(p.city||'')} · ${escapeHtml(p.approvalStatus||'pending')}</p>${p.approvalNote?`<p class="text-sm text-rose-700">Catatan: ${escapeHtml(p.approvalNote)}</p>`:''}</div><div class="flex gap-2">${p.ownerType==='user'?(p.approvalStatus==='pending'?`<button data-review="approved" data-id="${escapeHtml(p.id)}" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs text-white">Setujui</button><button data-review="rejected" data-id="${escapeHtml(p.id)}" class="rounded-lg bg-rose-600 px-3 py-1.5 text-xs text-white">Tolak</button>`:''):''}</div></div></article>`).join(''):'<p class="p-5 text-slate-400">Belum ada hewan.</p>';
+
+  function renderPreview() {
+    $('preview').innerHTML = images.map((src,i)=>`<div class="relative"><img src="${escapeHtml(src)}" class="h-32 w-24 rounded-lg border object-cover" alt="Foto ${i+1}"><button type="button" data-remove="${i}" class="absolute right-1 top-1 h-6 w-6 rounded-full bg-rose-600 text-xs text-white">✕</button></div>`).join('');
   }
+
+  $('photoInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files||[]).slice(0, 3-images.length); e.target.value='';
+    if (!files.length) { $('pageStatus').textContent = 'Maksimal 3 foto. Hapus salah satu dulu.'; return; }
+    for (const file of files) {
+      const image = await resize(file);
+      if (image.length <= 150000) { images.push(image); photosChanged = true; }
+      else $('pageStatus').textContent = 'Ada foto yang terlalu besar, pilih foto lain.';
+    }
+    renderPreview();
+  });
+
+  $('preview').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove]'); if (!btn) return;
+    images.splice(Number(btn.dataset.remove), 1); photosChanged = true; renderPreview();
+  });
+
+  function setMode(id) {
+    editingId = id;
+    $('formTitle').textContent = id ? 'Edit hewan resmi' : 'Tambah hewan resmi';
+    submitBtn.textContent = id ? 'Simpan perubahan' : 'Simpan hewan resmi';
+    resetBtn.textContent = id ? 'Batal edit' : 'Reset';
+  }
+
+  form.addEventListener('reset', () => {
+    images = []; photosChanged = false;
+    renderPreview(); setMode(null);
+  });
+
+  function startEdit(pet) {
+    form.reset();
+    for (const name of [...TEXT_FIELDS, ...NUMBER_FIELDS]) field(name).value = pet[name] ?? '';
+    field('vaccinated').checked = pet.vaccinated === true;
+    field('sterilized').checked = pet.sterilized === true;
+    images = Array.isArray(pet.images) && pet.images.length ? [...pet.images] : [pet.imageUrl].filter(Boolean);
+    renderPreview(); setMode(pet.id);
+    $('pageStatus').textContent = `Mengedit: ${pet.name || pet.id}`;
+    form.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function statusLabel(p) {
+    if (p.approvalStatus !== 'approved') return p.approvalStatus || 'pending';
+    if (p.status === 'reserved') return 'Dipesan';
+    if (p.status === 'adopted') return 'Sudah diadopsi';
+    return p.active === true ? 'Aktif' : 'Nonaktif';
+  }
+
+  function render() {
+    $('list').innerHTML = pets.length ? pets.map(p => {
+      const button = (action, label, color) => `<button type="button" data-action="${action}" data-id="${escapeHtml(p.id)}" class="rounded-lg ${color} px-3 py-1.5 text-xs text-white">${label}</button>`;
+      const official = p.ownerType === 'official';
+      let actions = '';
+      if (official) {
+        if (!['reserved','adopted'].includes(p.status)) actions += button('toggle', p.active === true ? 'Nonaktifkan' : 'Aktifkan', p.active === true ? 'bg-amber-600' : 'bg-emerald-600');
+        actions += button('edit','Edit','bg-sky-600') + button('delete','Hapus','bg-rose-600');
+      } else if (p.approvalStatus === 'pending') {
+        actions = button('approved','Setujui','bg-emerald-600') + button('rejected','Tolak','bg-rose-600');
+      }
+      return `<article class="p-4"><div class="flex flex-wrap items-start justify-between gap-3"><div><p class="font-bold">${escapeHtml(p.name||'-')} <span class="text-xs text-slate-500">${official?'Resmi':'Pengguna'}</span></p><p class="text-sm text-slate-500">${escapeHtml(p.species||'-')} · ${escapeHtml(p.city||'')} · ${escapeHtml(statusLabel(p))}</p>${p.approvalNote?`<p class="text-sm text-rose-700">Catatan: ${escapeHtml(p.approvalNote)}</p>`:''}</div><div class="flex flex-wrap gap-2">${actions}</div></div></article>`;
+    }).join('') : '<p class="p-5 text-slate-400">Belum ada hewan.</p>';
+  }
+
+  $('list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-action]'); if (!btn) return;
+    const { action, id } = btn.dataset;
+    const pet = pets.find(p => p.id === id); if (!pet) return;
+    if (action === 'edit') { startEdit(pet); return; }
+    let endpoint = 'adopsi-admin-pet-review', payload = { petId: id, status: action, note: '' }, message = 'Status hewan diperbarui.';
+    if (action === 'toggle') {
+      endpoint = 'adopsi-admin-pet-toggle';
+      payload = { petId: id, active: pet.active !== true };
+      message = payload.active ? 'Hewan diaktifkan.' : 'Hewan dinonaktifkan.';
+    } else if (action === 'delete') {
+      if (!confirm(`Hapus permanen "${pet.name || id}"?`)) return;
+      endpoint = 'adopsi-admin-pet-delete'; payload = { petId: id }; message = 'Hewan dihapus.';
+    } else if (action === 'rejected') {
+      const note = prompt('Alasan penolakan:');
+      if (note === null) return;
+      payload.note = note;
+    }
+    btn.disabled = true;
+    try {
+      await api(endpoint, payload);
+      if (action === 'delete' && editingId === id) form.reset();
+      await loadPets();
+      $('pageStatus').textContent = message;
+    } catch (err) {
+      $('pageStatus').textContent = err.message;
+      btn.disabled = false;
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if ((!editingId || photosChanged) && !images.length) { $('pageStatus').textContent = 'Minimal satu foto hewan.'; return; }
+    const fd = new FormData(form);
+    const payload = Object.fromEntries(TEXT_FIELDS.map(k => [k, fd.get(k)]));
+    for (const k of NUMBER_FIELDS) payload[k] = Number(fd.get(k));
+    payload.vaccinated = fd.get('vaccinated') === 'on';
+    payload.sterilized = fd.get('sterilized') === 'on';
+    if (!editingId || photosChanged) payload.images = images;
+    if (editingId) payload.petId = editingId;
+    const wasEditing = Boolean(editingId);
+    submitBtn.disabled = true;
+    try {
+      await api(wasEditing ? 'adopsi-admin-pet-update' : 'adopsi-admin-pet-save', payload);
+      form.reset();
+      await loadPets();
+      $('pageStatus').textContent = wasEditing ? 'Perubahan tersimpan.' : 'Hewan resmi tersimpan.';
+    } catch (err) {
+      $('pageStatus').textContent = err.message;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+  const LOCATION_HINT = 'Lokasi hanya dideteksi setelah tombol ditekan.';
+
+  function setLocationStatus(text, color = 'text-slate-500') {
+    $('locationStatus').textContent = text;
+    $('locationStatus').className = `mt-1 text-sm ${color}`;
+  }
+
+  $('useLocationBtn').addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      setLocationStatus('Browser ini tidak mendukung deteksi lokasi. Isi koordinat manual.', 'text-rose-700');
+      return;
+    }
+    const button = $('useLocationBtn');
+    const targetId = editingId;
+    button.disabled = true;
+    setLocationStatus('Mencari titik koordinat…');
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        button.disabled = false;
+        if (targetId !== editingId) { setLocationStatus(LOCATION_HINT); return; }
+        const { latitude: lat, longitude: lng, accuracy } = coords;
+        if (!(lat >= -4.3 && lat <= -1.2 && lng >= 114.3 && lng <= 116.8)) {
+          setLocationStatus(`Lokasi Anda (${lat.toFixed(6)}, ${lng.toFixed(6)}) di luar Kalimantan Selatan. Isi koordinat hewan secara manual.`, 'text-rose-700');
+          return;
+        }
+        field('lat').value = lat.toFixed(6);
+        field('lng').value = lng.toFixed(6);
+        setLocationStatus(`Koordinat terisi (akurasi sekitar ${Math.round(accuracy)} meter).`, 'text-emerald-700');
+      },
+      (error) => {
+        button.disabled = false;
+        const messages = {
+          1: 'Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.',
+          2: 'Lokasi tidak tersedia. Pastikan GPS atau layanan lokasi aktif.',
+          3: 'Pencarian lokasi terlalu lama. Silakan coba lagi.'
+        };
+        setLocationStatus(messages[error.code] || 'Gagal mendapatkan lokasi.', 'text-rose-700');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+
+  form.addEventListener('reset', () => setLocationStatus(LOCATION_HINT));
   await requireAdmin();
-  try {
-    await loadPets();
-  } catch (error) {
-    $('pageStatus').textContent = `Gagal memuat hewan (${error.message || 'unknown'}).`;
-  }
-  $('list').addEventListener('click',async(e)=>{
-    const btn=e.target.closest('[data-review]');if(!btn)return;
-    const note=btn.dataset.review==='rejected'?prompt('Alasan penolakan:')||'':'';
-    btn.disabled=true;
-    try{const r=await fetch('/api/admin/adopsi-admin-pet-review',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({petId:btn.dataset.id,status:btn.dataset.review,note})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal meninjau.');$('pageStatus').textContent='Status hewan diperbarui.';await loadPets()}catch(err){$('pageStatus').textContent=err.message;btn.disabled=false}
-  });
-  form.addEventListener('submit',async(e)=>{
-    e.preventDefault();const fd=new FormData(form);
-    if(!images.length){$('pageStatus').textContent='Minimal satu foto hewan.';return}
-    const payload={name:fd.get('name'),species:fd.get('species'),breed:fd.get('breed'),sex:fd.get('sex'),ageMonths:Number(fd.get('ageMonths')),rehomingFee:Number(fd.get('rehomingFee')),vaccinated:fd.get('vaccinated')==='on',sterilized:fd.get('sterilized')==='on',city:fd.get('city'),district:fd.get('district'),lat:Number(fd.get('lat')),lng:Number(fd.get('lng')),description:fd.get('description'),healthNote:fd.get('healthNote'),requirements:fd.get('requirements'),reasonRehoming:fd.get('reasonRehoming'),areaText:fd.get('areaText'),images};
-    try{const r=await fetch('/api/admin/adopsi-admin-pet-save',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||'Gagal menyimpan.');form.reset();images=[];$('preview').innerHTML='';$('pageStatus').textContent='Hewan resmi tersimpan.';await loadPets()}catch(err){$('pageStatus').textContent=err.message}
-  });
+  try { await loadPets(); }
+  catch (error) { $('pageStatus').textContent = `Gagal memuat hewan (${error.message || 'unknown'}).`; }
 </script>
 </body>
 </html>
