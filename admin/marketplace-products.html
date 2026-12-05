@@ -88,10 +88,12 @@
             <tbody id="productsTableBody"><tr><td colspan="9" class="py-8 text-center text-slate-400">Memuat produk...</td></tr></tbody>
           </table>
         </div>
+        <div id="productsPagination" aria-label="Pagination produk"></div>
       </div>
     </main>
   </div>
 
+  <script src="/admin/table-pagination.js"></script>
   <script type="module">
     import { db, escapeHtml, formatRupiah, formatDate, requireAdmin, deleteMarketplaceProduct } from '/admin/admin-firebase.js';
     import { onSnapshot, collection, doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -100,7 +102,10 @@
     const statusFilter = document.getElementById('statusFilter');
     const body = document.getElementById('productsTableBody');
     const pageStatus = document.getElementById('pageStatus');
+    const pagination = document.getElementById('productsPagination');
+    const PAGE_SIZE = 10;
     let productsCache = [];
+    let currentPage = 1;
 
     function getCreatedAtMs(value) {
       if (value === null || value === undefined || value === '') return 0;
@@ -214,13 +219,15 @@
                 const matchesStatus = filter === 'all' || (filter === 'Gratis' ? isFreeItem(item) : stateOf(item) === filter);
         return matchesSearch && matchesStatus;
       });
+      const page = window.renderTablePagination(pagination, filtered, currentPage, PAGE_SIZE, goToPage);
+      currentPage = page.page;
 
       if (!filtered.length) {
         body.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">${total ? 'Tidak ada produk yang sesuai filter.' : 'Belum ada produk. Klik "+ Tambah Produk" untuk memulai.'}</td></tr>`;
         return;
       }
 
-      body.innerHTML = filtered.map((item) => {
+      body.innerHTML = page.rows.map((item) => {
         const stock = stockOf(item);
         const active = isActive(item);
         const soldCount = Math.max(0, Number(item.sold || 0));
@@ -299,8 +306,13 @@
       });
     }
 
-    searchInput.addEventListener('input', () => renderProducts(productsCache));
-    statusFilter.addEventListener('change', () => renderProducts(productsCache));
+    function goToPage(page) {
+      currentPage = page;
+      renderProducts(productsCache);
+    }
+
+    searchInput.addEventListener('input', () => { currentPage = 1; renderProducts(productsCache); });
+    statusFilter.addEventListener('change', () => { currentPage = 1; renderProducts(productsCache); });
     document.getElementById('repairLegacyProductsBtn')?.addEventListener('click', repairLegacyMarketplaceProducts);
 
     boot();

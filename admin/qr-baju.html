@@ -125,6 +125,7 @@
             <tbody id="reportsBody"><tr><td colspan="5" class="py-6 text-center text-slate-400">Memuat laporan...</td></tr></tbody>
         </table>
     </div>
+    <div id="reportsPagination" aria-label="Pagination laporan QR"></div>
 </div>
 
             <p id="pageStatus" class="mb-4 text-sm text-rose-700" role="status" aria-live="polite"></p>
@@ -160,6 +161,7 @@
                         <tbody id="tagsBody"><tr><td colspan="8" class="py-8 text-center text-slate-400">Memuat data...</td></tr></tbody>
                     </table>
                 </div>
+                <div id="tagsPagination" aria-label="Pagination pasangan QR"></div>
             </div>
         </main>
     </div>
@@ -213,10 +215,14 @@
         </div>
     </div>
 
+    <script src="/admin/table-pagination.js"></script>
     <script>
         const API = '/api/admin/';
         const DEFAULT_SITE = 'https://gamonspace.my.id';
         const state = { tags: [], current: null, selected: new Set() };
+        const PAGE_SIZE = 10;
+        let tagsPage = 1;
+        let reportsPage = 1;
 
         const $ = (id) => document.getElementById(id);
         const siteInput = $('siteUrl');
@@ -452,12 +458,17 @@ function qrSvgStyled(text) {
             renderStats();
             const rows = filteredTags();
             const body = $('tagsBody');
+            const page = window.renderTablePagination($('tagsPagination'), rows, tagsPage, PAGE_SIZE, (nextPage) => {
+                tagsPage = nextPage;
+                renderTable();
+            });
+            tagsPage = page.page;
             if (!rows.length) {
                 body.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">${state.tags.length ? 'Tidak ada data yang sesuai filter.' : 'Belum ada QR. Buat pasangan QR pertama di atas.'}</td></tr>`;
                 updateSelectionInfo();
                 return;
             }
-            body.innerHTML = rows.map((tag) => {
+            body.innerHTML = page.rows.map((tag) => {
                 const active = tag.active !== false;
                 const checked = state.selected.has(tag.code) ? 'checked' : '';
                 const badge = tag.configured
@@ -531,8 +542,8 @@ function qrSvgStyled(text) {
                 } catch (error) { $('pageStatus').textContent = error.message; toggle.disabled = false; }
             }
         });
-        $('searchInput').addEventListener('input', renderTable);
-        $('statusFilter').addEventListener('change', renderTable);
+        $('searchInput').addEventListener('input', () => { tagsPage = 1; renderTable(); });
+        $('statusFilter').addEventListener('change', () => { tagsPage = 1; renderTable(); });
 
         /* ---------- buat baru ---------- */
         $('generateForm').addEventListener('submit', async (event) => {
@@ -954,11 +965,16 @@ function renderReports() {
 
     const rows = reports.filter((r) => f === 'all' || r.status === f);
     const body = $('reportsBody');
+    const page = window.renderTablePagination($('reportsPagination'), rows, reportsPage, PAGE_SIZE, (nextPage) => {
+        reportsPage = nextPage;
+        renderReports();
+    });
+    reportsPage = page.page;
     if (!rows.length) {
         body.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Tidak ada laporan.</td></tr>';
         return;
     }
-    body.innerHTML = rows.map((r) => {
+    body.innerHTML = page.rows.map((r) => {
         const target = r.tagMode === 'redirect' && r.tagRedirectUrl
             ? `<div class="mt-1 break-all text-[11px] text-slate-500">Tujuan: ${escapeHtml(r.tagRedirectUrl)}</div>` : '';
         const title = r.tagTitle ? `<div class="text-[11px] text-slate-500">Judul: ${escapeHtml(r.tagTitle)}</div>` : '';
@@ -988,7 +1004,7 @@ async function loadReports() {
     }
 }
 
-$('reportFilter').addEventListener('change', renderReports);
+$('reportFilter').addEventListener('change', () => { reportsPage = 1; renderReports(); });
 $('reportsBody').addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-rep]');
     if (!btn) return;

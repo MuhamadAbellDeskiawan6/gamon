@@ -13,6 +13,10 @@
   body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--sky);color:var(--ink);padding:16px;max-width:520px;margin:0 auto}
   h1{font:800 1.5rem "Bricolage Grotesque",Inter;margin:0 0 4px}
   .card{background:#fff;border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:14px;margin-top:14px}
+  .pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:.8rem;color:#47607c}
+  .pagination-controls{display:flex;align-items:center;gap:8px}
+  .pagination button{padding:7px 10px;font-size:.8rem;background:#fff}
+  .pagination button:disabled{opacity:.5;cursor:default}
   button{font:700 1rem Inter;padding:12px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);color:var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
   button.alt{background:#fff} button:disabled{opacity:.5}
   input{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;font:600 1.1rem monospace;text-transform:uppercase}
@@ -81,10 +85,12 @@
   <div class="card">
     <b>Rincian tagihan per menu</b>
     <table id="byProduct"></table>
+    <div id="byProductPagination" class="pagination" aria-label="Pagination tagihan per menu"></div>
   </div>
   <div class="card">
     <b>Penukaran terakhir</b>
     <table id="recent"></table>
+    <div id="recentPagination" class="pagination" aria-label="Pagination penukaran terbaru"></div>
   </div>
 </section>
 <div class="dlg" id="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgMsg">
@@ -110,6 +116,9 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = (t) => new Date(t).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Makassar' });
 let pin = sessionStorage.getItem('lc_pin') || '';
 let scanner = null, locked = false;
+const SUMMARY_PAGE_SIZE = 10;
+const summaryRows = { byProduct: [], recent: [] };
+const summaryPage = { byProduct: 1, recent: 1 };
 
 function busy(title, sub) {
   $('#ovTitle').textContent = title || 'Memproses...';
@@ -165,6 +174,31 @@ async function login() {
 }
 function showApp() { $('#loginBox').hidden = true; $('#app').hidden = false; loadSummary(); }
 
+function renderSummaryTable(name, rows, renderRow) {
+  const pageSize = SUMMARY_PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(summaryPage[name], totalPages);
+  summaryPage[name] = page;
+  const start = (page - 1) * pageSize;
+  const visible = rows.slice(start, start + pageSize);
+  const emptyRow = '<tr><td class="muted">Belum ada.</td></tr>';
+  $(`#${name}`).innerHTML = visible.map(renderRow).join('') || emptyRow;
+
+  const controls = $(`#${name}Pagination`);
+  controls.innerHTML = `<span>Menampilkan ${visible.length ? start + 1 : 0}–${start + visible.length} dari ${rows.length}</span>
+    <div class="pagination-controls">
+      <button type="button" class="alt" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>Sebelumnya</button>
+      <span>Halaman ${page} dari ${totalPages}</span>
+      <button type="button" class="alt" data-page="${page + 1}" ${page === totalPages ? 'disabled' : ''}>Berikutnya</button>
+    </div>`;
+  controls.querySelectorAll('[data-page]').forEach((button) => {
+    button.addEventListener('click', () => {
+      summaryPage[name] = Number(button.dataset.page);
+      renderSummaryTable(name, summaryRows[name], renderRow);
+    });
+  });
+}
+
 async function loadSummary() {
   const skel = '<tr><td><span class="sk"></span></td><td><span class="sk" style="width:40px"></span></td></tr>';
   $('#sCount').innerHTML = '<span class="sk" style="width:40px"></span>';
@@ -175,12 +209,17 @@ async function loadSummary() {
     const s = await api('lc-cashier-summary');
     $('#sCount').textContent = s.count;
     $('#sTotal').textContent = rp(s.total);
-    $('#byProduct').innerHTML = s.byProduct.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.count}x</td><td style="text-align:right">${rp(p.total)}</td></tr>`).join('') || '<tr><td class="muted">Belum ada.</td></tr>';
-    $('#recent').innerHTML = s.recent.map((r) => `<tr><td>${esc(r.productName)}<br><span class="muted">${esc(r.code)}</span></td><td style="text-align:right">${rp(r.normalPrice)}<br><span class="muted">${fmt(r.redeemedAt)}</span></td></tr>`).join('') || '<tr><td class="muted">Belum ada.</td></tr>';
+    summaryRows.byProduct = s.byProduct;
+    summaryRows.recent = s.recent;
+    summaryPage.byProduct = 1;
+    summaryPage.recent = 1;
+    renderSummaryTable('byProduct', summaryRows.byProduct, (p) => `<tr><td>${esc(p.name)}</td><td>${p.count}x</td><td style="text-align:right">${rp(p.total)}</td></tr>`);
+    renderSummaryTable('recent', summaryRows.recent, (r) => `<tr><td>${esc(r.productName)}<br><span class="muted">${esc(r.code)}</span></td><td style="text-align:right">${rp(r.normalPrice)}<br><span class="muted">${fmt(r.redeemedAt)}</span></td></tr>`);
   } catch (e) {
     $('#sCount').textContent = '-';
     $('#sTotal').textContent = '-';
     $('#byProduct').innerHTML = $('#recent').innerHTML = '<tr><td class="muted">Gagal memuat rekap.</td></tr>';
+    $('#byProductPagination').innerHTML = $('#recentPagination').innerHTML = '';
     if (e.code === 'bad-pin') logout();
   }
 }

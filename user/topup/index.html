@@ -20,6 +20,10 @@
   #items button { display:flex; justify-content:space-between; gap:10px; padding:12px; text-align:left; font-size:.95rem; border:2px solid var(--ink); border-radius:10px; background:#fff; cursor:pointer; }
   #items button:hover, #items button:focus-visible { background:var(--coral); outline:none; }
   #items span { font-weight:700; white-space:nowrap; }
+  .user-pagination { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; color:#47607c; font-size:.88rem; }
+  .user-pagination-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
+  .user-pagination button { min-height:38px; padding:7px 11px; border:2px solid var(--ink); border-radius:8px; background:#fff; color:var(--ink); font-weight:700; cursor:pointer; }
+  .user-pagination button:disabled { opacity:.45; cursor:default; }
   #msg { min-height:1.4em; margin:12px 0 0; font-weight:600; }
   .o { background:#fff; border:2px solid var(--ink); border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:.88rem; word-break:break-word; }
   .o b { display:block; }
@@ -73,7 +77,45 @@ const LABEL = {
   failed: 'Gagal (hubungi admin untuk refund)', refunded: 'Dana dikembalikan', expired: 'Kedaluwarsa', payment_failed: 'Pembayaran gagal'
 };
 const FINAL = ['success', 'failed', 'refunded', 'expired', 'payment_failed'];
-let user, items = [];
+let user, items = [], userOrders = [];
+let itemPage = 1, ordersPage = 1;
+const PAGE_SIZE = 10;
+
+function renderPagination(listElement, rows, page, label, onPageChange) {
+  let controls = listElement.nextElementSibling;
+  if (!controls?.matches('[data-topup-pagination]')) {
+    controls = document.createElement('nav');
+    controls.dataset.topupPagination = '';
+    controls.setAttribute('aria-label', `Pagination ${label}`);
+    listElement.insertAdjacentElement('afterend', controls);
+  }
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(Math.max(1, page), totalPages);
+  const offset = (currentPage - 1) * PAGE_SIZE;
+  const visibleRows = rows.slice(offset, offset + PAGE_SIZE);
+  controls.className = 'user-pagination';
+  controls.replaceChildren();
+  const summary = document.createElement('span');
+  summary.textContent = `Menampilkan ${visibleRows.length ? offset + 1 : 0}–${offset + visibleRows.length} dari ${rows.length} ${label}`;
+  controls.appendChild(summary);
+  if (totalPages > 1) {
+    const navigation = document.createElement('div');
+    navigation.className = 'user-pagination-controls';
+    const makeButton = (text, nextPage, disabled) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.disabled = disabled;
+      button.addEventListener('click', () => onPageChange(nextPage));
+      return button;
+    };
+    const pageLabel = document.createElement('span');
+    pageLabel.textContent = `Halaman ${currentPage} dari ${totalPages}`;
+    navigation.append(makeButton('Sebelumnya', currentPage - 1, currentPage === 1), pageLabel, makeButton('Berikutnya', currentPage + 1, currentPage === totalPages));
+    controls.appendChild(navigation);
+  }
+  return { page: currentPage, rows: visibleRows };
+}
 
 async function api(action, body = {}) {
   const token = await user.getIdToken();
@@ -98,7 +140,7 @@ async function init() {
   const c = await getJson('/api/topup?action=categories');
   fill($('cat'), c.categories || []);
   $('cat').onchange = loadItems;
-  $('brand').onchange = renderItems;
+  $('brand').onchange = () => { itemPage = 1; renderItems(); };
   await loadItems();
   loadOrders();
   const oid = new URLSearchParams(location.search).get('orderId');
@@ -106,6 +148,7 @@ async function init() {
 }
 
 async function loadItems() {
+  itemPage = 1;
   if (!$('cat').value) { msg('Katalog masih kosong. Admin perlu sync harga dulu.'); return; }
   msg('');
   const r = await getJson('/api/topup?action=products&category=' + encodeURIComponent($('cat').value));
@@ -117,7 +160,13 @@ async function loadItems() {
 function renderItems() {
   const box = $('items');
   box.innerHTML = '';
-  items.filter((i) => i.brand === $('brand').value).forEach((i) => {
+  const filtered = items.filter((i) => i.brand === $('brand').value);
+  const page = renderPagination(box, filtered, itemPage, 'produk', (nextPage) => {
+    itemPage = nextPage;
+    renderItems();
+  });
+  itemPage = page.page;
+  page.rows.forEach((i) => {
     const b = document.createElement('button');
     b.type = 'button';
     const name = document.createElement('div'); name.textContent = i.name;
@@ -142,10 +191,21 @@ async function buy(i) {
 async function loadOrders() {
   try {
     const r = await api('my-orders');
+    userOrders = Array.isArray(r.orders) ? r.orders : [];
+    renderOrders();
+  } catch (e) { /* abaikan */ }
+}
+
+function renderOrders() {
     const box = $('orders');
     box.innerHTML = '';
-    if (!r.orders.length) { box.textContent = 'Belum ada pesanan.'; return; }
-    r.orders.forEach((o) => {
+    const page = renderPagination(box, userOrders, ordersPage, 'pesanan', (nextPage) => {
+      ordersPage = nextPage;
+      renderOrders();
+    });
+    ordersPage = page.page;
+    if (!userOrders.length) { box.textContent = 'Belum ada pesanan.'; return; }
+    page.rows.forEach((o) => {
       const d = document.createElement('div'); d.className = 'o';
       const t = document.createElement('b'); t.textContent = `${o.productName} — ${rp(o.sellPrice)}`;
       const s = document.createElement('div');
@@ -156,7 +216,6 @@ async function loadOrders() {
       if (o.paymentUrl) { const a = document.createElement('a'); a.href = o.paymentUrl; a.textContent = 'Lanjut bayar'; d.append(a); }
       box.append(d);
     });
-  } catch (e) { /* abaikan */ }
 }
 
 async function poll(id) {

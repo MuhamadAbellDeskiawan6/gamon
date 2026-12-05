@@ -25,6 +25,10 @@
 .ad-hero h1{margin:6px 0 8px;line-height:1.15}
 .ad-toolbar{display:grid;gap:10px;margin-bottom:16px}
 .ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.ad-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;color:var(--mute);font-size:.84rem}
+.ad-pagination-controls{display:flex;align-items:center;gap:8px}
+.ad-pagination button{min-height:40px;padding:8px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:600 .85rem var(--f-b);cursor:pointer}
+.ad-pagination button:disabled{opacity:.45;cursor:default}
 .ad-card{display:flex;min-width:0;flex-direction:column;overflow:hidden;border:2px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);text-decoration:none;box-shadow:var(--ad-shadow);transition:transform .15s,box-shadow .15s}
 a.ad-card:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
 .ad-card img,.ad-noimg{width:100%;aspect-ratio:3/4;object-fit:cover;border-bottom:2px solid var(--ink);background:var(--sky)}

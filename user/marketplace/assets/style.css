@@ -55,6 +55,38 @@ input, textarea, select, button { font: inherit; }
   margin: 0 auto;
 }
 
+.user-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.user-pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.user-pagination button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 2px solid var(--text);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: 600 .85rem "Inter", Arial, sans-serif;
+  cursor: pointer;
+}
+.user-pagination button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
 .topbar {
   position: sticky;
   top: 0;

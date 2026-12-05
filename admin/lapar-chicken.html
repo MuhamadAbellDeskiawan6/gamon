@@ -91,10 +91,12 @@
           </thead>
           <tbody id="products" class="divide-y divide-slate-100"></tbody>
         </table>
+        <div id="productsPagination" aria-label="Pagination produk voucher"></div>
       </section>
     </main>
   </div>
 
+  <script src="/admin/table-pagination.js"></script>
   <script type="module">
     import { escapeHtml as esc, requireAdmin } from '/admin/admin-firebase.js';
 
@@ -102,6 +104,8 @@
     const rp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
     const fmt = (t) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
     let products = [];
+    let currentProductPage = 1;
+    const PAGE_SIZE = 10;
     let imageData = '';      // base64 baru yang akan dikirim (kosong = tidak berubah)
     let removeImage = false; // true = admin menghapus foto lama
 
@@ -181,9 +185,18 @@
       $('#settlements').innerHTML = s.settlements.map((x) => `<div class="flex justify-between px-5 py-3"><span>${esc(fmt(x.createdAt))}<br><span class="text-xs text-slate-400">${x.count} voucher${x.note ? ' · ' + esc(x.note) : ''}</span></span><b>${rp(x.total)}</b></div>`).join('') || '<p class="px-5 py-6 text-center text-slate-400">Belum ada pelunasan.</p>';
     }
 
-        async function loadProducts() {
+    async function loadProducts() {
       products = (await api('lc-admin-products')).products;
-      $('#products').innerHTML = products.map((p) => `<tr>
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const page = window.renderTablePagination($('#productsPagination'), products, currentProductPage, PAGE_SIZE, (nextPage) => {
+        currentProductPage = nextPage;
+        renderProducts();
+      });
+      currentProductPage = page.page;
+      $('#products').innerHTML = page.rows.map((p) => `<tr>
         <td class="px-4 py-3">${p.image ? `<img src="${esc(p.image)}" alt="" class="h-12 w-12 rounded-lg border border-slate-200 object-cover" />` : '<span class="grid h-12 w-12 place-items-center rounded-lg bg-slate-100 text-xs text-slate-400">-</span>'}</td>
         <td class="px-4 py-3 font-semibold">${esc(p.name)}</td>
         <td class="px-4 py-3">${rp(p.normalPrice)}</td>
@@ -193,7 +206,8 @@
         <td class="px-4 py-3 text-right whitespace-nowrap">
           <button data-edit="${esc(p.id)}" class="text-xs font-semibold text-pink-600 hover:underline">Edit</button>
           <button data-toggle="${esc(p.id)}" class="ml-3 text-xs font-semibold text-slate-600 hover:underline">${p.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-        </td></tr>`).join('') || '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada produk.</td></tr>';
+        </td>
+      </tr>`).join('') || '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada produk.</td></tr>';
     }
 
     function resetForm() {

@@ -2724,6 +2724,50 @@ function renderProductCarousel(items) {
   `;
 }
 
+function paginateUserItems(listElement, items, page, pageSize, onPageChange, label) {
+  let controls = listElement.nextElementSibling;
+  if (!controls?.matches('[data-user-pagination]')) {
+    controls = document.createElement('nav');
+    controls.dataset.userPagination = '';
+    controls.setAttribute('aria-label', `Pagination ${label}`);
+    listElement.insertAdjacentElement('afterend', controls);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const currentPage = Math.min(Math.max(1, page), totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+  const visibleItems = items.slice(startIndex, startIndex + pageSize);
+  controls.className = 'user-pagination';
+  controls.replaceChildren();
+
+  const summary = document.createElement('span');
+  summary.textContent = `Menampilkan ${visibleItems.length ? startIndex + 1 : 0}–${startIndex + visibleItems.length} dari ${items.length} ${label}`;
+  controls.appendChild(summary);
+
+  if (totalPages > 1) {
+    const navigation = document.createElement('div');
+    navigation.className = 'user-pagination-controls';
+    const makeButton = (text, nextPage, disabled) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.disabled = disabled;
+      button.addEventListener('click', () => onPageChange(nextPage));
+      return button;
+    };
+    const pageLabel = document.createElement('span');
+    pageLabel.textContent = `Halaman ${currentPage} dari ${totalPages}`;
+    navigation.append(
+      makeButton('Sebelumnya', currentPage - 1, currentPage === 1),
+      pageLabel,
+      makeButton('Berikutnya', currentPage + 1, currentPage === totalPages)
+    );
+    controls.appendChild(navigation);
+  }
+
+  return { page: currentPage, items: visibleItems };
+}
+
 
 /* ---------- 3. ---------- */
 function renderHomeProductsLoadingState() {
@@ -4667,13 +4711,17 @@ async function renderOrdersForBuyer() {
    * MODE DAFTAR  →  pesanan.html (tanpa parameter)
    * ===================================================================== */
   let orders = [];
+   let orderPage = 1;
+   const ORDER_PAGE_SIZE = 8;
 
   const renderOrderList = () => {
+     const page = paginateUserItems(container, orders, orderPage, ORDER_PAGE_SIZE, goToOrderPage, 'pesanan');
+     orderPage = page.page;
     if (!orders.length) {
       container.innerHTML = '<div class="commerce-empty">Belum ada pesanan. <a href="beli.html">Pilih barang dari katalog</a>.</div>';
       return;
     }
-    container.innerHTML = orders.map((order) => {
+     container.innerHTML = page.items.map((order) => {
       const [label, badgeClass] = statusLabels[order.status] || ['Status diperiksa admin', 'status-error'];
       const items = Array.isArray(order.items) ? order.items : [];
       const shipping = order.shippingAddress || {};
@@ -4707,6 +4755,11 @@ async function renderOrdersForBuyer() {
     bindOrderActions(loadOrders);
     updatePaymentCountdowns();
   };
+
+  function goToOrderPage(page) {
+    orderPage = page;
+    renderOrderList();
+  }
 
   async function loadOrders() {
     const snapshot = await getDocs(query(collection(db, 'marketplace_orders'), where('userId', '==', userId)));
@@ -5810,6 +5863,8 @@ async function renderSellPage() {
 
   let photos = [];
   let requests = [];
+  let requestsPage = 1;
+  const REQUESTS_PAGE_SIZE = 10;
   let busy = false;
 
   const setStatus = (message, ok = false) => {
@@ -5990,11 +6045,13 @@ async function renderSellPage() {
   };
 
   const renderRequests = () => {
+    const page = paginateUserItems(listEl, requests, requestsPage, REQUESTS_PAGE_SIZE, goToRequestsPage, 'pengajuan');
+    requestsPage = page.page;
     if (!requests.length) {
       listEl.innerHTML = '<p class="muted">Belum ada pengajuan. Isi form di atas untuk mulai menjual.</p>';
       return;
     }
-    listEl.innerHTML = requests.map((item) => {
+    listEl.innerHTML = page.items.map((item) => {
       const st = SELL_STATUS[item.status] || SELL_STATUS.pending;
       const firstPhoto = safeMarketplaceImageUrl(Array.isArray(item.photos) ? item.photos[0] : '');
       const thumb = firstPhoto
@@ -6024,6 +6081,10 @@ async function renderSellPage() {
       </article>`;
     }).join('');
   };
+  function goToRequestsPage(page) {
+    requestsPage = page;
+    renderRequests();
+  }
 
   listEl.addEventListener('click', (event) => {
     const button = event.target.closest('[data-sell-cancel]');
@@ -6742,6 +6803,26 @@ async function initJasaPage(page) {
       setStatus('');
       const categories = Array.isArray(data.categories) ? data.categories : [];
       const services = Array.isArray(data.services) ? data.services : [];
+      let activeCategory = 'all';
+      let currentPage = 1;
+      const PAGE_SIZE = 9;
+      const serviceCard = (service) => {
+        const packages = Array.isArray(service.packages) ? service.packages : [];
+        const packageItem = packages.find((item) => item.priceType !== 'quote') || packages[0];
+        const isFreeService = service.isFree === true || packageItem?.priceType === 'free';
+        const priceLine = isFreeService
+          ? 'GRATIS'
+          : packageItem?.priceType === 'quote'
+            ? 'Harga disepakati'
+            : `${jasaFormatRupiah(packageItem?.price)}${service.unit ? ` / ${service.unit}` : ''}`;
+        return `<article class="commerce-panel" data-jasa-category-card="${escapeHtml(service.categoryId || '')}">
+          ${service.image ? `<img src="${escapeHtml(service.image)}" alt="" loading="lazy" onerror="this.hidden=true" style="width:100%;max-height:200px;aspect-ratio:16/9;object-fit:cover;border-radius:12px">` : ''}
+          <h3>${escapeHtml(service.name || 'Layanan')}</h3>
+          <p>${escapeHtml(service.description || service.summary || '')}</p>
+          <p><strong class="jx-price${isFreeService ? ' is-free' : ''}">${escapeHtml(priceLine)}</strong></p>
+          <a class="btn btn-primary" href="layanan.html?id=${encodeURIComponent(service.id)}">${isFreeService ? 'Klaim gratis' : 'Pesan'}</a>
+        </article>`;
+      };
       if (!content) return;
       if (!services.length) {
         content.innerHTML = '<div class="panel"><h2>Jasa sedang disiapkan</h2><p class="muted">Belum ada layanan yang aktif. Silakan kembali lagi nanti.</p></div>';
@@ -6759,36 +6840,33 @@ async function initJasaPage(page) {
             <button type="button" class="btn btn-primary" data-jasa-category-filter="all" aria-pressed="true">Semua</button>
             ${categories.map((category) => `<button type="button" class="btn btn-secondary" data-jasa-category-filter="${escapeHtml(category.id)}" aria-pressed="false">${escapeHtml(category.name || 'Kategori')}</button>`).join('')}
           </div>` : ''}
-          <div class="jasa-grid" data-jasa-service-list>${services.map((service) => {
-            const packageItem = (service.packages || []).find((item) => item.priceType !== 'quote') || (service.packages || [])[0];
-            const isFreeService = service.isFree === true || packageItem?.priceType === 'free';
-            const priceLine = isFreeService
-              ? 'GRATIS'
-              : packageItem?.priceType === 'quote'
-                ? 'Harga disepakati'
-                : `${jasaFormatRupiah(packageItem?.price)}${service.unit ? ` / ${service.unit}` : ''}`;
-            return `<article class="commerce-panel" data-jasa-category-card="${escapeHtml(service.categoryId || '')}">
-              ${service.image ? `<img src="${escapeHtml(service.image)}" alt="" loading="lazy" onerror="this.hidden=true" style="width:100%;max-height:200px;aspect-ratio:16/9;object-fit:cover;border-radius:12px">` : ''}
-              <h3>${escapeHtml(service.name || 'Layanan')}</h3>
-              <p>${escapeHtml(service.description || service.summary || '')}</p>
-              <p><strong class="jx-price${isFreeService ? ' is-free' : ''}">${escapeHtml(priceLine)}</strong></p>
-              <a class="btn btn-primary" href="layanan.html?id=${encodeURIComponent(service.id)}">${isFreeService ? 'Klaim gratis' : 'Pesan'}</a>
-            </article>`;
-          }).join('')}</div>
+          <div class="jasa-grid" data-jasa-service-list></div>
         </section>`;
       const filterButtons = content.querySelectorAll('[data-jasa-category-filter]');
-      const serviceCards = content.querySelectorAll('[data-jasa-category-card]');
+      const serviceList = content.querySelector('[data-jasa-service-list]');
+      const drawServices = () => {
+        const filtered = activeCategory === 'all'
+          ? services
+          : services.filter((service) => service.categoryId === activeCategory);
+        const page = paginateUserItems(serviceList, filtered, currentPage, PAGE_SIZE, goToPage, 'layanan');
+        currentPage = page.page;
+        serviceList.innerHTML = page.items.map(serviceCard).join('');
+      };
+      function goToPage(page) {
+        currentPage = page;
+        drawServices();
+      }
+      drawServices();
       filterButtons.forEach((button) => button.addEventListener('click', () => {
-        const categoryId = button.dataset.jasaCategoryFilter;
+        activeCategory = button.dataset.jasaCategoryFilter || 'all';
+        currentPage = 1;
         filterButtons.forEach((filterButton) => {
           const selected = filterButton === button;
           filterButton.setAttribute('aria-pressed', String(selected));
           filterButton.classList.toggle('btn-primary', selected);
           filterButton.classList.toggle('btn-secondary', !selected);
         });
-        serviceCards.forEach((card) => {
-          card.hidden = categoryId !== 'all' && card.dataset.jasaCategoryCard !== categoryId;
-        });
+        drawServices();
       }));
     } catch (error) {
       setStatus(error.message || 'Katalog jasa gagal dimuat. Coba muat ulang halaman.', true);
@@ -7208,6 +7286,10 @@ async function initJasaPage(page) {
     const user = await jasaWaitForUser();
     if (!user || !user.emailVerified) { loginPrompt('Masuk dengan akun Gamon Space yang emailnya terverifikasi untuk melihat pesanan.'); return; }
 
+    let orderListPage = 1;
+    let orderData = [];
+    let locateSelectedOrder = true;
+    const ORDER_PAGE_SIZE = 8;
     const renderOrders = (orders) => {
       if (!content) return;
       const selectedId = new URLSearchParams(window.location.search).get('orderId') || '';
@@ -7264,15 +7346,24 @@ async function initJasaPage(page) {
           ${paymentHistory}${visitBlock}${actions}
         </article>`;
       }
+      const selectedIndex = orders.findIndex((order) => order.id === selectedId);
+      if (selectedIndex >= 0 && locateSelectedOrder) {
+        orderListPage = Math.floor(selectedIndex / ORDER_PAGE_SIZE) + 1;
+        locateSelectedOrder = false;
+      }
       content.innerHTML = `<div class="jx-orders">
-        <section class="panel"><h2>Pesanan saya</h2><div class="jx-order-list">${orders.map((order) => `
-          <a class="jx-order-link ${order.id === selectedId ? 'active' : ''}" href="pesanan.html?orderId=${encodeURIComponent(order.id)}">
-            <strong>${escapeHtml(order.serviceName || 'Layanan jasa')}</strong>
-            <span>${escapeHtml(order.id)} · ${escapeHtml(jasaStatusLabel(order.status, order))}</span>
-            <b>${order.paymentPlan === 'free' ? 'GRATIS' : order.totalAmount ? jasaFormatRupiah(order.totalAmount) : (order.status === 'awaiting_quote' ? 'Menunggu penawaran' : '-')}</b>
-          </a>`).join('')}</div></section>
+        <section class="panel"><h2>Pesanan saya</h2><div class="jx-order-list"></div></section>
         ${detail}
       </div>`;
+      const orderList = content.querySelector('.jx-order-list');
+      const page = paginateUserItems(orderList, orders, orderListPage, ORDER_PAGE_SIZE, goToOrderPage, 'pesanan');
+      orderListPage = page.page;
+      orderList.innerHTML = page.items.map((order) => `
+        <a class="jx-order-link ${order.id === selectedId ? 'active' : ''}" href="pesanan.html?orderId=${encodeURIComponent(order.id)}">
+          <strong>${escapeHtml(order.serviceName || 'Layanan jasa')}</strong>
+          <span>${escapeHtml(order.id)} · ${escapeHtml(jasaStatusLabel(order.status, order))}</span>
+          <b>${order.paymentPlan === 'free' ? 'GRATIS' : order.totalAmount ? jasaFormatRupiah(order.totalAmount) : (order.status === 'awaiting_quote' ? 'Menunggu penawaran' : '-')}</b>
+        </a>`).join('');
       if (!selected) return;
 
       content.querySelector('[data-jasa-pay]')?.addEventListener('click', async (event) => {
@@ -7318,16 +7409,16 @@ async function initJasaPage(page) {
       if (content) content.innerHTML = '<section class="panel" aria-busy="true"><p>Memuat pesanan jasa…</p></section>';
       const result = await jasaRequest('jasa-my-orders', {}, user);
       setStatus('');
-      const orders = result.orders || [];
-      renderOrders(orders);
+      orderData = result.orders || [];
+      renderOrders(orderData);
       const selectedId = new URLSearchParams(window.location.search).get('orderId');
-      const selected = orders.find((order) => order.id === selectedId);
+      const selected = orderData.find((order) => order.id === selectedId);
       if (selected && (selected.status === 'awaiting_payment' || selected.payments?.some((payment) => payment.kind === 'balance' && payment.status === 'UNPAID'))) {
         jasaRequest('jasa-check-payment', { orderId: selected.id }, user)
           .then((checked) => {
-            const index = orders.findIndex((order) => order.id === selected.id);
-            if (index >= 0 && checked.order) orders[index] = checked.order;
-            renderOrders(orders);
+            const index = orderData.findIndex((order) => order.id === selected.id);
+            if (index >= 0 && checked.order) orderData[index] = checked.order;
+            renderOrders(orderData);
           })
           .catch((error) => setStatus(error.message || 'Status pembayaran belum dapat diperiksa. Coba lagi.', true));
       }
@@ -7513,17 +7604,21 @@ async function renderRentalHome() {
   const filterBox = document.querySelector('[data-rental-filters]');
   const searchInput = document.querySelector('[data-rental-search]');
   if (!grid) return;
+  const PAGE_SIZE = 12;
   let items = [];
   let category = 'all';
   let ownerFilter = 'all';
+  let currentPage = 1;
 
   const draw = () => {
     const q = String(searchInput?.value || '').trim().toLocaleLowerCase('id');
     const list = items.filter((i) => (category === 'all' || i.category === category) &&
       (ownerFilter === 'all' || (i.ownerType === 'user' ? 'user' : 'official') === ownerFilter) &&
       (!q || i.name.toLocaleLowerCase('id').includes(q)));
+    const page = paginateUserItems(grid, list, currentPage, PAGE_SIZE, goToPage, 'barang');
+    currentPage = page.page;
     if (!list.length) { grid.innerHTML = '<p class="muted">Belum ada barang yang cocok.</p>'; return; }
-    grid.innerHTML = list.map((i) => {
+    grid.innerHTML = page.items.map((i) => {
       const img = safeMarketplaceImageUrl(i.imageUrl);
       const rating = i.ratingCount ? `★ ${(i.ratingSum / i.ratingCount).toFixed(1)} (${i.ratingCount})` : 'Belum ada ulasan';
       const ownerBadge = i.ownerType === 'user'
@@ -7541,6 +7636,11 @@ async function renderRentalHome() {
     }).join('');
   };
 
+  function goToPage(page) {
+    currentPage = page;
+    draw();
+  }
+
   if (filterBox) {
     filterBox.innerHTML = `<div class="rt-filter-row">${[{ value: 'all', label: 'Semua' }, ...RENTAL_CATEGORIES]
       .map((c) => `<button type="button" class="rt-chip ${c.value === 'all' ? 'is-active' : ''}" data-cat="${c.value}">${c.label}</button>`).join('')}</div>
@@ -7552,12 +7652,13 @@ async function renderRentalHome() {
       if (!btn && !ownerBtn) return;
       if (btn) category = btn.dataset.cat;
       if (ownerBtn) ownerFilter = ownerBtn.dataset.owner;
+      currentPage = 1;
       const group = ownerBtn ? '[data-owner]' : '[data-cat]';
       filterBox.querySelectorAll(group).forEach((b) => b.classList.toggle('is-active', b === (ownerBtn || btn)));
       draw();
     });
   }
-  searchInput?.addEventListener('input', draw);
+  searchInput?.addEventListener('input', () => { currentPage = 1; draw(); });
 
   const CACHE_KEY = 'rental_items_cache_v1';
   const load = async () => {
@@ -7900,6 +8001,8 @@ async function renderRentalOrders(user) {
   const wantedId = (new URLSearchParams(window.location.search).get('orderId') || '').trim();
   let orders = [];
   let draftRating = 0;
+  let orderListPage = 1;
+  const ORDER_PAGE_SIZE = 8;
 
   const period = (o) => `${rentalPeriodText(o)} (${rentalDurationText(o)})`;
   const badge = (o) => { const [label, cls] = RENTAL_STATUS[o.status] || [o.status || '-', '']; return `<span class="commerce-status ${cls}">${escapeHtml(label)}</span>`; };
@@ -7909,13 +8012,22 @@ async function renderRentalOrders(user) {
 
   const renderList = () => {
     if (!orders.length) { box.innerHTML = '<div class="commerce-empty">Belum ada sewa. <a href="index.html">Pilih barang dari katalog</a>.</div>'; return; }
-    box.innerHTML = `<div class="rt-order-list">${orders.map((o) => `<a class="rt-order" href="pesanan.html?orderId=${encodeURIComponent(o.id)}">
+    box.innerHTML = '<div class="rt-order-list"></div>';
+    const list = box.querySelector('.rt-order-list');
+    const page = paginateUserItems(list, orders, orderListPage, ORDER_PAGE_SIZE, goToOrderPage, 'pesanan');
+    orderListPage = page.page;
+    list.innerHTML = page.items.map((o) => `<a class="rt-order" href="pesanan.html?orderId=${encodeURIComponent(o.id)}">
       <div class="rt-order-top"><strong class="rt-order-code">${escapeHtml(o.orderCode || o.id)}</strong>${badge(o)}</div>
       <div class="rt-order-item">${escapeHtml(o.itemName || 'Barang')} × ${Number(o.qty) || 1} ${ownerBadge(o)}</div>
       <div class="rt-order-meta">${escapeHtml(period(o))}</div>
       <div class="rt-order-foot"><div><small>Total sewa</small><strong>${formatCurrency(o.totalAmount || 0)}</strong></div><span class="rt-order-go">Lihat detail →</span></div>
-    </a>`).join('')}</div>`;
+    </a>`).join('');
   };
+
+  function goToOrderPage(page) {
+    orderListPage = page;
+    renderList();
+  }
 
   const renderDetail = async (o) => {
     let review = null;
@@ -8034,6 +8146,8 @@ async function renderRentalMyItems(user) {
   const deliveryEnabled = form.elements.deliveryEnabled;
   const deliveryFeeRow = document.querySelector('[data-owner-delivery-fee]');
   let items = [], images = [], editingId = '', saving = false;
+  let itemsPage = 1;
+  const ITEMS_PAGE_SIZE = 8;
   const say = (text, error) => {
     if (!statusEl) return;
     statusEl.textContent = text || '';
@@ -8090,10 +8204,10 @@ async function renderRentalMyItems(user) {
   };
   form.querySelector('[data-owner-reset]').addEventListener('click', reset);
   deliveryEnabled.addEventListener('change', () => { deliveryFeeRow.hidden = !deliveryEnabled.checked; });
-  const load = async () => {
-    const result = await jasaRequest('rental-owner-my-items', {}, user);
-    items = result.items || [];
-    list.innerHTML = items.length ? items.map((item) => {
+  const drawItems = () => {
+    const page = paginateUserItems(list, items, itemsPage, ITEMS_PAGE_SIZE, goToItemsPage, 'barang');
+    itemsPage = page.page;
+    list.innerHTML = items.length ? page.items.map((item) => {
       const approval = item.approvalStatus || 'approved';
       const label = { pending: 'Menunggu', approved: 'Disetujui', rejected: 'Ditolak' }[approval] || 'Menunggu';
       const tone = { pending: 'pending', approved: 'approved', rejected: 'rejected' }[approval] || 'pending';
@@ -8106,6 +8220,15 @@ async function renderRentalMyItems(user) {
           <div class="rt-owner-actions"><button type="button" class="btn btn-secondary" data-owner-edit="${escapeHtml(item.id)}">Edit</button><button type="button" class="btn btn-secondary" data-owner-toggle="${escapeHtml(item.id)}">${item.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button><button type="button" class="btn btn-soft" data-owner-delete="${escapeHtml(item.id)}">Hapus</button></div>
         </div></article>`;
     }).join('') : '<p class="muted">Belum ada barang. Isi formulir di atas untuk mulai menyewakan.</p>';
+  };
+  function goToItemsPage(page) {
+    itemsPage = page;
+    drawItems();
+  }
+  const load = async () => {
+    const result = await jasaRequest('rental-owner-my-items', {}, user);
+    items = result.items || [];
+    drawItems();
   };
   list.addEventListener('click', async (event) => {
     const edit = event.target.closest('[data-owner-edit]');
@@ -8174,6 +8297,9 @@ async function renderRentalIncoming(user) {
   const list = document.querySelector('[data-owner-orders]');
   const statusEl = document.querySelector('[data-owner-status]');
   if (!list) return;
+  let currentPage = 1;
+  let latestOrders = [];
+  const PAGE_SIZE = 10;
   const say = (text, error) => {
     if (!statusEl) return;
     statusEl.textContent = text || '';
@@ -8186,7 +8312,9 @@ async function renderRentalIncoming(user) {
   };
   const render = (orders) => {
     const sorted = [...orders].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-    list.innerHTML = sorted.length ? sorted.map((order) => {
+    const page = paginateUserItems(list, sorted, currentPage, PAGE_SIZE, goToPage, 'pesanan');
+    currentPage = page.page;
+    list.innerHTML = sorted.length ? page.items.map((order) => {
       const [label, className] = RENTAL_STATUS[order.status] || [order.status, ''];
       const wa = waLink(order.buyerPhone);
       let actions = '';
@@ -8202,6 +8330,10 @@ async function renderRentalIncoming(user) {
         </div></article>`;
     }).join('') : '<p class="muted">Belum ada sewa masuk.</p>';
   };
+  function goToPage(page) {
+    currentPage = page;
+    render(latestOrders);
+  }
   list.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-owner-status-action]');
     if (!button) return;
@@ -8224,7 +8356,8 @@ async function renderRentalIncoming(user) {
   });
   const load = async () => {
     const result = await jasaRequest('rental-owner-orders', {}, user);
-    render(result.orders || []);
+    latestOrders = result.orders || [];
+    render(latestOrders);
   };
   try { await load(); }
   catch (error) { list.innerHTML = `<p class="commerce-error">${escapeHtml(error.message || 'Sewa masuk gagal dimuat.')}</p>`; }
@@ -8559,9 +8692,12 @@ function adopsiSidebar() {
 async function renderAdopsiHome() {
   const grid = document.querySelector('[data-adopsi-grid]');
   if (!grid) return;
+  const pagination = document.querySelector('[data-adopsi-pagination]');
+  const PAGE_SIZE = 12;
   let pets = [];
   let species = 'all';
   let sex = 'all';
+  let currentPage = 1;
   const search = document.querySelector('[data-adopsi-search]');
 
   const draw = () => {
@@ -8571,21 +8707,38 @@ async function renderAdopsiHome() {
       (sex === 'all' || pet.sex === sex) &&
       (!q || `${pet.name} ${pet.breed || ''} ${pet.city || ''}`.toLowerCase().includes(q))
     );
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    currentPage = Math.min(currentPage, pages);
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    const visible = list.slice(startIndex, startIndex + PAGE_SIZE);
     if (!list.length) {
       grid.innerHTML = adopsiEmptyHtml(pets.length ? 'Tidak ada hewan yang cocok dengan pencarian dan filter.' : 'Belum ada hewan yang tersedia untuk diadopsi.');
-      return;
+    } else {
+      grid.innerHTML = visible.map((pet) => {
+        const image = safeMarketplaceImageUrl(pet.imageUrl || pet.images?.[0]);
+        const fee = Number(pet.rehomingFee) > 0 ? `Biaya ${formatCurrency(pet.rehomingFee)}` : 'Gratis';
+        return `<a class="ad-card" href="hewan.html?id=${encodeURIComponent(pet.id)}">
+          ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(pet.name)}" loading="lazy">` : '<div class="ad-noimg">Tanpa foto</div>'}
+          <div class="ad-card-body"><span class="ad-tag">${escapeHtml(adopsiSpeciesLabel(pet.species))}</span><h3>${escapeHtml(pet.name)}</h3>
+          <div class="ad-meta">${escapeHtml(pet.breed || 'Ras tidak diketahui')} · ${escapeHtml(adopsiSexLabel(pet.sex))}</div>
+          <div class="ad-meta">${escapeHtml(adopsiAgeText(pet.ageMonths))} · ${escapeHtml(pet.city || '')}</div>
+          <div class="ad-meta"><b>${escapeHtml(fee)}</b></div></div></a>`;
+      }).join('');
     }
-    grid.innerHTML = list.map((pet) => {
-      const image = safeMarketplaceImageUrl(pet.imageUrl || pet.images?.[0]);
-      const fee = Number(pet.rehomingFee) > 0 ? `Biaya ${formatCurrency(pet.rehomingFee)}` : 'Gratis';
-      return `<a class="ad-card" href="hewan.html?id=${encodeURIComponent(pet.id)}">
-        ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(pet.name)}" loading="lazy">` : '<div class="ad-noimg">Tanpa foto</div>'}
-        <div class="ad-card-body"><span class="ad-tag">${escapeHtml(adopsiSpeciesLabel(pet.species))}</span><h3>${escapeHtml(pet.name)}</h3>
-        <div class="ad-meta">${escapeHtml(pet.breed || 'Ras tidak diketahui')} · ${escapeHtml(adopsiSexLabel(pet.sex))}</div>
-        <div class="ad-meta">${escapeHtml(adopsiAgeText(pet.ageMonths))} · ${escapeHtml(pet.city || '')}</div>
-        <div class="ad-meta"><b>${escapeHtml(fee)}</b></div></div></a>`;
-    }).join('');
+    if (pagination) {
+      pagination.innerHTML = `<span>Menampilkan ${visible.length ? startIndex + 1 : 0}–${startIndex + visible.length} dari ${list.length} hewan</span>
+        <div class="ad-pagination-controls">
+          <button type="button" data-adopsi-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>Sebelumnya</button>
+          <span>Halaman ${currentPage} dari ${pages}</span>
+          <button type="button" data-adopsi-page="${currentPage + 1}" ${currentPage === pages ? 'disabled' : ''}>Berikutnya</button>
+        </div>`;
+    }
   };
+
+  function goToOrderPage(page) {
+    orderListPage = page;
+    renderOrders(orderData);
+  }
 
   const filter = document.querySelector('[data-adopsi-filters]');
   if (filter) {
@@ -8597,6 +8750,7 @@ async function renderAdopsiHome() {
       const button = event.target.closest('[data-species]');
       if (!button) return;
       species = button.dataset.species;
+      currentPage = 1;
       filter.querySelectorAll('[data-species]').forEach((item) => {
         item.classList.toggle('is-active', item === button);
         item.setAttribute('aria-pressed', String(item === button));
@@ -8605,13 +8759,25 @@ async function renderAdopsiHome() {
     });
     filter.querySelector('[data-adopsi-sex]').addEventListener('change', (event) => {
       sex = event.target.value;
+      currentPage = 1;
       draw();
     });
   }
-  search?.addEventListener('input', draw);
+  search?.addEventListener('input', () => {
+    currentPage = 1;
+    draw();
+  });
+  pagination?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-adopsi-page]');
+    if (!button || button.disabled) return;
+    currentPage = Number(button.dataset.adopsiPage);
+    draw();
+    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   const load = async () => {
     grid.innerHTML = adopsiSkeleton('cards', 6);
+    if (pagination) pagination.innerHTML = '';
     try {
       const response = await withTimeout(fetch('/api/marketplace?action=adopsi-public-pets'), 15000, 'Memuat katalog hewan');
       const data = await response.json();
@@ -8826,6 +8992,8 @@ async function renderAdopsiMyPets(user) {
   let images = [];
   let editingId = '';
   let pets = [];
+  let petsPage = 1;
+  const PETS_PAGE_SIZE = 8;
   const say = (text) => { if (status) status.textContent = text || ''; };
   const inKalsel = (lat, lng) => lat >= -4.3 && lat <= -1.2 && lng >= 114.3 && lng <= 116.8;
 
@@ -8906,18 +9074,10 @@ async function renderAdopsiMyPets(user) {
   };
   cancelEdit?.addEventListener('click', resetForm);
 
-  const load = async () => {
-    list.innerHTML = adopsiSkeleton('rows', 2);
-    try {
-      const result = await jasaRequest('adopsi-my-pets', {}, user);
-      pets = result.data || [];
-    } catch (error) {
-      console.error('[adopsi] hewan saya gagal dimuat:', error);
-      list.innerHTML = adopsiErrorHtml('Daftar hewan belum bisa dimuat.');
-      list.querySelector('[data-adopsi-retry]')?.addEventListener('click', load);
-      return;
-    }
-    list.innerHTML = pets.length ? pets.map((pet) => {
+  const drawPets = () => {
+    const page = paginateUserItems(list, pets, petsPage, PETS_PAGE_SIZE, goToPetsPage, 'hewan');
+    petsPage = page.page;
+    list.innerHTML = pets.length ? page.items.map((pet) => {
       const image = safeMarketplaceImageUrl(pet.imageUrl || pet.images?.[0]);
       const [label, cls] = pet.approvalStatus === 'approved' ? ['Disetujui', 'approved']
         : pet.approvalStatus === 'rejected' ? ['Ditolak', 'rejected'] : ['Menunggu persetujuan', 'pending'];
@@ -8928,6 +9088,22 @@ async function renderAdopsiMyPets(user) {
         ${pet.approvalNote ? `<p class="ad-note">Catatan admin: ${escapeHtml(pet.approvalNote)}</p>` : ''}
         <div class="ad-actions"><button class="btn btn-secondary" type="button" data-adopsi-edit="${escapeHtml(pet.id)}">Edit</button><button class="btn btn-secondary" type="button" data-adopsi-toggle="${escapeHtml(pet.id)}">${pet.active === false ? 'Aktifkan' : 'Nonaktifkan'}</button><button class="btn btn-soft" type="button" data-adopsi-delete="${escapeHtml(pet.id)}">Hapus</button></div></div></article>`;
     }).join('') : adopsiEmptyHtml('Belum ada hewan. Isi formulir di atas untuk mulai merehoming.');
+  };
+  function goToPetsPage(page) {
+    petsPage = page;
+    drawPets();
+  }
+  const load = async () => {
+    list.innerHTML = adopsiSkeleton('rows', 2);
+    try {
+      const result = await jasaRequest('adopsi-my-pets', {}, user);
+      pets = result.data || [];
+      drawPets();
+    } catch (error) {
+      console.error('[adopsi] hewan saya gagal dimuat:', error);
+      list.innerHTML = adopsiErrorHtml('Daftar hewan belum bisa dimuat.');
+      list.querySelector('[data-adopsi-retry]')?.addEventListener('click', load);
+    }
   };
 
   list.addEventListener('click', async (event) => {
@@ -9029,9 +9205,13 @@ async function renderAdopsiIncoming(user) {
   const list = document.querySelector('[data-adopsi-incoming]');
   if (!list) return;
   let apps = [];
+  let appsPage = 1;
+  const APPS_PAGE_SIZE = 8;
 
   const draw = () => {
-    list.innerHTML = apps.length ? apps.map((app) => {
+    const page = paginateUserItems(list, apps, appsPage, APPS_PAGE_SIZE, goToAppsPage, 'pengajuan');
+    appsPage = page.page;
+    list.innerHTML = apps.length ? page.items.map((app) => {
       const [label, cls] = ADOPSI_STATUS[app.status] || [app.status, ''];
       const id = escapeHtml(app.id);
       let actions = '';
@@ -9056,6 +9236,10 @@ async function renderAdopsiIncoming(user) {
         <div class="ad-actions">${actions}</div></div></article>`;
     }).join('') : adopsiEmptyHtml('Belum ada pengajuan masuk.');
   };
+  function goToAppsPage(page) {
+    appsPage = page;
+    draw();
+  }
 
   const load = async () => {
     list.innerHTML = adopsiSkeleton('rows', 2);
@@ -9270,6 +9454,9 @@ async function renderAdopsiChat(user) {
 async function renderAdopsiApplications(user) {
   const list = document.querySelector('[data-adopsi-applications]');
   if (!list) return;
+  let apps = [];
+  let appsPage = 1;
+  const APPS_PAGE_SIZE = 8;
   const followupWindow = (app, phase) => {
     if (app.status !== 'completed' || !Number(app.completedAt)) return { open: false, label: 'Menunggu serah terima selesai' };
     const day = (Date.now() - Number(app.completedAt)) / 86400000;
@@ -9293,12 +9480,10 @@ async function renderAdopsiApplications(user) {
     return `<form class="ad-review-form" data-ad-review-form="${escapeHtml(app.id)}"><h4>Beri ulasan adopsi</h4><label>Rating<select name="rating" required><option value="5">5 - Sangat baik</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1 - Kurang baik</option></select></label><label>Komentar<textarea name="comment" maxlength="600" rows="3"></textarea></label><button class="btn btn-secondary" type="submit">Kirim ulasan (+50 poin)</button></form>`;
   };
 
-  const load = async () => {
-    list.innerHTML = adopsiSkeleton('rows', 2);
-    try {
-      const result = await jasaRequest('adopsi-my-applications', {}, user);
-      const apps = result.data || [];
-      list.innerHTML = apps.length ? apps.map((app) => {
+  const drawApplications = () => {
+    const page = paginateUserItems(list, apps, appsPage, APPS_PAGE_SIZE, goToAppsPage, 'pengajuan');
+    appsPage = page.page;
+    list.innerHTML = apps.length ? page.items.map((app) => {
         const [label, cls] = ADOPSI_STATUS[app.status] || [app.status, ''];
         const id = escapeHtml(app.id);
         let actions = '';
@@ -9313,13 +9498,24 @@ async function renderAdopsiApplications(user) {
           ${app.rejectionNote ? `<p class="ad-note">Catatan: ${escapeHtml(app.rejectionNote)}</p>` : ''}
           ${followupHtml(app)}${reviewHtml(app)}
           <div class="ad-actions">${actions}</div></div></article>`;
-      }).join('') : adopsiEmptyHtml('Belum ada pengajuan adopsi.', 'index.html', 'Lihat katalog');
+    }).join('') : adopsiEmptyHtml('Belum ada pengajuan adopsi.', 'index.html', 'Lihat katalog');
+  };
+  const load = async () => {
+    list.innerHTML = adopsiSkeleton('rows', 2);
+    try {
+      const result = await jasaRequest('adopsi-my-applications', {}, user);
+      apps = result.data || [];
+      drawApplications();
     } catch (error) {
       console.error('[adopsi] pengajuan gagal dimuat:', error);
       list.innerHTML = adopsiErrorHtml('Pengajuan belum bisa dimuat.');
       list.querySelector('[data-adopsi-retry]')?.addEventListener('click', load);
     }
   };
+  function goToAppsPage(page) {
+    appsPage = page;
+    drawApplications();
+  }
 
   list.addEventListener('click', async (event) => {
     const cancel = event.target.closest('[data-adopsi-cancel]');

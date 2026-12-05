@@ -65,6 +65,7 @@
             <tbody id="ordersTableBody" class="divide-y divide-slate-100"><tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">Memuat pesanan...</td></tr></tbody>
           </table>
         </div>
+        <div id="ordersPagination" aria-label="Pagination pesanan"></div>
       </section>
     </main>
   </div>
@@ -93,6 +94,7 @@
   </dialog>
   <section id="shippingLabel" hidden></section>
 
+  <script src="/admin/table-pagination.js"></script>
   <script type="module">
     import { db, escapeHtml, formatRupiah, formatDate, requireAdmin } from '/admin/admin-firebase.js';
     import { collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -102,9 +104,12 @@
     const searchInput = document.getElementById('orderSearch');
     const dialog = document.getElementById('orderDialog');
     const pageStatus = document.getElementById('pageStatus');
+    const pagination = document.getElementById('ordersPagination');
+    const PAGE_SIZE = 10;
     const buyerFilter = new URLSearchParams(window.location.search).get('buyerId') || '';
     let orders = [];
     let activeOrder = null;
+    let currentPage = 1;
 
     const statusText = {
       awaiting_payment: 'Menunggu pembayaran', paid: 'Dibayar', processing: 'Diproses', shipped: 'Dikirim',
@@ -160,6 +165,8 @@
         const matchesBuyer = !buyerFilter || order.userId === buyerFilter;
         return matchesSearch && matchesStatus && matchesBuyer;
       });
+      const page = window.renderTablePagination(pagination, filtered, currentPage, PAGE_SIZE, goToPage);
+      currentPage = page.page;
 
       const awaiting = orders.filter((order) => order.status === 'awaiting_payment').length;
       const processing = orders.filter((order) => ['awaiting_confirmation', 'paid', 'processing'].includes(order.status)).length;
@@ -178,7 +185,7 @@
         body.innerHTML = '<tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">Belum ada pesanan yang cocok.</td></tr>';
         return;
       }
-      body.innerHTML = filtered.map((order) => {
+      body.innerHTML = page.rows.map((order) => {
         const itemSummary = (order.items || []).map((item) => `${escapeHtml(item.name || 'Barang')} × ${Math.max(0, Number(item.qty) || 0)}`).join('<br>') || '—';
         const badge = statusClass[order.status] || 'bg-slate-100 text-slate-700';
         return `<tr class="align-top ${order.needsAttention ? 'needs-attention' : ''}">
@@ -194,6 +201,11 @@
         </tr>`;
       }).join('');
       body.querySelectorAll('[data-open-order]').forEach((button) => button.addEventListener('click', () => openOrder(button.dataset.openOrder)));
+    }
+
+    function goToPage(page) {
+      currentPage = page;
+      renderRows();
     }
 
     function renderDetail(order) {
@@ -400,8 +412,8 @@
       });
     }
 
-    searchInput.addEventListener('input', renderRows);
-    statusFilter.addEventListener('change', renderRows);
+    searchInput.addEventListener('input', () => { currentPage = 1; renderRows(); });
+    statusFilter.addEventListener('change', () => { currentPage = 1; renderRows(); });
     document.getElementById('closeOrderDialog').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
     boot();
