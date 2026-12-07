@@ -3,13 +3,16 @@ import test from 'node:test';
 import {
   createPageSlug,
   createWaitingNotificationState,
+  changeTarget,
   ensurePageForProfile,
   normalizePhone,
   normalizeRegistrationPhones,
   publicPageResponse,
   removeProfile,
   resetPageSlug,
+  setAnnouncementAgreement,
   sendMatchNotifications,
+  updateOwnedPage,
   validatePageMessage
 } from './balikan.js';
 
@@ -18,6 +21,7 @@ function makeMemoryDb(initial = {}) {
     Object.entries(initial).map(([key, value]) => [key, structuredClone(value)])
   );
   const ref = (collection, id) => ({
+    id,
     key: `${collection}/${id}`,
     async get() {
       const value = documents.get(`${collection}/${id}`);
@@ -132,6 +136,51 @@ function makeMatch(notificationState = createWaitingNotificationState('waiting-a
   };
 }
 
+function makeAnnouncementDb() {
+  const now = Date.now();
+  const profile = (uid, name, slug, ownPhone) => ({
+    uid,
+    name,
+    email: `${uid}@private.test`,
+    ownPhone,
+    ownHash: `own-${uid}`,
+    targetHash: `target-${uid}`,
+    pageSlug: slug,
+    status: 'matched',
+    matchId: 'match-announcement',
+    expiresAt: now + 100000
+  });
+  return makeMemoryDb({
+    'balikan_profiles/user-a': profile('user-a', 'Full Name A', 'page-a', '6281111111111'),
+    'balikan_profiles/user-b': profile('user-b', 'Full Name B', 'page-b', '6282222222222'),
+    'balikan_pages/page-a': {
+      uid: 'user-a',
+      displayName: 'Ayu',
+      message: 'Pesan privat halaman A',
+      active: true
+    },
+    'balikan_pages/page-b': {
+      uid: 'user-b',
+      displayName: 'Bima',
+      message: 'Pesan privat halaman B',
+      active: true
+    },
+    'balikan_matches/match-announcement': {
+      status: 'matched',
+      participants: [
+        { uid: 'user-a', name: 'Full Name A', email: 'user-a@private.test' },
+        { uid: 'user-b', name: 'Full Name B', email: 'user-b@private.test' }
+      ],
+      notificationState: {},
+      announcementConsents: {},
+      announcedAt: null,
+      expiresAt: now + 100000
+    },
+    'balikan_limits/own-user-a': { activeUid: 'user-a', lastTargetChangeAt: 0 },
+    'balikan_limits/own-user-b': { activeUid: 'user-b', lastTargetChangeAt: 0 }
+  });
+}
+
 test('creates long random page slugs', () => {
   const first = createPageSlug();
   const second = createPageSlug();
@@ -172,25 +221,184 @@ test('public page data contains only the approved fields', () => {
   });
 
   assert.deepEqual(response, {
+    state: 'open',
     displayName: 'Nina',
-    message: 'Aku masih terbuka',
-    active: true
+    message: 'Aku masih terbuka'
   });
-  assert.deepEqual(Object.keys(response).sort(), ['active', 'displayName', 'message']);
+  assert.deepEqual(Object.keys(response).sort(), ['displayName', 'message', 'state']);
 });
 
 test('unknown, disabled, and closed-profile pages share a neutral response', () => {
-  const neutral = { displayName: '', message: '', active: false };
-  const page = { displayName: 'Nina', message: 'Ayo', active: true };
+  const neutral = { state: 'inactive' };
+  const page = { uid: 'owner', displayName: 'Nina', message: 'Ayo', active: true };
   assert.deepEqual(publicPageResponse(null, null), neutral);
   assert.deepEqual(publicPageResponse({ ...page, active: false }, {
     status: 'active',
+    uid: 'owner',
     expiresAt: Date.now() + 100000
   }), neutral);
   assert.deepEqual(publicPageResponse(page, {
     status: 'closed',
+    uid: 'owner',
     expiresAt: Date.now() + 100000
   }), neutral);
+});
+
+test('a matched page stays open without any public agreement', () => {
+  const db = makeAnnouncementDb();
+  const response = publicPageResponse(
+    db.getDocument('balikan_pages/page-a'),
+    db.getDocument('balikan_profiles/user-a'),
+    true,
+    db.getDocument('balikan_matches/match-announcement')
+  );
+
+  assert.deepEqual(response, {
+    state: 'open',
+    displayName: 'Ayu',
+    message: 'Pesan privat halaman A'
+  });
+  assert.doesNotMatch(JSON.stringify(response), /Full Name|private\.test|628|user-a|user-b/);
+});
+
+test('one agreement remains private and does not change either public page', async () => {
+  const db = makeAnnouncementDb();
+  await setAnnouncementAgreement('user-a', true, db);
+  const match = db.getDocument('balikan_matches/match-announcement');
+  const response = publicPageResponse(
+    db.getDocument('balikan_pages/page-a'),
+    db.getDocument('balikan_profiles/user-a'),
+    true,
+    match,
+    db.getDocument('balikan_profiles/user-b'),
+    db.getDocument('balikan_pages/page-b')
+  );
+
+  assert.equal(match.announcementConsents['user-a'], true);
+  assert.equal(match.announcedAt, null);
+  assert.deepEqual(response, {
+    state: 'open',
+    displayName: 'Ayu',
+    message: 'Pesan privat halaman A'
+  });
+});
+
+test('two agreements publish only both nicknames and the announcement date', async () => {
+  const db = makeAnnouncementDb();
+  await setAnnouncementAgreement('user-a', true, db);
+  const consent = await setAnnouncementAgreement('user-b', true, db);
+  const match = db.getDocument('balikan_matches/match-announcement');
+  const response = publicPageResponse(
+    db.getDocument('balikan_pages/page-a'),
+    db.getDocument('balikan_profiles/user-a'),
+    true,
+    match,
+    db.getDocument('balikan_profiles/user-b'),
+    db.getDocument('balikan_pages/page-b')
+  );
+
+  assert.deepEqual(consent, { myAgree: true, partnerAgree: true, announced: true });
+  assert.deepEqual(response, {
+    state: 'together',
+    displayNames: ['Ayu', 'Bima'],
+    announcedAt: match.announcedAt
+  });
+  assert.deepEqual(Object.keys(response).sort(), ['announcedAt', 'displayNames', 'state']);
+  assert.doesNotMatch(JSON.stringify(response), /Full Name|private\.test|628|user-a|user-b|Pesan/);
+});
+
+test('either person can cancel and immediately remove the announcement', async () => {
+  const db = makeAnnouncementDb();
+  await setAnnouncementAgreement('user-a', true, db);
+  await setAnnouncementAgreement('user-b', true, db);
+  const result = await setAnnouncementAgreement('user-a', false, db);
+  const match = db.getDocument('balikan_matches/match-announcement');
+  const response = publicPageResponse(
+    db.getDocument('balikan_pages/page-b'),
+    db.getDocument('balikan_profiles/user-b'),
+    true,
+    match,
+    db.getDocument('balikan_profiles/user-a'),
+    db.getDocument('balikan_pages/page-a')
+  );
+
+  assert.deepEqual(result, { myAgree: false, partnerAgree: false, announced: false });
+  assert.deepEqual(match.announcementConsents, {});
+  assert.equal(match.announcedAt, null);
+  assert.equal(response.state, 'open');
+});
+
+test('disabling either page revokes the announcement on both pages', async () => {
+  const db = makeAnnouncementDb();
+  await setAnnouncementAgreement('user-a', true, db);
+  await setAnnouncementAgreement('user-b', true, db);
+  await updateOwnedPage('user-a', {
+    displayName: 'Ayu',
+    message: '',
+    active: false
+  }, db);
+  const match = db.getDocument('balikan_matches/match-announcement');
+  const ownResponse = publicPageResponse(
+    db.getDocument('balikan_pages/page-a'),
+    db.getDocument('balikan_profiles/user-a'),
+    true,
+    match
+  );
+  const partnerResponse = publicPageResponse(
+    db.getDocument('balikan_pages/page-b'),
+    db.getDocument('balikan_profiles/user-b'),
+    true,
+    match,
+    db.getDocument('balikan_profiles/user-a'),
+    db.getDocument('balikan_pages/page-a')
+  );
+
+  assert.deepEqual(match.announcementConsents, {});
+  assert.equal(match.announcedAt, null);
+  assert.deepEqual(ownResponse, { state: 'inactive' });
+  assert.equal(partnerResponse.state, 'open');
+  assert.equal('displayNames' in partnerResponse, false);
+});
+
+test('changing a page nickname clears both approvals and the announcement', async () => {
+  const db = makeAnnouncementDb();
+  await setAnnouncementAgreement('user-a', true, db);
+  await setAnnouncementAgreement('user-b', true, db);
+
+  const result = await updateOwnedPage('user-a', {
+    displayName: 'Ayu Baru',
+    message: '',
+    active: true
+  }, db);
+  const match = db.getDocument('balikan_matches/match-announcement');
+
+  assert.equal(db.getDocument('balikan_pages/page-a').displayName, 'Ayu Baru');
+  assert.deepEqual(match.announcementConsents, {});
+  assert.equal(match.announcedAt, null);
+  assert.equal(result.myAgree, false);
+  assert.equal(result.partnerAgree, false);
+  assert.equal(result.announced, false);
+});
+
+test('changing the target removes the match and its announcement state', async () => {
+  const db = makeAnnouncementDb();
+  await setAnnouncementAgreement('user-a', true, db);
+  await setAnnouncementAgreement('user-b', true, db);
+  const originalSecret = process.env.BALIKAN_SECRET;
+  process.env.BALIKAN_SECRET = 'test-secret-with-at-least-32-characters';
+
+  try {
+    const result = await changeTarget('user-a', '081234567890', db);
+    assert.equal(result.status, 'waiting');
+    assert.equal(db.getDocument('balikan_matches/match-announcement'), undefined);
+    assert.equal(db.getDocument('balikan_profiles/user-a').matchId, null);
+    assert.equal(db.getDocument('balikan_profiles/user-a').status, 'active');
+    assert.equal(db.getDocument('balikan_profiles/user-b').matchId, null);
+    assert.equal(db.getDocument('balikan_profiles/user-b').status, 'active');
+  } finally {
+    if (originalSecret === undefined) delete process.env.BALIKAN_SECRET;
+    else process.env.BALIKAN_SECRET = originalSecret;
+  }
 });
 
 test('rejects phone numbers, links, and overlong public messages', () => {
@@ -245,7 +453,18 @@ test('withdrawing a profile deletes its public page and slug', async () => {
     'balikan_profiles/owner': {
       status: 'active',
       ownHash: 'own-hash',
-      pageSlug: slug
+      pageSlug: slug,
+      matchId: 'match-announcement'
+    },
+    'balikan_profiles/partner': {
+      status: 'matched',
+      matchId: 'match-announcement'
+    },
+    'balikan_matches/match-announcement': {
+      status: 'matched',
+      participants: [{ uid: 'owner' }, { uid: 'partner' }],
+      announcementConsents: { owner: true, partner: true },
+      announcedAt: Date.now()
     },
     'balikan_limits/own-hash': { activeUid: 'owner' },
     [`balikan_pages/${slug}`]: {
@@ -259,6 +478,9 @@ test('withdrawing a profile deletes its public page and slug', async () => {
   assert.equal(await removeProfile('owner', '', db), true);
   assert.equal(db.getDocument('balikan_profiles/owner'), undefined);
   assert.equal(db.getDocument(`balikan_pages/${slug}`), undefined);
+  assert.equal(db.getDocument('balikan_matches/match-announcement'), undefined);
+  assert.equal(db.getDocument('balikan_profiles/partner').matchId, null);
+  assert.equal(db.getDocument('balikan_profiles/partner').status, 'active');
 });
 
 test('normalizes Indonesian WhatsApp number formats to the same value', () => {

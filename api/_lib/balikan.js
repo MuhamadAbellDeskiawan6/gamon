@@ -58,21 +58,66 @@ export function validatePageMessage(value) {
   return message;
 }
 
-export function publicPageResponse(page, profile, matchIsActive = true, now = Date.now()) {
+export function publicPageResponse(
+  page,
+  profile,
+  matchIsActive = true,
+  match = null,
+  partnerProfile = null,
+  partnerPage = null,
+  now = Date.now()
+) {
+  const inactive = { state: 'inactive' };
   if (
     !page ||
     !profile ||
     page.active !== true ||
     !['active', 'matched'].includes(profile.status) ||
     isExpired(profile, now) ||
-    !matchIsActive
+    !matchIsActive ||
+    (profile.uid && page.uid !== profile.uid)
   ) {
-    return { displayName: '', message: '', active: false };
+    return inactive;
+  }
+
+  const consent = match?.announcementConsents || {};
+  const participants = Array.isArray(match?.participants) ? match.participants : [];
+  const participantUids = [...new Set(participants
+    .filter((person) => person?.uid)
+    .map((person) => String(person.uid)))];
+  const partner = participants.find((person) => person?.uid && person.uid !== profile.uid);
+  const together = Boolean(
+    match &&
+    ['matched', 'awaiting_consent', 'confirmed'].includes(match.status) &&
+    profile.status === 'matched' &&
+    profile.matchId &&
+    participants.length === 2 &&
+    participantUids.length === 2 &&
+    partner &&
+    participants.some((person) => person?.uid === profile.uid) &&
+    consent[profile.uid] === true &&
+    consent[partner.uid] === true &&
+    Number(match.announcedAt) > 0 &&
+    partnerProfile &&
+    partnerProfile.uid === partner.uid &&
+    partnerProfile.matchId === profile.matchId &&
+    partnerProfile.status === 'matched' &&
+    !isExpired(partnerProfile, now) &&
+    partnerPage?.uid === partner.uid &&
+    partnerProfile.pageSlug &&
+    partnerPage.active === true
+  );
+  if (together) {
+    return {
+      state: 'together',
+      displayNames: [String(page.displayName || ''), String(partnerPage.displayName || '')],
+      announcedAt: Number(match.announcedAt)
+    };
   }
   return {
+    state: 'open',
     displayName: String(page.displayName || ''),
-    message: String(page.message || ''),
-    active: true
+    message: String(page.message || '')
   };
 }
 
@@ -374,6 +419,8 @@ async function createMatchIfReciprocal(uid, db = getAdminDb()) {
       status: 'matched',
       notificationRecipientUid: candidateUid,
       notificationState,
+      announcementConsents: {},
+      announcedAt: null,
       createdAt,
       expiresAt: Math.min(Number(currentOwn.expiresAt), Number(currentCandidate.expiresAt)),
       updatedAt: createdAt
@@ -568,38 +615,62 @@ async function getOwnedPage(uid, profile, db = getAdminDb()) {
     url: pageUrlForSlug(slug),
     displayName: String(page.displayName || ''),
     message: String(page.message || ''),
-    active: publicPageResponse(page, profile, matchIsActive).active
+    active: publicPageResponse(page, profile, matchIsActive).state !== 'inactive'
   };
 }
 
 async function getPublicPage(slugValue) {
   const slug = String(slugValue || '').trim();
-  if (!/^[a-f0-9]{32}$/.test(slug)) return { displayName: '', message: '', active: false };
+  if (!/^[a-f0-9]{32}$/.test(slug)) return { state: 'inactive' };
   const db = getAdminDb();
   const pageSnapshot = await db.collection(PAGE_COLLECTION).doc(slug).get();
-  if (!pageSnapshot.exists) return { displayName: '', message: '', active: false };
+  if (!pageSnapshot.exists) return { state: 'inactive' };
   const page = pageSnapshot.data() || {};
   const uid = String(page.uid || '');
-  if (!uid) return { displayName: '', message: '', active: false };
+  if (!uid) return { state: 'inactive' };
   const profileSnapshot = await db.collection(PROFILE_COLLECTION).doc(uid).get();
-  if (!profileSnapshot.exists) return { displayName: '', message: '', active: false };
-  const profile = profileSnapshot.data() || {};
-  if (profile.pageSlug !== slug) return { displayName: '', message: '', active: false };
+  if (!profileSnapshot.exists) return { state: 'inactive' };
+  const profile = { ...(profileSnapshot.data() || {}), uid };
+  if (profile.pageSlug !== slug) return { state: 'inactive' };
   let matchIsActive = true;
+  let match = null;
+  let partnerProfile = null;
+  let partnerPage = null;
   if (profile.matchId) {
     const matchSnapshot = await db.collection(MATCH_COLLECTION).doc(String(profile.matchId)).get();
-    if (matchSnapshot.exists && matchSnapshot.data()?.status === 'closed') matchIsActive = false;
+    if (matchSnapshot.exists) {
+      match = matchSnapshot.data() || {};
+      matchIsActive = match.status !== 'closed';
+      const consents = match.announcementConsents || {};
+      const participants = Array.isArray(match.participants) ? match.participants : [];
+      const partner = participants.find((person) => person?.uid && person.uid !== uid);
+      if (
+        matchIsActive &&
+        Number(match.announcedAt) > 0 &&
+        partner &&
+        consents[uid] === true &&
+        consents[partner.uid] === true
+      ) {
+        const partnerSnapshot = await db.collection(PROFILE_COLLECTION).doc(partner.uid).get();
+        if (partnerSnapshot.exists) {
+          partnerProfile = { ...(partnerSnapshot.data() || {}), uid: partner.uid };
+          if (partnerProfile.pageSlug) {
+            const partnerPageSnapshot = await db.collection(PAGE_COLLECTION).doc(String(partnerProfile.pageSlug)).get();
+            if (partnerPageSnapshot.exists) partnerPage = partnerPageSnapshot.data() || {};
+          }
+        }
+      }
+    }
   }
-  return publicPageResponse(page, profile, matchIsActive);
+  return publicPageResponse(page, profile, matchIsActive, match, partnerProfile, partnerPage);
 }
 
-async function updateOwnedPage(uid, body) {
+export async function updateOwnedPage(uid, body, db = getAdminDb()) {
   const displayName = validatePageDisplayName(body.displayName);
   const message = validatePageMessage(body.message);
   if (typeof body.active !== 'boolean') {
     throw fail(400, 'invalid-page-active', 'Pilih apakah halaman ingin diaktifkan.');
   }
-  const db = getAdminDb();
   const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
   const profileSnapshot = await profileRef.get();
   const profile = assertProfileExists(profileSnapshot);
@@ -622,9 +693,123 @@ async function updateOwnedPage(uid, body) {
     if (!pageSnapshot.exists || pageSnapshot.data()?.uid !== uid) {
       throw fail(404, 'page-not-found', 'Halaman balikan tidak ditemukan. Muat ulang dashboard.');
     }
+    const currentPage = pageSnapshot.data() || {};
+    const announcementChanged =
+      currentPage.displayName !== displayName ||
+      body.active === false;
+    if (announcementChanged && currentProfile.matchId) {
+      const matchRef = db.collection(MATCH_COLLECTION).doc(String(currentProfile.matchId));
+      const matchSnapshot = await tx.get(matchRef);
+      if (matchSnapshot.exists) {
+        tx.update(matchRef, {
+          announcementConsents: {},
+          announcedAt: null,
+          updatedAt: now
+        });
+      }
+    }
     tx.update(pageRef, { displayName, message, active: body.active, updatedAt: now });
   });
   return getUserStatus(uid, db);
+}
+
+export async function setAnnouncementAgreement(uid, agree, db = getAdminDb()) {
+  if (typeof agree !== 'boolean') {
+    throw fail(400, 'invalid-announcement-agreement', 'Persetujuan pengumuman harus dipilih.');
+  }
+  const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
+  return db.runTransaction(async (tx) => {
+    const profileSnapshot = await tx.get(profileRef);
+    const profile = assertProfileExists(profileSnapshot);
+    if (profile.status !== 'matched' || !profile.matchId || isExpired(profile)) {
+      throw fail(409, 'match-not-active', 'Persetujuan hanya dapat diberikan saat match aktif.');
+    }
+
+    const matchRef = db.collection(MATCH_COLLECTION).doc(String(profile.matchId));
+    const matchSnapshot = await tx.get(matchRef);
+    if (!matchSnapshot.exists) throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    const match = matchSnapshot.data() || {};
+    if (
+      !['matched', 'awaiting_consent', 'confirmed'].includes(match.status) ||
+      (Number(match.expiresAt) > 0 && Number(match.expiresAt) <= Date.now())
+    ) {
+      throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    }
+
+    const participants = Array.isArray(match.participants) ? match.participants : [];
+    const participantUids = [...new Set(participants
+      .filter((person) => person && typeof person === 'object')
+      .map((person) => String(person.uid || ''))
+      .filter(Boolean))];
+    if (
+      participants.length !== 2 ||
+      participantUids.length !== 2 ||
+      !participantUids.includes(uid)
+    ) {
+      throw fail(409, 'match-invalid', 'Data peserta match tidak valid.');
+    }
+    const partnerUid = participantUids.find((participantUid) => participantUid !== uid);
+    const partnerRef = db.collection(PROFILE_COLLECTION).doc(partnerUid);
+    const partnerSnapshot = await tx.get(partnerRef);
+    if (!partnerSnapshot.exists) throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    const partnerProfile = partnerSnapshot.data() || {};
+    if (
+      partnerProfile.status !== 'matched' ||
+      partnerProfile.matchId !== profile.matchId ||
+      isExpired(partnerProfile)
+    ) {
+      throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    }
+
+    if (agree) {
+      const ownPageRef = profile.pageSlug
+        ? db.collection(PAGE_COLLECTION).doc(String(profile.pageSlug))
+        : null;
+      const partnerPageRef = partnerProfile.pageSlug
+        ? db.collection(PAGE_COLLECTION).doc(String(partnerProfile.pageSlug))
+        : null;
+      if (!ownPageRef || !partnerPageRef) {
+        throw fail(409, 'pages-not-active', 'Aktifkan halaman kalian berdua sebelum mengumumkan.');
+      }
+      const [ownPageSnapshot, partnerPageSnapshot] = await Promise.all([
+        tx.get(ownPageRef),
+        tx.get(partnerPageRef)
+      ]);
+      if (
+        !ownPageSnapshot.exists ||
+        ownPageSnapshot.data()?.uid !== uid ||
+        ownPageSnapshot.data()?.active !== true ||
+        !partnerPageSnapshot.exists ||
+        partnerPageSnapshot.data()?.uid !== partnerUid ||
+        partnerPageSnapshot.data()?.active !== true
+      ) {
+        throw fail(409, 'pages-not-active', 'Aktifkan halaman kalian berdua sebelum mengumumkan.');
+      }
+    }
+
+    const now = Date.now();
+    let announcementConsents = {};
+    let announcedAt = null;
+    if (agree) {
+      announcementConsents = {
+        ...(match.announcementConsents || {}),
+        [uid]: true
+      };
+      if (announcementConsents[partnerUid] === true) {
+        announcedAt = Number(match.announcedAt) || now;
+      }
+    }
+    tx.update(matchRef, {
+      announcementConsents,
+      announcedAt,
+      updatedAt: now
+    });
+    return {
+      myAgree: announcementConsents[uid] === true,
+      partnerAgree: announcementConsents[partnerUid] === true,
+      announced: Boolean(announcedAt)
+    };
+  });
 }
 
 export async function resetPageSlug(uid, db = getAdminDb(), slugFactory = createPageSlug) {
@@ -725,7 +910,14 @@ async function getUserStatus(uid, db = getAdminDb()) {
     throw fail(403, 'match-access-denied', 'Match tidak dapat diakses.');
   }
   if (match.status === 'closed') {
-    return { status: 'closed', hasProfile: true, page: page ? { ...page, active: false } : null };
+    return {
+      status: 'closed',
+      hasProfile: true,
+      page: page ? { ...page, active: false } : null,
+      myAgree: false,
+      partnerAgree: false,
+      announced: false
+    };
   }
   if (!['matched', 'awaiting_consent', 'confirmed'].includes(match.status) || !other) {
     return { status: 'waiting', hasProfile: true, page };
@@ -740,11 +932,36 @@ async function getUserStatus(uid, db = getAdminDb()) {
   if (!otherProfile.ownPhone || isExpired(otherProfile)) {
     return { status: 'waiting', hasProfile: true, page };
   }
+  const partnerPageSnapshot = otherProfile.pageSlug
+    ? await db.collection(PAGE_COLLECTION).doc(String(otherProfile.pageSlug)).get()
+    : null;
+  const partnerPage = partnerPageSnapshot?.exists ? partnerPageSnapshot.data() || {} : {};
+  const canAnnounce = Boolean(
+    page?.active === true &&
+    otherProfile.status === 'matched' &&
+    otherProfile.matchId === profile.matchId &&
+    partnerPage.uid === other.uid &&
+    partnerPage.active === true
+  );
+  const announcementConsents = match.announcementConsents || {};
+  const myAgree = announcementConsents[uid] === true;
+  const partnerAgree = announcementConsents[other.uid] === true;
+  const announced = Boolean(canAnnounce && myAgree && partnerAgree && Number(match.announcedAt) > 0);
   return {
     status: 'matched',
     hasProfile: true,
     contact: { name: otherProfile.name, phone: otherProfile.ownPhone },
-    page
+    page: page ? {
+      ...page,
+      announced,
+      partnerDisplayName: String(partnerPage.displayName || '')
+    } : page,
+    partnerDisplayName: String(partnerPage.displayName || ''),
+    canAnnounce,
+    myAgree,
+    partnerAgree,
+    announced,
+    announcedAt: announced ? Number(match.announcedAt) : null
   };
 }
 
@@ -870,10 +1087,9 @@ async function removeMatchData(matchIdValue) {
   });
 }
 
-async function changeTarget(uid, value) {
+export async function changeTarget(uid, value, db = getAdminDb()) {
   const targetPhone = normalizePhone(value);
   const targetHash = phoneHash(targetPhone);
-  const db = getAdminDb();
   const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
   const profileSnapshot = await profileRef.get();
   const profile = assertProfileExists(profileSnapshot);
@@ -959,6 +1175,7 @@ export async function handleBalikanUserAction(action, req, res) {
   const methods = {
     'balikan-register': 'POST',
     'balikan-status': 'GET',
+    'balikan-announce': 'POST',
     'balikan-change-target': 'POST',
     'balikan-withdraw': 'POST',
     'balikan-page': 'GET',
@@ -978,7 +1195,10 @@ export async function handleBalikanUserAction(action, req, res) {
 
     const claims = await authenticateUser(req, { requireVerified: action !== 'balikan-withdraw' });
     const db = getAdminDb();
-    if (action !== 'balikan-withdraw') {
+    if (
+      action !== 'balikan-withdraw' &&
+      !(action === 'balikan-announce' && bodyOf(req).agree === false)
+    ) {
       const rateLimit = action === 'balikan-status' ? 60 : RATE_LIMIT;
       await applyRateLimit(db, claims.uid, action, rateLimit);
     }
@@ -988,6 +1208,11 @@ export async function handleBalikanUserAction(action, req, res) {
       return res.status(200).json({ success: true, data });
     }
     if (action === 'balikan-status') {
+      const data = await getUserStatus(claims.uid);
+      return res.status(200).json({ success: true, data });
+    }
+    if (action === 'balikan-announce') {
+      await setAnnouncementAgreement(claims.uid, bodyOf(req).agree);
       const data = await getUserStatus(claims.uid);
       return res.status(200).json({ success: true, data });
     }

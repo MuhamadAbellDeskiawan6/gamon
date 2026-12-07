@@ -2876,6 +2876,7 @@ export default async function handler(req, res) {
         }
         case 'balikan-register':
         case 'balikan-status':
+        case 'balikan-announce':
         case 'balikan-change-target':
         case 'balikan-withdraw':
         case 'balikan-page':

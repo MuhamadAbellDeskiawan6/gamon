@@ -48,6 +48,12 @@ hanya mengungkap nama panggilan dan pesan opsional (maksimal 160 karakter),
 tanpa nama mantan, kontak, email, UID, atau status match. Pesan yang berisi
 nomor telepon atau tautan ditolak. Halaman nonaktif, profil pending/rejected/
 closed, dan slug yang tidak dikenal menampilkan respons netral yang sama.
+Setelah match, halaman tetap dalam state `open` sampai kedua akun menyetujui
+pengumuman. Persetujuan dan waktu pengumuman disimpan pada dokumen match saat
+itu; satu persetujuan tidak mengubah respons publik. Pembatalan, penggantian
+nama panggilan, penonaktifan halaman, withdraw, atau pergantian target
+menghapus persetujuan/pengumuman. State `together` hanya memuat kedua nama
+panggilan dan waktu pengumuman, serta hanya tampil jika kedua halaman aktif.
 
 ## Data server
 
@@ -58,13 +64,15 @@ Firestore rules menolak akses langsung dari browser.
   terverifikasi, nomor WhatsApp sendiri untuk kontak, HMAC nomor sendiri,
   HMAC nomor target, status, persetujuan, masa berlaku, dan waktu aktivasi.
 - `balikan_matches/{matchId}` menyimpan dua peserta, status match, dan status
-  email hanya untuk peserta yang sudah menunggu saat match tercipta. Nomor
-  kontak tidak ada di dokumen match.
+  email hanya untuk peserta yang sudah menunggu saat match tercipta, serta
+  persetujuan pengumuman per UID dan waktu pengumuman. Nomor kontak tidak ada
+  di dokumen match.
 - `balikan_limits/{ownHash}` menyimpan klaim nomor aktif, catatan perubahan
   target, dan penghitung percobaan/rate limit. Nomor mentah tidak disimpan.
 - `balikan_pages/{slug}` menyimpan UID pemilik, nama panggilan, pesan, dan
-  status halaman. Koleksi ini juga server-only; endpoint publik hanya
-  mengembalikan `displayName`, `message`, dan `active`.
+  status halaman. Koleksi ini juga server-only. Endpoint publik mengembalikan
+  state `open` dengan nama panggilan/pesan, state `together` dengan hanya dua
+  nama panggilan/waktu pengumuman, atau state `inactive` tanpa data halaman.
 
 `BALIKAN_SECRET` wajib berisi secret acak minimal 32 karakter. Jangan
 menggantinya setelah data Balikan dibuat karena HMAC yang tersimpan bergantung
@@ -84,6 +92,7 @@ Pengguna:
 - `balikan-page` (GET publik, parameter `slug`)
 - `balikan-page-update` (nama panggilan, pesan, status aktif)
 - `balikan-page-reset` (membuat link baru dan menghapus link lama)
+- `balikan-announce` (POST privat, menyetujui atau membatalkan pengumuman)
 
 Pengguna dapat masuk memakai email/password atau Google. Akun email/password
 harus memverifikasi tautan email; akun Google dengan email terverifikasi dapat
@@ -95,6 +104,11 @@ kepemilikannya.
 Pencocokan dan perubahan status match menggunakan Firestore transaction.
 Profil lama yang sudah aktif memperoleh slug saat dashboard memuat status.
 Withdraw menghapus dokumen halaman publik bersama profil dan match.
+Persetujuan pengumuman ditautkan pada pasangan UID dalam match aktif, bukan dari
+input pasangan di client. Mengganti nama panggilan setelah persetujuan atau
+menonaktifkan halaman akan mereset persetujuan kedua pihak.
+`balikan-status` menyertakan `myAgree`, `partnerAgree`, dan `announced` untuk
+status match yang aktif.
 
 Untuk menjalankan halaman dan API secara lokal, gunakan `vercel dev` dari root
 repository dengan konfigurasi Firebase Admin lokal yang sudah tersedia.

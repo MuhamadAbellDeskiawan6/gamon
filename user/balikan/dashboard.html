@@ -59,8 +59,8 @@
         <div class="form-stack">
           <label for="page-display-name">Nama panggilan (terlihat publik)</label>
           <input id="page-display-name" name="displayName" type="text" maxlength="30" required/>
-          <label for="page-message">Pesan untuk pengunjung (opsional)</label>
-          <input id="page-message" name="message" type="text" maxlength="160" placeholder="Jangan tulis nama atau data orang lain."/>
+          <label for="page-note">Pesan untuk pengunjung (opsional)</label>
+          <input id="page-note" name="message" type="text" maxlength="160" placeholder="Jangan tulis nama atau data orang lain."/>
           <label class="check-row"><input id="page-active" type="checkbox"/><span>Halaman aktif dan bisa dibuka siapa saja</span></label>
           <button id="page-save-button" class="button" type="submit">Simpan halaman</button>
         </div>
@@ -107,6 +107,17 @@
         <strong id="contact-name"></strong>
         <span id="contact-phone" class="contact-number"></span>
         <a id="contact-link" class="button button-small button-whatsapp" href="#" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a>
+      </div>
+      <div id="announce-panel" class="announce-panel" hidden>
+        <h3>Kalian memutuskan balikan?</h3>
+        <p>Pengumuman hanya tampil jika kalian berdua setuju. Nama panggilan kalian akan terlihat publik.</p>
+        <p class="announce-names">Nama yang akan dipakai: <strong id="announce-my-name"></strong> &amp; <strong id="announce-partner-name"></strong></p>
+        <p id="announce-status" class="announce-status" role="status" aria-live="polite"></p>
+        <p id="announce-blocked" class="helper" hidden>Aktifkan halaman balikan kalian berdua agar bisa mengumumkan.</p>
+        <div class="announce-actions">
+          <button id="announce-yes-button" class="button" type="button">Ya, umumkan di halaman kami</button>
+          <button id="announce-cancel-button" class="button button-light" type="button" hidden>Batalkan persetujuan</button>
+        </div>
       </div>
     </section>
 

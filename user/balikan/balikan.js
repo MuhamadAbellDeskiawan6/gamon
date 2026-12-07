@@ -231,10 +231,12 @@ function renderOwnedPage(pageData) {
   const linkField = document.getElementById('page-link');
   linkField.value = pageData.url;
   document.getElementById('page-open-link').href = pageData.url;
+  panel.dataset.announced = pageData.announced === true ? 'true' : 'false';
+  panel.dataset.partnerDisplayName = pageData.partnerDisplayName || '';
   const form = document.getElementById('page-form');
   if (form.dataset.slug !== pageData.slug) {
     document.getElementById('page-display-name').value = pageData.displayName || '';
-    document.getElementById('page-message').value = pageData.message || '';
+    document.getElementById('page-note').value = pageData.message || '';
     document.getElementById('page-active').checked = pageData.active === true;
     form.dataset.slug = pageData.slug;
   } else {
@@ -249,7 +251,7 @@ function updatePagePreview() {
   const name = displayName.value.trim() || 'Nama panggilan';
   document.getElementById('page-preview-title').textContent =
     `${name} membuka kesempatan buat balikan`;
-  const message = document.getElementById('page-message').value.trim();
+  const message = document.getElementById('page-note').value.trim();
   const previewMessage = document.getElementById('page-preview-message');
   previewMessage.textContent = message;
   previewMessage.hidden = !message;
@@ -260,6 +262,13 @@ function updatePagePreview() {
 
 function currentPageUrl() {
   return document.getElementById('page-link').value;
+}
+
+function pageShareText() {
+  const announced = document.getElementById('page-panel').dataset.announced === 'true';
+  return announced
+    ? `Kami balikan! Lihat pengumuman kami: ${currentPageUrl()}`
+    : `Aku membuka kesempatan buat balikan. Kalau kamu juga mau, lihat halaman ini: ${currentPageUrl()}`;
 }
 
 async function copyPageLink() {
@@ -305,6 +314,12 @@ async function downloadStoryImage() {
   }
   const url = currentPageUrl();
   const displayName = document.getElementById('page-display-name').value.trim() || 'Aku';
+  const pagePanel = document.getElementById('page-panel');
+  const announced = pagePanel.dataset.announced === 'true';
+  const partnerName = pagePanel.dataset.partnerDisplayName || 'dia';
+  const headline = announced
+    ? `${displayName} & ${partnerName} memutuskan balikan`
+    : `${displayName} membuka kesempatan buat balikan`;
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;
@@ -319,9 +334,9 @@ async function downloadStoryImage() {
   context.textAlign = 'center';
   context.fillStyle = '#0b2342';
   context.font = '800 48px Inter, sans-serif';
-  context.fillText('BALIKAN MANTAN', 540, 300);
+  context.fillText(announced ? 'KAMI BALIKAN' : 'BALIKAN MANTAN', 540, 300);
   context.font = '800 78px "Bricolage Grotesque", Inter, sans-serif';
-  drawWrappedText(context, `${displayName} membuka kesempatan buat balikan`, 540, 510, 900, 100);
+  drawWrappedText(context, headline, 540, 510, 900, 100);
 
   const qr = window.qrcode(0, 'Q');
   qr.addData(url);
@@ -350,7 +365,12 @@ async function downloadStoryImage() {
   context.font = '600 34px Inter, sans-serif';
   context.fillText(url, 540, 1650, 960);
   context.font = '500 30px Inter, sans-serif';
-  context.fillText('Pindai QR atau buka link untuk melihat halaman', 540, 1720, 960);
+  context.fillText(
+    announced ? 'Pengumuman resmi di halaman kami' : 'Pindai QR atau buka link untuk melihat halaman',
+    540,
+    1720,
+    960
+  );
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Gambar Story tidak dapat dibuat.');
@@ -374,6 +394,8 @@ function renderStatus(data) {
   renderOwnedPage(data.page);
   statusDetail.classList.remove('error-text');
   document.getElementById('match-panel').classList.toggle('is-matched', matched);
+  document.getElementById('announce-panel').hidden = !matched;
+  if (matched) renderAnnouncement(data);
   document.getElementById('register-panel').hidden = hasProfile && !pending;
   document.getElementById('match-panel').hidden = !matched;
   document.getElementById('change-target-panel').hidden =
@@ -434,6 +456,50 @@ function renderStatus(data) {
 
   setStatusLine('Menunggu');
   statusDetail.textContent = 'Belum ada match. Biarkan ajuanmu tetap aktif. Kami kirim email jika ada match. Simpan muhamadabelldeskiawan@gmail.com ke kontak dan cek folder Spam.';
+}
+
+function renderAnnouncement(data) {
+  const ownName = data.page?.displayName || 'Nama panggilan belum tersedia';
+  const partnerName = data.partnerDisplayName || 'Nama panggilan belum tersedia';
+  document.getElementById('announce-my-name').textContent = ownName;
+  document.getElementById('announce-partner-name').textContent = partnerName;
+
+  const status = document.getElementById('announce-status');
+  if (data.announced === true) {
+    status.textContent = 'Kalian sudah mengumumkan balikan di kedua halaman.';
+  } else if (data.myAgree === true) {
+    status.textContent = 'Menunggu persetujuan dia.';
+  } else if (data.partnerAgree === true) {
+    status.textContent = 'Dia sudah setuju. Setujui juga agar pengumuman tampil di kedua halaman.';
+  } else {
+    status.textContent = 'Belum ada yang menyetujui pengumuman.';
+  }
+
+  const canAnnounce = data.canAnnounce === true;
+  document.getElementById('announce-yes-button').hidden = data.myAgree === true;
+  document.getElementById('announce-yes-button').disabled = !canAnnounce;
+  document.getElementById('announce-cancel-button').hidden = data.myAgree !== true;
+  document.getElementById('announce-blocked').hidden = canAnnounce;
+}
+
+async function submitAnnouncementConsent(agree, button) {
+  setButtonLoading(button, true, agree ? 'Menyimpan persetujuan...' : 'Membatalkan...');
+  setPageMessage('');
+  try {
+    const data = await callBalikanApi('balikan-announce', { body: { agree } });
+    renderStatus(data);
+    if (!agree) {
+      setPageMessage('Persetujuan dibatalkan dan pengumuman dicabut.');
+    } else if (data.announced) {
+      setPageMessage('Pengumuman balikan tampil di kedua halaman.');
+    } else {
+      setPageMessage('Persetujuan tersimpan. Menunggu persetujuan dia.');
+    }
+  } catch (error) {
+    setPageMessage(error.message, true);
+  } finally {
+    setButtonLoading(button, false);
+  }
 }
 
 async function refreshStatus() {
@@ -571,7 +637,7 @@ function bindDashboard() {
       const data = await callBalikanApi('balikan-page-update', {
         body: {
           displayName: document.getElementById('page-display-name').value,
-          message: document.getElementById('page-message').value,
+          message: document.getElementById('page-note').value,
           active: document.getElementById('page-active').checked
         }
       });
@@ -602,8 +668,10 @@ function bindDashboard() {
     try {
       if (typeof navigator.share === 'function') {
         await navigator.share({
-          title: 'Halaman balikan',
-          text: 'Aku membuka kesempatan buat balikan. Kalau kamu juga mau, lihat halaman ini:',
+          title: document.getElementById('page-panel').dataset.announced === 'true'
+            ? 'Kami balikan'
+            : 'Halaman balikan',
+          text: pageShareText(),
           url
         });
         return;
@@ -617,8 +685,7 @@ function bindDashboard() {
   });
 
   document.getElementById('page-whatsapp-button').addEventListener('click', () => {
-    const text = `Aku membuka kesempatan buat balikan. Kalau kamu juga mau, lihat halaman ini: ${currentPageUrl()}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/?text=${encodeURIComponent(pageShareText())}`, '_blank', 'noopener,noreferrer');
   });
 
   document.getElementById('page-story-button').addEventListener('click', async (event) => {
@@ -650,7 +717,15 @@ function bindDashboard() {
     }
   });
 
-  ['page-display-name', 'page-message', 'page-active'].forEach((id) => {
+  document.getElementById('announce-yes-button').addEventListener('click', (event) => {
+    submitAnnouncementConsent(true, event.currentTarget);
+  });
+
+  document.getElementById('announce-cancel-button').addEventListener('click', (event) => {
+    submitAnnouncementConsent(false, event.currentTarget);
+  });
+
+  ['page-display-name', 'page-note', 'page-active'].forEach((id) => {
     document.getElementById(id).addEventListener('input', updatePagePreview);
     document.getElementById(id).addEventListener('change', updatePagePreview);
   });
@@ -664,27 +739,49 @@ function bindPublicPage() {
   let started = false;
   onAuthStateChanged(auth, async (user) => {
     if (started) return;
-    if (user) {
-      location.replace('/user/balikan/dashboard.html');
-      return;
-    }
     started = true;
+    if (user) {
+      document.querySelectorAll('#public-unavailable > a, #public-content .public-secondary').forEach((link) => {
+        link.href = '/user/balikan/dashboard.html';
+        link.textContent = 'Buka dashboard';
+      });
+    }
     const match = location.pathname.match(/^\/b\/([^/]+)\/?$/);
     const unavailable = document.getElementById('public-unavailable');
     const content = document.getElementById('public-content');
     try {
       const slug = match ? decodeURIComponent(match[1]) : '';
       const data = await fetchPublicPage(slug);
-      if (data.active !== true) {
+      if (data.state === 'inactive') {
         unavailable.hidden = false;
         return;
       }
-      document.getElementById('public-title').textContent =
-        `${data.displayName} membuka kesempatan buat balikan`;
+      const together = data.state === 'together';
+      if (
+        (together && (!Array.isArray(data.displayNames) || data.displayNames.length !== 2)) ||
+        (!together && data.state !== 'open')
+      ) {
+        unavailable.hidden = false;
+        return;
+      }
+      const heading = together
+        ? `${data.displayNames[0]} & ${data.displayNames[1]} memutuskan balikan`
+        : `${data.displayName} membuka kesempatan buat balikan`;
+      document.getElementById('public-title').textContent = heading;
+      document.getElementById('public-open-badge').hidden = together;
+      document.getElementById('public-together-badge').hidden = !together;
+      document.getElementById('public-hearts').hidden = !together;
+      document.getElementById('public-open-content').hidden = together;
       const message = document.getElementById('public-message');
-      message.textContent = data.message || '';
-      message.hidden = !data.message;
-      document.title = `${data.displayName} membuka kesempatan buat balikan | Balikan Mantan`;
+      message.textContent = together ? '' : data.message || '';
+      message.hidden = together || !data.message;
+      const announcementDate = document.getElementById('public-announced-date');
+      if (together) {
+        const date = new Date(Number(data.announcedAt));
+        announcementDate.textContent = `Diumumkan ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(date)}`;
+      }
+      announcementDate.hidden = !together;
+      document.title = `${heading} | Balikan Mantan`;
       content.hidden = false;
     } catch {
       unavailable.hidden = false;
