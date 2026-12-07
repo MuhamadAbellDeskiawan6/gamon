@@ -345,6 +345,9 @@ service cloud.firestore {
     match /balikan_limits/{ownHash} {
       allow read, write: if false;
     }
+    match /balikan_pages/{slug} {
+      allow read, write: if false;
+    }
     match /matchRequests/{docId} {
       allow read, write: if false;
     }

@@ -2877,7 +2877,10 @@ export default async function handler(req, res) {
         case 'balikan-register':
         case 'balikan-status':
         case 'balikan-change-target':
-        case 'balikan-withdraw': {
+        case 'balikan-withdraw':
+        case 'balikan-page':
+        case 'balikan-page-update':
+        case 'balikan-page-reset': {
             const balikan = await import('../_lib/balikan.js');
             return balikan.handleBalikanUserAction(action, req, res);
         }

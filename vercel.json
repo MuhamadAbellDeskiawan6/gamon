@@ -14,6 +14,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/foto-ldr", "destination": "/foto-ldr.html" }
+    { "source": "/foto-ldr", "destination": "/foto-ldr.html" },
+    { "source": "/b/:slug", "destination": "/balikan.html?slug=:slug" }
   ]
 }

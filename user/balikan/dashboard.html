@@ -40,6 +40,40 @@
       <p id="status-detail" class="status-detail"></p>
     </section>
 
+    <section id="page-panel" class="panel" hidden>
+      <h2>Halaman balikan kamu</h2>
+      <p>Nama panggilan dan pesan ini terlihat publik. Jangan tulis nama atau data orang lain.</p>
+      <div class="page-link-row">
+        <label class="sr-only" for="page-link">Link halaman balikan</label>
+        <input id="page-link" type="url" readonly/>
+        <button id="page-copy-button" class="button button-light" type="button">Salin link</button>
+      </div>
+      <div class="actions page-actions">
+        <button id="page-share-button" class="button" type="button">Bagikan</button>
+        <button id="page-whatsapp-button" class="button button-light" type="button">Kirim lewat WhatsApp</button>
+        <button id="page-story-button" class="button button-light" type="button">Unduh gambar Story</button>
+        <a id="page-open-link" class="button button-light" href="#" target="_blank" rel="noopener noreferrer">Lihat halaman</a>
+      </div>
+      <p class="helper">Pasang link ini di bio Instagram, atau bagikan di Story memakai stiker Link.</p>
+      <form id="page-form" class="form-grid">
+        <div class="form-stack">
+          <label for="page-display-name">Nama panggilan (terlihat publik)</label>
+          <input id="page-display-name" name="displayName" type="text" maxlength="30" required/>
+          <label for="page-message">Pesan untuk pengunjung (opsional)</label>
+          <input id="page-message" name="message" type="text" maxlength="160" placeholder="Jangan tulis nama atau data orang lain."/>
+          <label class="check-row"><input id="page-active" type="checkbox"/><span>Halaman aktif dan bisa dibuka siapa saja</span></label>
+          <button id="page-save-button" class="button" type="submit">Simpan halaman</button>
+        </div>
+      </form>
+      <button id="page-reset-button" class="button button-danger page-reset" type="button">Ganti link</button>
+      <div class="page-preview" aria-live="polite">
+        <p class="eyebrow">Pratinjau halaman</p>
+        <span id="page-preview-badge" class="page-badge">Masih terbuka</span>
+        <h3 id="page-preview-title"></h3>
+        <p id="page-preview-message" hidden></p>
+      </div>
+    </section>
+
     <section id="register-panel" class="panel" hidden>
       <h2>Daftar Balikan Mantan</h2>
       <p>Profil aktif setelah didaftarkan. Nomor tidak diverifikasi, jadi hanya daftarkan nomor WhatsApp yang benar-benar kamu miliki. Sebelum cocok, status tetap “Menunggu”.</p>
@@ -94,6 +128,7 @@
       <button id="withdraw-button" class="button button-danger" type="button">Hapus profil Balikan Mantan</button>
     </section>
   </main>
-  <script type="module" src="balikan.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script type="module" src="/user/balikan/balikan.js"></script>
 </body>
 </html>

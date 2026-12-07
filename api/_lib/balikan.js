@@ -5,6 +5,7 @@ import { readEnv, sendEmail } from './marketplace-orders.js';
 const PROFILE_COLLECTION = 'balikan_profiles';
 const MATCH_COLLECTION = 'balikan_matches';
 const LIMIT_COLLECTION = 'balikan_limits';
+const PAGE_COLLECTION = 'balikan_pages';
 const BALIKAN_DASHBOARD_URL = 'https://gamonspace.my.id/user/balikan/dashboard.html';
 const PROFILE_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 const TARGET_CHANGE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -13,6 +14,66 @@ const RATE_LIMIT = 10;
 
 function fail(statusCode, code, message) {
   return Object.assign(new Error(message), { statusCode, code });
+}
+
+export function createPageSlug() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+function pageUrlForSlug(slug) {
+  const vercelUrl = String(process.env.VERCEL_URL || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  if (process.env.VERCEL_ENV !== 'production' && vercelUrl) {
+    const protocol = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(vercelUrl) ? 'http' : 'https';
+    return `${protocol}://${vercelUrl}/b/${slug}`;
+  }
+  return `https://gamonspace.my.id/b/${slug}`;
+}
+
+function defaultPageDisplayName(name) {
+  return String(name || '').trim().split(/\s+/)[0].slice(0, 30) || 'Aku';
+}
+
+export function validatePageDisplayName(value) {
+  const displayName = String(value || '').trim().replace(/\s+/g, ' ');
+  if (!displayName || displayName.length > 30) {
+    throw fail(400, 'invalid-page-name', 'Nama panggilan wajib diisi dan maksimal 30 karakter.');
+  }
+  return displayName;
+}
+
+export function validatePageMessage(value) {
+  const message = String(value || '').trim();
+  if (message.length > 160) {
+    throw fail(400, 'invalid-page-message', 'Pesan maksimal 160 karakter.');
+  }
+  if (/\+?\d(?:[\s()./-]*\d){7,}/.test(message)) {
+    throw fail(400, 'invalid-page-message', 'Pesan tidak boleh berisi nomor telepon.');
+  }
+  if (/(?:[a-z][a-z0-9+.-]{1,15}:\/\/|www\.|localhost(?::\d+)?|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?|(?:\d{1,3}\.){3}\d{1,3})/i.test(message)) {
+    throw fail(400, 'invalid-page-message', 'Pesan tidak boleh berisi tautan.');
+  }
+  return message;
+}
+
+export function publicPageResponse(page, profile, matchIsActive = true, now = Date.now()) {
+  if (
+    !page ||
+    !profile ||
+    page.active !== true ||
+    !['active', 'matched'].includes(profile.status) ||
+    isExpired(profile, now) ||
+    !matchIsActive
+  ) {
+    return { displayName: '', message: '', active: false };
+  }
+  return {
+    displayName: String(page.displayName || ''),
+    message: String(page.message || ''),
+    active: true
+  };
 }
 
 export function normalizePhone(value) {
@@ -255,11 +316,10 @@ async function registerProfile(uid, claims, body) {
     }, { merge: true });
   });
 
-  return getUserStatus(uid);
+  return getUserStatus(uid, db);
 }
 
-async function createMatchIfReciprocal(uid) {
-  const db = getAdminDb();
+async function createMatchIfReciprocal(uid, db = getAdminDb()) {
   const ownRef = db.collection(PROFILE_COLLECTION).doc(uid);
   const ownSnapshot = await ownRef.get();
   if (!ownSnapshot.exists) return null;
@@ -431,8 +491,185 @@ export async function sendMatchNotifications(db, matchRef, { emailSender = sendE
   }
 }
 
-async function getUserStatus(uid) {
+function pageIsEligible(profile) {
+  return ['active', 'matched'].includes(profile.status) && !isExpired(profile);
+}
+
+export async function ensurePageForProfile(uid, profile, db = getAdminDb()) {
+  if (!pageIsEligible(profile)) return null;
+  const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const slug = createPageSlug();
+    const pageRef = db.collection(PAGE_COLLECTION).doc(slug);
+    const result = await db.runTransaction(async (tx) => {
+      const currentSnapshot = await tx.get(profileRef);
+      if (!currentSnapshot.exists) return null;
+      const current = currentSnapshot.data() || {};
+      if (!pageIsEligible(current)) return null;
+      const currentSlug = String(current.pageSlug || '');
+      if (currentSlug) {
+        const currentPageRef = db.collection(PAGE_COLLECTION).doc(currentSlug);
+        const currentPageSnapshot = await tx.get(currentPageRef);
+        if (currentPageSnapshot.exists && currentPageSnapshot.data()?.uid === uid) {
+          return { slug: currentSlug, page: currentPageSnapshot.data() || {} };
+        }
+        if (!currentPageSnapshot.exists) {
+          const restoredPage = {
+            uid,
+            displayName: defaultPageDisplayName(current.name),
+            message: '',
+            active: true,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          tx.create(currentPageRef, restoredPage);
+          return { slug: currentSlug, page: restoredPage };
+        }
+      }
+
+      const pageSnapshot = await tx.get(pageRef);
+      if (pageSnapshot.exists) return false;
+      const now = Date.now();
+      const page = {
+        uid,
+        displayName: defaultPageDisplayName(current.name),
+        message: '',
+        active: true,
+        createdAt: now,
+        updatedAt: now
+      };
+      tx.create(pageRef, page);
+      tx.update(profileRef, { pageSlug: slug, updatedAt: now });
+      return { slug, page };
+    });
+    if (result === false) continue;
+    return result;
+  }
+  throw fail(503, 'page-slug-unavailable', 'Link halaman belum dapat dibuat. Coba lagi.');
+}
+
+async function getOwnedPage(uid, profile, db = getAdminDb()) {
+  const ensured = pageIsEligible(profile) ? await ensurePageForProfile(uid, profile, db) : null;
+  const slug = String(profile.pageSlug || ensured?.slug || '');
+  if (!slug) return null;
+  const pageSnapshot = ensured
+    ? null
+    : await db.collection(PAGE_COLLECTION).doc(slug).get();
+  const page = ensured?.page || (pageSnapshot?.exists ? pageSnapshot.data() || {} : null);
+  if (!page || page.uid !== uid) return null;
+  let matchIsActive = true;
+  if (profile.matchId) {
+    const matchSnapshot = await db.collection(MATCH_COLLECTION).doc(String(profile.matchId)).get();
+    if (matchSnapshot.exists && matchSnapshot.data()?.status === 'closed') matchIsActive = false;
+  }
+  return {
+    slug,
+    url: pageUrlForSlug(slug),
+    displayName: String(page.displayName || ''),
+    message: String(page.message || ''),
+    active: publicPageResponse(page, profile, matchIsActive).active
+  };
+}
+
+async function getPublicPage(slugValue) {
+  const slug = String(slugValue || '').trim();
+  if (!/^[a-f0-9]{32}$/.test(slug)) return { displayName: '', message: '', active: false };
   const db = getAdminDb();
+  const pageSnapshot = await db.collection(PAGE_COLLECTION).doc(slug).get();
+  if (!pageSnapshot.exists) return { displayName: '', message: '', active: false };
+  const page = pageSnapshot.data() || {};
+  const uid = String(page.uid || '');
+  if (!uid) return { displayName: '', message: '', active: false };
+  const profileSnapshot = await db.collection(PROFILE_COLLECTION).doc(uid).get();
+  if (!profileSnapshot.exists) return { displayName: '', message: '', active: false };
+  const profile = profileSnapshot.data() || {};
+  if (profile.pageSlug !== slug) return { displayName: '', message: '', active: false };
+  let matchIsActive = true;
+  if (profile.matchId) {
+    const matchSnapshot = await db.collection(MATCH_COLLECTION).doc(String(profile.matchId)).get();
+    if (matchSnapshot.exists && matchSnapshot.data()?.status === 'closed') matchIsActive = false;
+  }
+  return publicPageResponse(page, profile, matchIsActive);
+}
+
+async function updateOwnedPage(uid, body) {
+  const displayName = validatePageDisplayName(body.displayName);
+  const message = validatePageMessage(body.message);
+  if (typeof body.active !== 'boolean') {
+    throw fail(400, 'invalid-page-active', 'Pilih apakah halaman ingin diaktifkan.');
+  }
+  const db = getAdminDb();
+  const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
+  const profileSnapshot = await profileRef.get();
+  const profile = assertProfileExists(profileSnapshot);
+  if (!pageIsEligible(profile)) {
+    throw fail(409, 'profile-not-active', 'Halaman hanya dapat diubah pada profil aktif.');
+  }
+  const owned = await ensurePageForProfile(uid, profile, db);
+  if (!owned) throw fail(409, 'profile-not-active', 'Halaman hanya dapat diubah pada profil aktif.');
+  const pageRef = db.collection(PAGE_COLLECTION).doc(owned.slug);
+  const now = Date.now();
+  await db.runTransaction(async (tx) => {
+    const [currentProfileSnapshot, pageSnapshot] = await Promise.all([
+      tx.get(profileRef),
+      tx.get(pageRef)
+    ]);
+    const currentProfile = assertProfileExists(currentProfileSnapshot);
+    if (!pageIsEligible(currentProfile) || currentProfile.pageSlug !== owned.slug) {
+      throw fail(409, 'page-changed', 'Profil atau link halaman berubah. Muat ulang dashboard.');
+    }
+    if (!pageSnapshot.exists || pageSnapshot.data()?.uid !== uid) {
+      throw fail(404, 'page-not-found', 'Halaman balikan tidak ditemukan. Muat ulang dashboard.');
+    }
+    tx.update(pageRef, { displayName, message, active: body.active, updatedAt: now });
+  });
+  return getUserStatus(uid, db);
+}
+
+export async function resetPageSlug(uid, db = getAdminDb(), slugFactory = createPageSlug) {
+  const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const slug = slugFactory();
+    const newPageRef = db.collection(PAGE_COLLECTION).doc(slug);
+    const result = await db.runTransaction(async (tx) => {
+      const profileSnapshot = await tx.get(profileRef);
+      const profile = assertProfileExists(profileSnapshot);
+      if (!pageIsEligible(profile)) {
+        throw fail(409, 'profile-not-active', 'Link hanya dapat diganti pada profil aktif.');
+      }
+      const oldSlug = String(profile.pageSlug || '');
+      const oldPageRef = oldSlug ? db.collection(PAGE_COLLECTION).doc(oldSlug) : null;
+      const [oldPageSnapshot, newPageSnapshot] = await Promise.all([
+        oldPageRef ? tx.get(oldPageRef) : Promise.resolve(null),
+        tx.get(newPageRef)
+      ]);
+      if (newPageSnapshot.exists) return false;
+      const oldPage = oldPageSnapshot?.exists ? oldPageSnapshot.data() || {} : {};
+      const ownedOldPage = oldPage.uid === uid ? oldPage : {};
+      const now = Date.now();
+      const page = {
+        uid,
+        displayName: validatePageDisplayName(ownedOldPage.displayName || defaultPageDisplayName(profile.name)),
+        message: validatePageMessage(ownedOldPage.message || ''),
+        active: ownedOldPage.active !== false,
+        createdAt: Number(ownedOldPage.createdAt || now),
+        updatedAt: now
+      };
+      tx.create(newPageRef, page);
+      if (oldPageRef && oldPageSnapshot?.exists && oldPageSnapshot.data()?.uid === uid) {
+        tx.delete(oldPageRef);
+      }
+      tx.update(profileRef, { pageSlug: slug, updatedAt: now });
+      return { slug };
+    });
+    if (result === false) continue;
+    return getUserStatus(uid, db);
+  }
+  throw fail(503, 'page-slug-unavailable', 'Link baru belum dapat dibuat. Coba lagi.');
+}
+
+async function getUserStatus(uid, db = getAdminDb()) {
   const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
   let profileSnapshot = await profileRef.get();
   if (!profileSnapshot.exists) {
@@ -441,7 +678,7 @@ async function getUserStatus(uid) {
 
   let profile = profileSnapshot.data() || {};
   if (isExpired(profile)) {
-    await removeProfile(uid);
+    await removeProfile(uid, '', db);
     return { status: 'waiting', hasProfile: false };
   }
   if (profile.status === 'pending_verification') {
@@ -450,29 +687,36 @@ async function getUserStatus(uid) {
       hasProfile: true,
       legacyPending: true,
       pendingPhone: profile.ownPhone,
-      name: profile.name
+      name: profile.name,
+      page: await getOwnedPage(uid, profile, db)
     };
   }
   if (profile.status === 'rejected') {
-    return { status: 'waiting', hasProfile: true, rejected: true };
+    return {
+      status: 'waiting',
+      hasProfile: true,
+      rejected: true,
+      page: await getOwnedPage(uid, profile, db)
+    };
   }
   if (profile.status === 'closed') {
-    return { status: 'closed', hasProfile: true };
+    return { status: 'closed', hasProfile: true, page: await getOwnedPage(uid, profile, db) };
   }
+  const page = await getOwnedPage(uid, profile, db);
 
   if (profile.status === 'active' && !profile.matchId) {
-    await createMatchIfReciprocal(uid);
+    await createMatchIfReciprocal(uid, db);
     profileSnapshot = await profileRef.get();
     profile = profileSnapshot.data() || {};
   }
   if (!profile.matchId) {
-    return { status: 'waiting', hasProfile: true };
+    return { status: 'waiting', hasProfile: true, page };
   }
 
   const matchRef = db.collection(MATCH_COLLECTION).doc(String(profile.matchId));
   const matchSnapshot = await matchRef.get();
   if (!matchSnapshot.exists) {
-    return { status: 'waiting', hasProfile: true };
+    return { status: 'waiting', hasProfile: true, page };
   }
   const match = matchSnapshot.data() || {};
   const participants = Array.isArray(match.participants) ? match.participants : [];
@@ -481,10 +725,10 @@ async function getUserStatus(uid) {
     throw fail(403, 'match-access-denied', 'Match tidak dapat diakses.');
   }
   if (match.status === 'closed') {
-    return { status: 'closed', hasProfile: true };
+    return { status: 'closed', hasProfile: true, page: page ? { ...page, active: false } : null };
   }
   if (!['matched', 'awaiting_consent', 'confirmed'].includes(match.status) || !other) {
-    return { status: 'waiting', hasProfile: true };
+    return { status: 'waiting', hasProfile: true, page };
   }
   try {
     await sendMatchNotifications(db, matchRef);
@@ -494,17 +738,17 @@ async function getUserStatus(uid) {
   const otherSnapshot = await db.collection(PROFILE_COLLECTION).doc(other.uid).get();
   const otherProfile = otherSnapshot.exists ? otherSnapshot.data() || {} : {};
   if (!otherProfile.ownPhone || isExpired(otherProfile)) {
-    return { status: 'waiting', hasProfile: true };
+    return { status: 'waiting', hasProfile: true, page };
   }
   return {
     status: 'matched',
     hasProfile: true,
-    contact: { name: otherProfile.name, phone: otherProfile.ownPhone }
+    contact: { name: otherProfile.name, phone: otherProfile.ownPhone },
+    page
   };
 }
 
-async function removeProfile(uid, expectedOwnHash = '') {
-  const db = getAdminDb();
+export async function removeProfile(uid, expectedOwnHash = '', db = getAdminDb()) {
   const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
 
   return db.runTransaction(async (tx) => {
@@ -514,9 +758,11 @@ async function removeProfile(uid, expectedOwnHash = '') {
     if (expectedOwnHash && profile.ownHash !== expectedOwnHash) return false;
     const limitRef = profile.ownHash ? db.collection(LIMIT_COLLECTION).doc(profile.ownHash) : null;
     const matchRef = profile.matchId ? db.collection(MATCH_COLLECTION).doc(String(profile.matchId)) : null;
-    const [limitSnapshot, matchSnapshot] = await Promise.all([
+    const pageRef = profile.pageSlug ? db.collection(PAGE_COLLECTION).doc(String(profile.pageSlug)) : null;
+    const [limitSnapshot, matchSnapshot, pageSnapshot] = await Promise.all([
       limitRef ? tx.get(limitRef) : Promise.resolve(null),
-      matchRef ? tx.get(matchRef) : Promise.resolve(null)
+      matchRef ? tx.get(matchRef) : Promise.resolve(null),
+      pageRef ? tx.get(pageRef) : Promise.resolve(null)
     ]);
     const match = matchSnapshot?.exists ? matchSnapshot.data() || {} : {};
     const otherProfiles = (match.participants || [])
@@ -525,6 +771,7 @@ async function removeProfile(uid, expectedOwnHash = '') {
     const otherSnapshots = await Promise.all(otherProfiles.map((ref) => tx.get(ref)));
 
     tx.delete(profileRef);
+    if (pageRef && pageSnapshot?.exists) tx.delete(pageRef);
     if (limitRef && limitSnapshot?.exists && limitSnapshot.data()?.activeUid === uid) {
       tx.set(limitRef, { activeUid: null, updatedAt: Date.now() }, { merge: true });
     }
@@ -602,10 +849,17 @@ async function removeMatchData(matchIdValue) {
       .filter(Boolean))];
     const limitRefs = ownHashes.map((hash) => db.collection(LIMIT_COLLECTION).doc(hash));
     const limitSnapshots = await Promise.all(limitRefs.map((ref) => tx.get(ref)));
+    const pageRefs = profileSnapshots.map((snapshot) => snapshot.exists && snapshot.data()?.pageSlug
+      ? db.collection(PAGE_COLLECTION).doc(String(snapshot.data().pageSlug))
+      : null);
+    const pageSnapshots = await Promise.all(pageRefs.map((ref) => ref ? tx.get(ref) : Promise.resolve(null)));
 
     tx.delete(matchRef);
     profileSnapshots.forEach((snapshot, index) => {
       if (snapshot.exists) tx.delete(profileRefs[index]);
+    });
+    pageSnapshots.forEach((snapshot, index) => {
+      if (snapshot?.exists && snapshot.data()?.uid === uids[index]) tx.delete(pageRefs[index]);
     });
     limitSnapshots.forEach((snapshot, index) => {
       const activeUid = String(snapshot.data()?.activeUid || '');
@@ -662,7 +916,7 @@ async function changeTarget(uid, value) {
     });
   });
 
-  return getUserStatus(uid);
+  return getUserStatus(uid, db);
 }
 
 async function listMatches() {
@@ -706,12 +960,22 @@ export async function handleBalikanUserAction(action, req, res) {
     'balikan-register': 'POST',
     'balikan-status': 'GET',
     'balikan-change-target': 'POST',
-    'balikan-withdraw': 'POST'
+    'balikan-withdraw': 'POST',
+    'balikan-page': 'GET',
+    'balikan-page-update': 'POST',
+    'balikan-page-reset': 'POST'
   };
   if (!methods[action]) return res.status(404).json({ success: false, code: 'unknown-action', message: 'Aksi Balikan Mantan tidak dikenal.' });
   if (req.method !== methods[action]) return res.status(405).json({ success: false, code: 'method-not-allowed', message: 'Method not allowed.' });
 
   try {
+    if (action === 'balikan-page') {
+      return res.status(200).json({
+        success: true,
+        data: await getPublicPage(req.query?.slug)
+      });
+    }
+
     const claims = await authenticateUser(req, { requireVerified: action !== 'balikan-withdraw' });
     const db = getAdminDb();
     if (action !== 'balikan-withdraw') {
@@ -729,6 +993,14 @@ export async function handleBalikanUserAction(action, req, res) {
     }
     if (action === 'balikan-change-target') {
       const data = await changeTarget(claims.uid, bodyOf(req).targetPhone);
+      return res.status(200).json({ success: true, data });
+    }
+    if (action === 'balikan-page-update') {
+      const data = await updateOwnedPage(claims.uid, bodyOf(req));
+      return res.status(200).json({ success: true, data });
+    }
+    if (action === 'balikan-page-reset') {
+      const data = await resetPageSlug(claims.uid);
       return res.status(200).json({ success: true, data });
     }
     await removeProfile(claims.uid);

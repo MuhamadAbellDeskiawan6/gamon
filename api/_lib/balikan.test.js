@@ -1,11 +1,88 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  createPageSlug,
   createWaitingNotificationState,
+  ensurePageForProfile,
   normalizePhone,
   normalizeRegistrationPhones,
-  sendMatchNotifications
+  publicPageResponse,
+  removeProfile,
+  resetPageSlug,
+  sendMatchNotifications,
+  validatePageMessage
 } from './balikan.js';
+
+function makeMemoryDb(initial = {}) {
+  const documents = new Map(
+    Object.entries(initial).map(([key, value]) => [key, structuredClone(value)])
+  );
+  const ref = (collection, id) => ({
+    key: `${collection}/${id}`,
+    async get() {
+      const value = documents.get(`${collection}/${id}`);
+      return {
+        exists: value !== undefined,
+        data: () => value === undefined ? undefined : structuredClone(value)
+      };
+    },
+    async update(value) {
+      const current = documents.get(`${collection}/${id}`);
+      if (!current) throw new Error('document does not exist');
+      documents.set(`${collection}/${id}`, { ...current, ...structuredClone(value) });
+    }
+  });
+  return {
+    collection(name) {
+      return { doc: (id) => ref(name, id) };
+    },
+    async runTransaction(callback) {
+      const writes = [];
+      const tx = {
+        async get(document) {
+          const value = documents.get(document.key);
+          return {
+            exists: value !== undefined,
+            data: () => value === undefined ? undefined : structuredClone(value)
+          };
+        },
+        create(document, value) {
+          writes.push({ type: 'create', key: document.key, value });
+        },
+        set(document, value, options = {}) {
+          writes.push({ type: 'set', key: document.key, value, merge: options.merge === true });
+        },
+        update(document, value) {
+          writes.push({ type: 'update', key: document.key, value });
+        },
+        delete(document) {
+          writes.push({ type: 'delete', key: document.key });
+        }
+      };
+      const result = await callback(tx);
+      for (const write of writes) {
+        if (write.type === 'delete') {
+          documents.delete(write.key);
+        } else if (write.type === 'create') {
+          if (documents.has(write.key)) throw new Error('document already exists');
+          documents.set(write.key, structuredClone(write.value));
+        } else if (write.type === 'update') {
+          const current = documents.get(write.key);
+          if (!current) throw new Error('document does not exist');
+          documents.set(write.key, { ...current, ...structuredClone(write.value) });
+        } else {
+          const current = write.merge ? documents.get(write.key) || {} : {};
+          documents.set(write.key, { ...current, ...structuredClone(write.value) });
+        }
+      }
+      return result;
+    },
+    getDocument(key) {
+      const value = documents.get(key);
+      return value === undefined ? undefined : structuredClone(value);
+    }
+  };
+}
 
 function makeMatchHarness(matchData) {
   let match = structuredClone(matchData);
@@ -54,6 +131,135 @@ function makeMatch(notificationState = createWaitingNotificationState('waiting-a
     notificationState
   };
 }
+
+test('creates long random page slugs', () => {
+  const first = createPageSlug();
+  const second = createPageSlug();
+  assert.match(first, /^[a-f0-9]{32}$/);
+  assert.ok(first.length >= 10);
+  assert.notEqual(first, second);
+});
+
+test('creates an owned page with a random slug and first-name default', async () => {
+  const profile = {
+    status: 'active',
+    name: 'Ayu Putri',
+    expiresAt: Date.now() + 100000
+  };
+  const db = makeMemoryDb({ 'balikan_profiles/owner': profile });
+  const page = await ensurePageForProfile('owner', profile, db);
+
+  assert.match(page.slug, /^[a-f0-9]{32}$/);
+  assert.equal(page.page.displayName, 'Ayu');
+  assert.equal(page.page.uid, 'owner');
+  assert.equal(db.getDocument('balikan_profiles/owner').pageSlug, page.slug);
+  assert.equal(db.getDocument(`balikan_pages/${page.slug}`).active, true);
+});
+
+test('public page data contains only the approved fields', () => {
+  const response = publicPageResponse({
+    uid: 'private-uid',
+    displayName: 'Nina',
+    message: 'Aku masih terbuka',
+    active: true,
+    email: 'private@example.test',
+    phone: '6281234567890'
+  }, {
+    status: 'active',
+    expiresAt: Date.now() + 100000,
+    uid: 'private-uid',
+    name: 'Private Full Name'
+  });
+
+  assert.deepEqual(response, {
+    displayName: 'Nina',
+    message: 'Aku masih terbuka',
+    active: true
+  });
+  assert.deepEqual(Object.keys(response).sort(), ['active', 'displayName', 'message']);
+});
+
+test('unknown, disabled, and closed-profile pages share a neutral response', () => {
+  const neutral = { displayName: '', message: '', active: false };
+  const page = { displayName: 'Nina', message: 'Ayo', active: true };
+  assert.deepEqual(publicPageResponse(null, null), neutral);
+  assert.deepEqual(publicPageResponse({ ...page, active: false }, {
+    status: 'active',
+    expiresAt: Date.now() + 100000
+  }), neutral);
+  assert.deepEqual(publicPageResponse(page, {
+    status: 'closed',
+    expiresAt: Date.now() + 100000
+  }), neutral);
+});
+
+test('rejects phone numbers, links, and overlong public messages', () => {
+  assert.equal(validatePageMessage('Aku masih terbuka'), 'Aku masih terbuka');
+  assert.equal(validatePageMessage(''), '');
+  assert.throws(() => validatePageMessage('Hubungi aku 0812 3456 7890'), {
+    code: 'invalid-page-message'
+  });
+  assert.throws(() => validatePageMessage('Hubungi aku 0812/3456/7890'), {
+    code: 'invalid-page-message'
+  });
+  assert.throws(() => validatePageMessage('Lihat https://contoh.id'), {
+    code: 'invalid-page-message'
+  });
+  assert.throws(() => validatePageMessage('Lihat ftp://192.168.1.1'), {
+    code: 'invalid-page-message'
+  });
+  assert.throws(() => validatePageMessage('a'.repeat(161)), {
+    code: 'invalid-page-message'
+  });
+});
+
+test('resetting a page slug invalidates the old document and stores the new slug', async () => {
+  const now = Date.now();
+  const db = makeMemoryDb({
+    'balikan_profiles/owner': {
+      status: 'active',
+      name: 'Nina Putri',
+      pageSlug: 'a'.repeat(32),
+      expiresAt: now + 100000
+    },
+    [`balikan_pages/${'a'.repeat(32)}`]: {
+      uid: 'owner',
+      displayName: 'Nina',
+      message: 'Masih terbuka',
+      active: false
+    }
+  });
+  const result = await resetPageSlug('owner', db, () => 'b'.repeat(32));
+
+  assert.ok(result.page, JSON.stringify(result));
+  assert.equal(result.page.slug, 'b'.repeat(32));
+  assert.equal(db.getDocument('balikan_profiles/owner').pageSlug, 'b'.repeat(32));
+  assert.equal(db.getDocument(`balikan_pages/${'a'.repeat(32)}`), undefined);
+  assert.equal(db.getDocument(`balikan_pages/${'b'.repeat(32)}`).message, 'Masih terbuka');
+  assert.equal(db.getDocument(`balikan_pages/${'b'.repeat(32)}`).active, false);
+});
+
+test('withdrawing a profile deletes its public page and slug', async () => {
+  const slug = 'c'.repeat(32);
+  const db = makeMemoryDb({
+    'balikan_profiles/owner': {
+      status: 'active',
+      ownHash: 'own-hash',
+      pageSlug: slug
+    },
+    'balikan_limits/own-hash': { activeUid: 'owner' },
+    [`balikan_pages/${slug}`]: {
+      uid: 'owner',
+      displayName: 'Nina',
+      message: '',
+      active: true
+    }
+  });
+
+  assert.equal(await removeProfile('owner', '', db), true);
+  assert.equal(db.getDocument('balikan_profiles/owner'), undefined);
+  assert.equal(db.getDocument(`balikan_pages/${slug}`), undefined);
+});
 
 test('normalizes Indonesian WhatsApp number formats to the same value', () => {
   const expected = '6281234567890';

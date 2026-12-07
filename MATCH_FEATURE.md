@@ -42,6 +42,13 @@ catatan berbasis HMAC nomor sendiri agar batas tidak dapat dihindari dengan
 menghapus lalu mendaftar ulang. Action pengguna selain penghapusan profil
 diberi rate limit.
 
+Pengguna dengan profil aktif mendapat halaman publik di `/b/{slug}`. Slug dibuat
+acak oleh server dan dapat diganti; halaman lama langsung tidak berlaku. Halaman
+hanya mengungkap nama panggilan dan pesan opsional (maksimal 160 karakter),
+tanpa nama mantan, kontak, email, UID, atau status match. Pesan yang berisi
+nomor telepon atau tautan ditolak. Halaman nonaktif, profil pending/rejected/
+closed, dan slug yang tidak dikenal menampilkan respons netral yang sama.
+
 ## Data server
 
 Seluruh koleksi Balikan Mantan hanya dapat diakses melalui Admin SDK di API.
@@ -55,6 +62,9 @@ Firestore rules menolak akses langsung dari browser.
   kontak tidak ada di dokumen match.
 - `balikan_limits/{ownHash}` menyimpan klaim nomor aktif, catatan perubahan
   target, dan penghitung percobaan/rate limit. Nomor mentah tidak disimpan.
+- `balikan_pages/{slug}` menyimpan UID pemilik, nama panggilan, pesan, dan
+  status halaman. Koleksi ini juga server-only; endpoint publik hanya
+  mengembalikan `displayName`, `message`, dan `active`.
 
 `BALIKAN_SECRET` wajib berisi secret acak minimal 32 karakter. Jangan
 menggantinya setelah data Balikan dibuat karena HMAC yang tersimpan bergantung
@@ -71,13 +81,25 @@ Pengguna:
 - `balikan-status`
 - `balikan-change-target`
 - `balikan-withdraw`
+- `balikan-page` (GET publik, parameter `slug`)
+- `balikan-page-update` (nama panggilan, pesan, status aktif)
+- `balikan-page-reset` (membuat link baru dan menghapus link lama)
 
 Pengguna dapat masuk memakai email/password atau Google. Akun email/password
 harus memverifikasi tautan email; akun Google dengan email terverifikasi dapat
-langsung melanjutkan. Semua action pengguna memerlukan Firebase ID token valid
-dan email terverifikasi; UID diambil dari klaim token, sedangkan nomor sendiri
-divalidasi dari formulir dan tidak diverifikasi kepemilikannya.
+langsung melanjutkan. Action `balikan-page` bersifat publik tanpa token;
+action privat memerlukan Firebase ID token valid dan UID diambil dari klaim
+token. Action privat selain `balikan-withdraw` juga mensyaratkan email
+terverifikasi. Nomor sendiri divalidasi dari formulir dan tidak diverifikasi
+kepemilikannya.
 Pencocokan dan perubahan status match menggunakan Firestore transaction.
+Profil lama yang sudah aktif memperoleh slug saat dashboard memuat status.
+Withdraw menghapus dokumen halaman publik bersama profil dan match.
+
+Untuk menjalankan halaman dan API secara lokal, gunakan `vercel dev` dari root
+repository dengan konfigurasi Firebase Admin lokal yang sudah tersedia.
+`server/http_server.py` hanya menyajikan file statis dan tidak menjalankan
+serverless API, sehingga tidak dapat menguji alur halaman publik secara utuh.
 
 Admin:
 
