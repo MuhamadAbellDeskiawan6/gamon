@@ -22,13 +22,15 @@ tidak dapat dipakai untuk mengaktifkan profil akun lain. Pencocokan hanya
 terjadi jika dua profil aktif saling menargetkan. Sebelum match, respons dan
 status pengguna tetap “Menunggu” dan tidak memberi petunjuk apakah target telah
 mendaftar. Teks dashboard saat menunggu: “Belum ada match. Biarkan ajuanmu
-tetap aktif, kami akan kirim email jika nanti match.” Saat match tercipta,
-kedua dashboard langsung menampilkan nama dan nomor WhatsApp pasangan.
+tetap aktif. Kami kirim email jika ada match. Simpan
+muhamadabelldeskiawan@gmail.com ke kontak dan cek folder Spam.” Saat match
+tercipta, kedua dashboard langsung menampilkan nama dan nomor WhatsApp pasangan.
 Notifikasi email hanya dikirim kepada profil yang sudah menunggu (candidate),
 bukan kepada profil pemicu match karena pemicu langsung melihat hasilnya di
-dashboard. Isi email hanya pemberitahuan match, tautan dashboard, dan peringatan
-bahwa nomor tidak diverifikasi; email tidak menyertakan nama, nomor, atau email
-pasangan. Status email diklaim dalam transaction agar pemuatan dashboard
+dashboard. Email memakai subject netral, sapaan penerima, pemberitahuan ajuan,
+tautan teks biasa ke dashboard, dan alasan pengiriman; versi HTML dan teks
+memuat isi yang sama. Email tidak menyertakan data pasangan; peringatan nomor
+tidak diverifikasi hanya ditampilkan di dashboard. Status email diklaim dalam transaction agar pemuatan dashboard
 berulang tidak mengirim email dobel. Jika pengiriman gagal, status match tetap
 aktif, kegagalan dicatat di log server, dan notifikasi dicoba kembali saat salah
 satu peserta memuat dashboard. Status “Diterima penyedia email” berarti SMTP

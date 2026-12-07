@@ -276,7 +276,7 @@ function renderStatus(data) {
   }
 
   setStatusLine('Menunggu');
-  statusDetail.textContent = 'Belum ada match. Biarkan ajuanmu tetap aktif, kami akan kirim email jika nanti match.';
+  statusDetail.textContent = 'Belum ada match. Biarkan ajuanmu tetap aktif. Kami kirim email jika ada match. Simpan muhamadabelldeskiawan@gmail.com ke kontak dan cek folder Spam.';
 }
 
 async function refreshStatus() {

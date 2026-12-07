@@ -1,11 +1,11 @@
 import crypto from 'crypto';
 import { getAdminAuth, getAdminDb } from './firebase-admin.js';
 import { readEnv, sendEmail } from './marketplace-orders.js';
-import { getSiteUrl } from './site-url.js';
 
 const PROFILE_COLLECTION = 'balikan_profiles';
 const MATCH_COLLECTION = 'balikan_matches';
 const LIMIT_COLLECTION = 'balikan_limits';
+const BALIKAN_DASHBOARD_URL = 'https://gamonspace.my.id/user/balikan/dashboard.html';
 const PROFILE_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 const TARGET_CHANGE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -338,10 +338,7 @@ function notificationFailureDetails(error) {
   };
 }
 
-export async function sendMatchNotifications(db, matchRef, {
-  emailSender = sendEmail,
-  siteUrl
-} = {}) {
+export async function sendMatchNotifications(db, matchRef, { emailSender = sendEmail } = {}) {
   const initialSnapshot = await matchRef.get();
   if (!initialSnapshot.exists) return;
 
@@ -381,21 +378,18 @@ export async function sendMatchNotifications(db, matchRef, {
     if (!claimed) continue;
 
     try {
-      const dashboardUrl = `${siteUrl || getSiteUrl()}/user/balikan/dashboard.html`;
-      const safeName = escapeHtml(person.name || '');
-      const subject = 'Balikan Mantan: ada kecocokan';
-      const text = `Halo${safeName ? ` ${person.name}` : ''},\n\nAda kecocokan di Balikan Mantan. Buka dashboard untuk melihat informasi.\n${dashboardUrl}\n\nPeringatan: nomor WhatsApp tidak diverifikasi. Pastikan identitas secara langsung sebelum percaya.`;
-      const html = `
-        <div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#222;line-height:1.6">
-          <h2 style="margin:0 0 8px;">Ada kecocokan di Balikan Mantan</h2>
-          <p style="margin:0 0 16px;">Halo${safeName ? ` ${safeName}` : ''}, buka dashboard untuk melihat informasi kecocokan.</p>
-          <p style="margin:20px 0;">
-            <a href="${escapeHtml(dashboardUrl)}" style="background:#ec4f86;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;display:inline-block;">Buka dashboard</a>
-          </p>
-          <p style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:10px;border-radius:8px;">
-            <strong>Peringatan:</strong> Nomor WhatsApp tidak diverifikasi. Pastikan identitas secara langsung sebelum percaya.
-          </p>
-        </div>`;
+      const greeting = `Halo ${person.name || 'pengguna'},`;
+      const update = 'Ajuan Balikan Mantan di akun Gamon Space kamu mendapat kecocokan.';
+      const dashboardLine = `Buka dashboard: ${BALIKAN_DASHBOARD_URL}`;
+      const reason = 'Email ini dikirim karena kamu mendaftarkan ajuan Balikan Mantan.';
+      const subject = 'Ada pembaruan di akun Gamon Space kamu';
+      const text = [greeting, '', update, '', dashboardLine, '', reason].join('\n');
+      const html = [
+        `<p>${escapeHtml(greeting)}</p>`,
+        `<p>${escapeHtml(update)}</p>`,
+        `<p>Buka dashboard: <a href="${BALIKAN_DASHBOARD_URL}">${BALIKAN_DASHBOARD_URL}</a></p>`,
+        `<p>${escapeHtml(reason)}</p>`
+      ].join('\n');
       const delivery = await emailSender({ to: person.email, subject, text, html });
       console.info('[balikan] match email accepted by provider:', {
         provider: delivery?.provider || 'unknown'
