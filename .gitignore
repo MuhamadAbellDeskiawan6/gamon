@@ -1,5 +1,6 @@
 .vercel
 .env*
+!.env.example
 .env*.local
 # Kredensial Firebase lokal (Printer Service)
 server/serviceAccountKey.json

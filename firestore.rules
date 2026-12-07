@@ -331,25 +331,31 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    /* =====================================================================
-     * SEMENTARA TERBUKA (sama seperti kondisi sekarang).
-     * Kode browser untuk fitur ini belum diperiksa. Jangan dikencangkan
-     * sebelum kode submit.html, match-confirm.html, index-main.js, dan
-     * user/undangan/assets/app.js dicek, supaya fiturnya tidak rusak.
-     * ===================================================================== */
-
     match /gamon/{docId} {
       allow read, write: if true;
     }
+
+    // Balikan Mantan and its legacy collections are server-only.
+    match /balikan_profiles/{uid} {
+      allow read, write: if false;
+    }
+    match /balikan_matches/{matchId} {
+      allow read, write: if false;
+    }
+    match /balikan_limits/{ownHash} {
+      allow read, write: if false;
+    }
     match /matchRequests/{docId} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
     match /matches/{docId} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
     match /matchContacts/{docId} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
+
+    // Existing wedding collections remain unchanged in this task.
     match /gamon_wedding_users/{docId} {
       allow read, write: if true;
     }

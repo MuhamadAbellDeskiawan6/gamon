@@ -36,7 +36,7 @@ function toMillis(value) {
 
 // Di production (Vercel) variabel dibaca dari environment. Saat development lokal,
 // jika belum ada di process.env, dibaca dari file .env.* di folder proyek.
-function readEnv(name) {
+export function readEnv(name) {
   const direct = String(process.env[name] || '').trim();
   if (direct) return direct;
   if (process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production') return '';

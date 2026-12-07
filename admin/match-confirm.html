@@ -1,276 +1,269 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta name="robots" content="noindex, nofollow" />
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Match Confirm - Gamon Admin</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-    <style>
-      .material-symbols-outlined { font-family: 'Material Symbols Outlined'; font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; }
-    </style>
+  <meta charset="UTF-8"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Balikan Mantan - Admin Gamon Space</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"/>
 </head>
-<body class="bg-slate-100 min-h-screen text-slate-800">
-    <div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div data-admin-sidebar></div>
-        <script src="/admin/partials/sidebar.js"></script>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div data-admin-sidebar></div>
+    <script src="/admin/partials/sidebar.js"></script>
 
-        <main class="px-4 py-8 lg:px-8">
-            <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <h2 class="text-2xl font-bold text-slate-900">Kelola Match Confirm / Balikan</h2>
-                    <p class="text-sm text-slate-500">Daftar pasangan yang mendaftar fitu balikan, status match, serta nomor kontak untuk tindak lanjut admin.</p>
-                </div>
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-                        <label for="statusFilter" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Filter</label>
-                        <select id="statusFilter" class="border-0 bg-transparent text-sm font-medium text-slate-700 outline-none">
-                            <option value="all">Semua</option>
-                            <option value="waiting">Masih menunggu</option>
-                            <option value="partial_confirmed">Salah satu sudah konfirmasi</option>
-                            <option value="matched">Sudah match</option>
-                        </select>
-                    </div>
-                    <button onclick="loadMatchConfirmRequests()" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700">
-                        Refresh Data
-                    </button>
-                </div>
-            </div>
+    <main class="px-4 py-8 lg:px-8">
+      <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-pink-600">Produk mandiri</p>
+          <h1 class="mt-1 text-2xl font-bold text-slate-900">Balikan Mantan</h1>
+          <p class="mt-1 max-w-3xl text-sm text-slate-500">Ringkasan kecocokan Balikan Mantan tanpa daftar nomor pendaftar atau target.</p>
+        </div>
+        <button id="refreshButton" type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">refresh</span>
+          Muat ulang
+        </button>
+      </header>
 
-            <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                <div class="flex items-start gap-3">
-                    <span class="material-symbols-outlined text-lg">shield</span>
-                    <div>
-                        <p class="font-semibold">Catatan keamanan untuk balikan</p>
-                        <p class="mt-1 leading-relaxed">Kami membantu sebisa mungkin agar proses balikan berjalan dengan aman, jelas, dan tidak memaksa. Admin hanya boleh menghubungi pihak yang sudah submit kontak mereka, dan tetap menghormati batasan serta persetujuan bersama. Bagi siapapun yang berhasil balikan, pihak Gamon Tawing juga siap memberi hadiah dukungan sebagai bentuk apresiasi.</p>
-                    </div>
-                </div>
-            </div>
+      <p id="pageStatus" class="mb-5 rounded-xl px-4 py-3 text-sm" role="status" aria-live="polite" hidden></p>
 
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-semibold uppercase tracking-wider">
-                                <th class="px-5 py-4">Pasangan</th>
-                                <th class="px-5 py-4">Status</th>
-                                <th class="px-5 py-4">Kontak 1</th>
-                                <th class="px-5 py-4">Kontak 2</th>
-                                <th class="px-5 py-4">Waktu</th>
-                                <th class="px-5 py-4">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="matchTableBody" class="divide-y divide-slate-100 text-sm text-slate-700">
-                            <tr>
-                                <td colspan="6" class="text-center py-8 text-slate-400">Sedang memuat data match confirm...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div id="paginationControls" class="flex flex-col gap-2 px-5 py-4 border-t border-slate-200 bg-slate-50 sm:flex-row sm:items-center sm:justify-between"></div>
-            </div>
-        </main>
-    </div>
+      <aside class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined" aria-hidden="true">privacy_tip</span>
+          <div>
+            <h2 class="font-bold">Privasi peserta</h2>
+            <p class="mt-1 leading-relaxed">Halaman ini hanya menampilkan nama pasangan, tanggal match, status email, dan jumlah profil yang belum match. Nomor tidak diambil untuk ditampilkan; input penghapusan hanya digunakan saat ada laporan pemilik.</p>
+          </div>
+        </div>
+      </aside>
 
-    <script>
-        const PAGE_SIZE = 8;
-        let matchRequests = [];
-        let currentPage = 1;
-        let selectedFilter = 'all';
+      <section class="mb-7 grid gap-4 sm:grid-cols-2" aria-label="Ringkasan">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-sm font-medium text-slate-500">Profil belum match</p>
+          <p id="unmatchedCount" class="mt-1 text-3xl font-bold text-slate-900">—</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p class="text-sm font-medium text-slate-500">Pasangan match</p>
+          <p id="matchCount" class="mt-1 text-3xl font-bold text-slate-900">—</p>
+        </div>
+      </section>
 
-        window.addEventListener('DOMContentLoaded', () => {
-            const statusFilter = document.getElementById('statusFilter');
-            if (statusFilter) {
-                statusFilter.addEventListener('change', (event) => {
-                    selectedFilter = event.target.value || 'all';
-                    currentPage = 1;
-                    renderTable();
-                });
-            }
-            bootPage();
+      <section class="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-bold text-slate-900">Hapus pendaftaran berdasarkan nomor</h2>
+        <p class="mt-1 max-w-3xl text-sm text-slate-500">Gunakan hanya setelah memastikan pelapor adalah pemilik asli nomor. Form ini tidak menampilkan daftar nomor maupun memberi tahu apakah pendaftaran ditemukan.</p>
+        <form id="delete-by-phone-form" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div class="w-full max-w-md">
+            <label for="delete-registration-phone" class="mb-1 block text-sm font-semibold">Nomor WhatsApp yang dilaporkan</label>
+            <input id="delete-registration-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="08…, +62…, atau 62…" required class="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+          </div>
+          <button id="delete-by-phone-button" type="submit" class="rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60">Hapus pendaftaran</button>
+        </form>
+      </section>
+
+      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="border-b border-slate-200 px-5 py-4">
+          <h2 class="font-bold text-slate-900">Daftar match</h2>
+          <p class="mt-1 text-xs text-slate-500">Setiap pasangan tampil satu kali. Hapus data pasangan akan menghapus kedua profil Balikan beserta match-nya; akun Gamon tidak ikut dihapus.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[700px] text-left text-sm">
+            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th scope="col" class="px-5 py-3">Pasangan</th>
+                <th scope="col" class="px-5 py-3">Status email</th>
+                <th scope="col" class="px-5 py-3">Status match</th>
+                <th scope="col" class="px-5 py-3">Dibuat</th>
+                <th scope="col" class="px-5 py-3">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="matchBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { formatDate, requireAdmin } from '/admin/admin-firebase.js';
+
+    const $ = (id) => document.getElementById(id);
+    const matchBody = $('matchBody');
+    let matches = [];
+
+    function showStatus(message, isError = false) {
+      const status = $('pageStatus');
+      status.textContent = message || '';
+      status.hidden = !message;
+      status.className = `mb-5 rounded-xl px-4 py-3 text-sm ${isError ? 'border border-rose-200 bg-rose-50 text-rose-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`;
+    }
+
+    function makeElement(tag, className = '', text = '') {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== '') element.textContent = String(text);
+      return element;
+    }
+
+    function addCell(row, content, className = 'px-5 py-4 align-top') {
+      const cell = makeElement('td', className);
+      if (content instanceof Node) cell.append(content);
+      else cell.textContent = String(content ?? '');
+      row.append(cell);
+      return cell;
+    }
+
+    function makeButton(label, className, attributes = {}) {
+      const button = makeElement('button', className, label);
+      button.type = 'button';
+      Object.entries(attributes).forEach(([key, value]) => { button.dataset[key] = String(value); });
+      return button;
+    }
+
+    function emptyRow(tbody, count, message) {
+      const row = makeElement('tr');
+      const cell = makeElement('td', 'px-5 py-8 text-center text-slate-400', message);
+      cell.colSpan = count;
+      row.append(cell);
+      tbody.replaceChildren(row);
+    }
+
+    function emailStatusText(status) {
+      if (status === 'sent') return 'Diterima penyedia email';
+      if (status === 'failed') return 'Gagal dikirim';
+      if (status === 'sending') return 'Sedang dikirim';
+      if (status === 'not-required') return 'Tidak dikirim (pemicu match)';
+      return 'Belum terkirim';
+    }
+
+    function renderMatches() {
+      $('matchCount').textContent = String(matches.length);
+      if (!matches.length) {
+        emptyRow(matchBody, 5, 'Belum ada pasangan match.');
+        return;
+      }
+
+      const rows = matches.map((match) => {
+        const row = makeElement('tr', 'hover:bg-slate-50');
+        const participants = Array.isArray(match.participants) ? match.participants : [];
+        const people = makeElement('div', 'space-y-2');
+        participants.forEach((person) => {
+          people.append(makeElement('div', 'font-semibold text-slate-900', person.name || 'Tanpa nama'));
         });
+        addCell(row, people);
 
-        async function bootPage() {
-            const ok = await verifyAdminPageSession();
-            if (!ok) return;
-            loadMatchConfirmRequests();
-        }
+        const emailStatuses = Array.isArray(match.emailStatuses) ? match.emailStatuses : [];
+        const emails = makeElement('div', 'space-y-2 text-xs text-slate-600');
+        emailStatuses.forEach((item) => {
+          emails.append(makeElement('div', '', `${item.name || 'Peserta'}: ${emailStatusText(item.status)}`));
+        });
+        addCell(row, emails);
 
-        async function verifyAdminPageSession() {
-            try {
-                const response = await fetch('/api/admin/session');
-                const result = await response.json();
-                if (!response.ok || !result.success) {
-                    window.location.href = '/admin/login.html';
-                    return false;
-                }
+        const closed = match.status === 'closed';
+        const badgeClass = closed
+          ? 'inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700'
+          : 'inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800';
+        addCell(row, makeElement('span', badgeClass, closed ? 'Ditutup' : 'Match aktif'));
+        addCell(row, formatDate(match.createdAt), 'px-5 py-4 align-top text-xs text-slate-600');
 
-                const emailEl = document.getElementById('adminEmail');
-                if (emailEl) {
-                    emailEl.textContent = result.email ? `Login sebagai ${result.email}` : 'Admin terverifikasi';
-                }
+        const actionCell = makeElement('td', 'px-5 py-4 align-top');
+        actionCell.append(makeButton('Hapus data pasangan', 'whitespace-nowrap rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50', { matchId: match.matchId }));
+        row.append(actionCell);
+        return row;
+      });
+      matchBody.replaceChildren(...rows);
+    }
 
-                return true;
-            } catch (error) {
-                window.location.href = '/admin/login.html';
-                return false;
-            }
-        }
+    async function adminApi(action, method = 'GET', payload) {
+      const options = { method, credentials: 'same-origin', headers: {} };
+      if (payload !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(payload);
+      }
+      const response = await fetch(`/api/admin/${encodeURIComponent(action)}`, options);
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error('Server mengirim respons yang tidak dapat dibaca.');
+      }
+      if (response.status === 401 || response.status === 403) {
+        window.location.replace('/admin/login.html');
+        throw new Error('Sesi admin berakhir. Silakan masuk kembali.');
+      }
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.message || `Permintaan gagal (${response.status}).`);
+      }
+      return result;
+    }
 
-        function escapeHtml(value) {
-            return String(value || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
+    async function loadData() {
+      const button = $('refreshButton');
+      button.disabled = true;
+      showStatus('Memuat data Balikan Mantan…');
+      try {
+        const result = await adminApi('balikan-admin-matches');
+        matches = Array.isArray(result.data?.matches) ? result.data.matches : [];
+        $('unmatchedCount').textContent = String(Number(result.data?.unmatchedCount || 0));
+        renderMatches();
+        showStatus('Data Balikan Mantan berhasil dimuat.');
+      } catch (error) {
+        showStatus(error.message || 'Gagal memuat data Balikan Mantan.', true);
+        if (!matches.length) emptyRow(matchBody, 5, 'Gagal memuat daftar match.');
+      } finally {
+        button.disabled = false;
+      }
+    }
 
-        function getStatusClasses(status) {
-            if (status === 'matched' || status === 'confirmed') return 'bg-emerald-100 text-emerald-800';
-            if (status === 'partial_confirmed') return 'bg-violet-100 text-violet-800';
-            if (status === 'waiting') return 'bg-amber-100 text-amber-800';
-            return 'bg-slate-100 text-slate-700';
-        }
+    matchBody.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-match-id]');
+      if (!button) return;
+      const matchId = button.dataset.matchId;
+      if (!window.confirm('Hapus match ini dan kedua profil Balikan Mantan yang terkait? Tindakan ini tidak menghapus akun Gamon dan tidak dapat dibatalkan.')) return;
+      button.disabled = true;
+      try {
+        await adminApi('balikan-admin-delete-match', 'POST', { matchId });
+        showStatus('Match dan kedua profil terkait telah dihapus.');
+        await loadData();
+      } catch (error) {
+        showStatus(error.message || 'Penghapusan data pasangan gagal.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
 
-        function formatDate(value) {
-            if (!value) return '-';
-            const parsed = Number(value);
-            const date = Number.isFinite(parsed) ? new Date(parsed) : new Date(value);
-            if (Number.isNaN(date.getTime())) return String(value);
-            return date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-        }
+    $('delete-by-phone-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!window.confirm('Hapus pendaftaran yang menggunakan nomor ini dan data match terkait jika ditemukan?')) return;
+      const form = event.currentTarget;
+      const button = $('delete-by-phone-button');
+      button.disabled = true;
+      try {
+        const result = await adminApi('balikan-admin-delete-by-phone', 'POST', {
+          ownPhone: $('delete-registration-phone').value.trim()
+        });
+        form.reset();
+        await loadData();
+        showStatus(result.message || 'Jika pendaftaran aktif ditemukan, data terkait telah dihapus.');
+      } catch (error) {
+        showStatus(error.message || 'Penghapusan pendaftaran gagal.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
 
-        async function loadMatchConfirmRequests() {
-            const tbody = document.getElementById('matchTableBody');
-            try {
-                const response = await fetch('/api/admin/get-match-confirm-requests');
-                const result = await response.json();
+    $('refreshButton').addEventListener('click', loadData);
 
-                if (response.status === 401 || response.status === 403) {
-                    alert('Sesi tidak valid! Dikembalikan ke halaman login.');
-                    window.location.href = '/admin/login.html';
-                    return;
-                }
+    window.handleLogout = async function handleLogout() {
+      try {
+        await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' });
+      } finally {
+        window.location.href = '/admin/login.html';
+      }
+    };
 
-                matchRequests = result.success && Array.isArray(result.data) ? result.data : [];
-                currentPage = 1;
-                renderTable();
-            } catch (error) {
-                console.error(error);
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-red-500">Gagal mengambil data match confirm.</td></tr>';
-                document.getElementById('paginationControls').innerHTML = '';
-            }
-        }
-
-        function renderTable() {
-            const tbody = document.getElementById('matchTableBody');
-            const controls = document.getElementById('paginationControls');
-            const filteredRequests = selectedFilter === 'all'
-                ? matchRequests
-                : matchRequests.filter((item) => item.status === selectedFilter);
-            const total = filteredRequests.length;
-            const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-            if (currentPage > pages) currentPage = pages;
-
-            const startIndex = (currentPage - 1) * PAGE_SIZE;
-            const visible = filteredRequests.slice(startIndex, startIndex + PAGE_SIZE);
-
-            if (!visible.length) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">Belum ada data match confirm atau balikan.</td></tr>';
-            } else {
-                tbody.innerHTML = '';
-                visible.forEach((item) => {
-                    const pairName = item.primaryName && item.partnerName ? `${escapeHtml(item.primaryName)} ↔ ${escapeHtml(item.partnerName)}` : escapeHtml(item.primaryName || 'Anonim');
-                    const primaryContact = escapeHtml(item.primaryContact || 'Kontak belum diisi');
-                    const partnerContact = escapeHtml(item.partnerContact || 'Kontak belum diisi');
-                    const statusLabel = item.status === 'matched' ? 'Sudah match' : item.status === 'partial_confirmed' ? 'Salah satu sudah konfirmasi' : 'Masih menunggu';
-                    const waPrimary = item.primaryWa || '';
-                    const waPartner = item.partnerWa || '';
-                    const primaryStatusPill = item.primaryConfirmed ? 'Sudah konfirmasi' : 'Belum konfirmasi';
-                    const partnerStatusPill = item.partnerConfirmed ? 'Sudah konfirmasi' : 'Belum konfirmasi';
-                    const primaryStatusClass = item.primaryConfirmed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
-                    const partnerStatusClass = item.partnerConfirmed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
-
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50 transition">
-                            <td class="px-5 py-4 align-top">
-                                <div class="font-semibold text-slate-900 text-sm">${pairName}</div>
-                                <div class="text-[11px] text-slate-500 mt-1">${escapeHtml(item.primaryTarget || 'Seseorang')} / ${escapeHtml(item.partnerTarget || 'Seseorang')}</div>
-                                <div class="text-[11px] text-slate-400 mt-1 font-mono">ID: ${escapeHtml(item.requestId || '-')}</div>
-                            </td>
-                            <td class="px-5 py-4 align-top">
-                                <span class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold ${getStatusClasses(item.status)}">${statusLabel}</span>
-                                <div class="mt-2 space-y-1 text-[11px] text-slate-600">
-                                    <div class="flex items-center justify-between gap-2 rounded-md bg-slate-100 px-2 py-1">
-                                        <span>${escapeHtml(item.primaryName || 'Anonim')}</span>
-                                        <span class="rounded-full px-2 py-0.5 font-semibold ${primaryStatusClass}">${primaryStatusPill}</span>
-                                    </div>
-                                    <div class="flex items-center justify-between gap-2 rounded-md bg-slate-100 px-2 py-1">
-                                        <span>${escapeHtml(item.partnerName || 'Pasangan')}</span>
-                                        <span class="rounded-full px-2 py-0.5 font-semibold ${partnerStatusClass}">${partnerStatusPill}</span>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="px-5 py-4 align-top">
-                                <div class="text-[12px] text-slate-700">${primaryContact}</div>
-                                ${waPrimary ? `<a href="https://wa.me/${waPrimary}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-semibold text-white hover:bg-emerald-700">Hubungi WA</a>` : '<div class="mt-2 text-[11px] text-slate-400">No WA belum ada</div>'}
-                            </td>
-                            <td class="px-5 py-4 align-top">
-                                <div class="text-[12px] text-slate-700">${partnerContact}</div>
-                                ${waPartner ? `<a href="https://wa.me/${waPartner}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-semibold text-white hover:bg-emerald-700">Hubungi WA</a>` : '<div class="mt-2 text-[11px] text-slate-400">No WA belum ada</div>'}
-                            </td>
-                            <td class="px-5 py-4 align-top text-[11px] text-slate-500">${formatDate(item.createdAt)}</td>
-                            <td class="px-5 py-4 align-top">
-                                <button onclick="copyRequestId(${JSON.stringify(item.requestId || '')})" class="rounded-lg bg-slate-800 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-slate-900">Copy ID</button>
-                            </td>
-                        </tr>
-                    `;
-                });
-            }
-
-            controls.innerHTML = `
-                <div class="text-[11px] text-slate-500">Menampilkan ${visible.length ? startIndex + 1 : 0}–${startIndex + visible.length} dari ${total} data</div>
-                <div class="flex items-center gap-2 justify-end">
-                    <button ${currentPage === 1 ? 'disabled' : ''} onclick="goPage(${currentPage - 1})" class="px-3 py-2 rounded-lg text-[11px] font-semibold ${currentPage === 1 ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">Sebelumnya</button>
-                    <span class="text-[11px] text-slate-500">Halaman ${currentPage} dari ${pages}</span>
-                    <button ${currentPage === pages ? 'disabled' : ''} onclick="goPage(${currentPage + 1})" class="px-3 py-2 rounded-lg text-[11px] font-semibold ${currentPage === pages ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">Berikutnya</button>
-                </div>
-            `;
-        }
-
-        function goPage(page) {
-            const filteredRequests = selectedFilter === 'all'
-                ? matchRequests
-                : matchRequests.filter((item) => item.status === selectedFilter);
-            const totalPages = Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE));
-            if (page < 1 || page > totalPages) return;
-            currentPage = page;
-            renderTable();
-        }
-
-        async function copyRequestId(requestId) {
-            try {
-                await navigator.clipboard.writeText(requestId);
-                alert('ID request berhasil disalin.');
-            } catch (error) {
-                alert('Gagal menyalin ID request.');
-            }
-        }
-
-        async function handleLogout() {
-            try {
-                await fetch('/api/admin/logout', { method: 'POST' });
-            } finally {
-                window.location.href = '/admin/login.html';
-            }
-        }
-
-        window.handleLogout = handleLogout;
-        window.loadMatchConfirmRequests = loadMatchConfirmRequests;
-        window.goPage = goPage;
-        window.copyRequestId = copyRequestId;
-    </script>
+    const adminSession = await requireAdmin();
+    if (adminSession) await loadData();
+  </script>
 </body>
 </html>

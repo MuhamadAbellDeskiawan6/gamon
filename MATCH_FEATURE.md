@@ -1,81 +1,108 @@
-# Mutual Match Feature
+# Balikan Mantan
 
-## Skema Firestore yang dipakai
+Balikan Mantan adalah produk terpisah dari form curhat. Form `submit.html`
+tetap hanya menyimpan curhat ke koleksi `gamon`; data curhat tidak ditautkan
+ke profil atau match Balikan Mantan.
 
-Project ini tetap murni client-side. Tidak ada file baru di folder `/api`. Semua logic berjalan dari browser langsung ke Firebase Web SDK.
+## Alur dan privasi
 
-Dokumen utama yang dipakai:
+Pengguna masuk dengan email terverifikasi atau Google, lalu mendaftarkan nama,
+nomor WhatsApp sendiri, dan nomor target. Email profil berasal dari klaim akun.
+Pengguna menyatakan berusia minimal 18 tahun dan menyetujui secara jelas bahwa
+nama serta nomor WhatsApp akan langsung dibuka kepada pihak lain jika match.
+Pengguna juga menyatakan hanya mendaftarkan nomor yang dimilikinya. Layanan
+tidak memverifikasi kepemilikan nomor, jadi identitas pasangan harus dipastikan
+secara langsung sebelum mempercayai nomor yang tampil.
 
-- `gamon` — curhat yang sudah ada sebelumnya.
-- `matchRequests` — request pencocokan identitas untuk mutual match.
-  - `selfIdentityHash`: hash SHA-256 dari kontak diri sendiri setelah normalisasi.
-  - `exIdentityHash`: hash SHA-256 dari kontak mantan setelah normalisasi.
-  - `curhatId`: referensi ke dokumen curhat asal.
-  - `status`: `pending` -> `matched` -> `confirmed`.
-  - `createdAt`: timestamp.
-  - `matchId`: id dokumen `matches` saat sudah cocok.
-- `matches` — dokumen hasil mutual match yang siap dikonfirmasi.
-  - `requestIds`: array `[requestIdA, requestIdB]`.
-  - `curhatIds`: array `[curhatIdA, curhatIdB]`.
-  - `status`: `pending_confirmation` saat menunggu keduanya mengonfirmasi, lalu `confirmed` setelah keduanya setuju.
-  - `confirmedBy`: objek map seperti `{ [requestIdA]: true, [requestIdB]: false }`.
-- `matchContacts` — kontak milik masing-masing pihak yang baru dibuka setelah match terkonfirmasi.
-  - `requestId`: request dari pemilik kontak tersebut.
-  - `matchId`: id dokumen `matches`.
-  - `ownerIdentityHash`: hash dari identitas pemilik kontak, untuk pengecekan keterkaitan.
-  - `contactText`: teks kontak asli yang nanti dapat dibuka bila match sudah confirmed.
+Nomor target dinormalisasi ke format `62...`, lalu disimpan sebagai
+HMAC-SHA256 menggunakan `BALIKAN_SECRET`; nomor target mentah tidak disimpan.
+Nomor sendiri dinormalisasi dari body request dan diklaim sebagai satu akun
+aktif di `balikan_limits.activeUid` dalam transaction; nomor dari satu akun
+tidak dapat dipakai untuk mengaktifkan profil akun lain. Pencocokan hanya
+terjadi jika dua profil aktif saling menargetkan. Sebelum match, respons dan
+status pengguna tetap “Menunggu” dan tidak memberi petunjuk apakah target telah
+mendaftar. Teks dashboard saat menunggu: “Belum ada match. Biarkan ajuanmu
+tetap aktif, kami akan kirim email jika nanti match.” Saat match tercipta,
+kedua dashboard langsung menampilkan nama dan nomor WhatsApp pasangan.
+Notifikasi email hanya dikirim kepada profil yang sudah menunggu (candidate),
+bukan kepada profil pemicu match karena pemicu langsung melihat hasilnya di
+dashboard. Isi email hanya pemberitahuan match, tautan dashboard, dan peringatan
+bahwa nomor tidak diverifikasi; email tidak menyertakan nama, nomor, atau email
+pasangan. Status email diklaim dalam transaction agar pemuatan dashboard
+berulang tidak mengirim email dobel. Jika pengiriman gagal, status match tetap
+aktif, kegagalan dicatat di log server, dan notifikasi dicoba kembali saat salah
+satu peserta memuat dashboard. Status “Diterima penyedia email” berarti SMTP
+atau Resend menerima pesan, bukan konfirmasi bahwa pesan telah masuk ke inbox.
 
-## Firestore Security Rules
+Pengguna dapat menghapus profil dan data match kapan saja. Profil kedaluwarsa
+setelah 12 bulan. Perubahan target dibatasi satu kali per 30 hari, dengan
+catatan berbasis HMAC nomor sendiri agar batas tidak dapat dihindari dengan
+menghapus lalu mendaftar ulang. Action pengguna selain penghapusan profil
+diberi rate limit.
 
-Proyek Firebase biasanya menaruh file `firestore.rules` di root project, di samping file `firebase.json` saat deploy via Firebase CLI. File ini dibuat di repo root untuk di-deploy ke Firebase:
+## Data server
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /gamon/{docId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if false;
-    }
+Seluruh koleksi Balikan Mantan hanya dapat diakses melalui Admin SDK di API.
+Firestore rules menolak akses langsung dari browser.
 
-    match /matchRequests/{requestId} {
-      allow create: if true;
-      allow read: if true;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'matchId', 'matchedWithRequestId', 'updatedAt', 'confirmedBy']) && (
-        request.resource.data.status == 'matched' ||
-        request.resource.data.status == 'confirmed' ||
-        request.resource.data.status == 'pending'
-      );
-    }
+- `balikan_profiles/{uid}` menyimpan satu profil per akun: nama, email
+  terverifikasi, nomor WhatsApp sendiri untuk kontak, HMAC nomor sendiri,
+  HMAC nomor target, status, persetujuan, masa berlaku, dan waktu aktivasi.
+- `balikan_matches/{matchId}` menyimpan dua peserta, status match, dan status
+  email hanya untuk peserta yang sudah menunggu saat match tercipta. Nomor
+  kontak tidak ada di dokumen match.
+- `balikan_limits/{ownHash}` menyimpan klaim nomor aktif, catatan perubahan
+  target, dan penghitung percobaan/rate limit. Nomor mentah tidak disimpan.
 
-    match /matches/{matchId} {
-      allow create: if true;
-      allow read: if true;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedBy', 'updatedAt']) &&
-        request.resource.data.confirmedBy is map &&
-        request.resource.data.status in ['pending_confirmation', 'confirmed'];
-    }
+`BALIKAN_SECRET` wajib berisi secret acak minimal 32 karakter. Jangan
+menggantinya setelah data Balikan dibuat karena HMAC yang tersimpan bergantung
+pada secret tersebut.
 
-    match /matchContacts/{contactId} {
-      allow create: if true;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['matchId', 'updatedAt']) && resource.data.matchId == null;
-      allow read: if resource.data.matchId != null &&
-        exists(/databases/$(database)/documents/matches/$(resource.data.matchId)) &&
-        get(/databases/$(database)/documents/matches/$(resource.data.matchId)).data.status == 'confirmed' &&
-        (
-          get(/databases/$(database)/documents/matches/$(resource.data.matchId)).data.requestIds[0] == resource.data.requestId ||
-          get(/databases/$(database)/documents/matches/$(resource.data.matchId)).data.requestIds[1] == resource.data.requestId
-        );
-    }
-  }
-}
-```
+## API actions
 
-## Catatan keamanan
+Semua action menggunakan router fungsi yang sudah ada,
+`/api/admin/{action}`; perubahan ini tidak menambah serverless function.
 
-Ini adalah pendekatan best-effort untuk demo/prototype. Semua logic run di browser, identitas di-normalisasi lalu di-hash dengan SHA-256, tapi hash dibuat dari data yang bisa dilihat oleh siapa pun. Karena tidak ada auth server-side yang valid dan tidak ada secret key yang benar-benar rahasia, pendekatan ini BUKAN solusi production-grade untuk data sensitif. Tujuannya adalah mencegah akses iseng dan menyederhanakan prototype mutual match, bukan melindungi data sensitif dari serangan terarah.
+Pengguna:
 
-## Konfirmasi tentang API
+- `balikan-register`
+- `balikan-status`
+- `balikan-change-target`
+- `balikan-withdraw`
 
-Tidak ada file baru ditambahkan ke folder `/api`. Fitur mutual match diimplementasikan sepenuhnya dari browser ke Firebase Web SDK seperti pola submit curhat yang sudah ada di halaman submit.
+Pengguna dapat masuk memakai email/password atau Google. Akun email/password
+harus memverifikasi tautan email; akun Google dengan email terverifikasi dapat
+langsung melanjutkan. Semua action pengguna memerlukan Firebase ID token valid
+dan email terverifikasi; UID diambil dari klaim token, sedangkan nomor sendiri
+divalidasi dari formulir dan tidak diverifikasi kepemilikannya.
+Pencocokan dan perubahan status match menggunakan Firestore transaction.
+
+Admin:
+
+- `balikan-admin-matches`
+- `balikan-admin-delete-match`
+- `balikan-admin-delete-by-phone`
+
+Action admin memerlukan sesi yang lolos `requireAdmin`. Admin hanya menerima
+daftar match satu baris per pasangan (nama, tanggal, status email) dan jumlah
+profil yang belum match. Data ini tidak menyertakan nomor telepon maupun target.
+Admin dapat menghapus pendaftaran berdasarkan nomor setelah memastikan secara
+manual bahwa pemohon adalah pemiliknya; nomor dihitung sebagai HMAC di server,
+dan respons penghapusan tidak menyatakan apakah pendaftaran ditemukan.
+Penghapusan match oleh admin menghapus kedua profil pasangan dan match dalam
+satu transaction.
+
+## Profil dan data lama
+
+Profil lama berstatus `pending_verification` dapat diaktifkan kembali dengan
+mengirim ulang formulir berisi nomor sendiri dan nomor target. Nomor tetap tidak
+diverifikasi oleh layanan. Nomor target lama hanya tersimpan sebagai HMAC.
+Data lama tidak dimigrasikan otomatis.
+
+`matchRequests`, `matches`, dan `matchContacts` telah ditutup dari akses
+browser. Writer lama di form curhat dilepas; `match-confirm.html` tidak lagi
+dipakai untuk konfirmasi dan mengarahkan ke `/user/balikan/`. Endpoint admin
+pembaca data legacy juga sudah dilepas.
+
+Koleksi `gamon` tidak diubah. Rules-nya tetap mengikuti kebutuhan halaman
+curhat dan peta yang masih membacanya.
