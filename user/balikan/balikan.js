@@ -45,10 +45,55 @@ function authErrorMessage(error) {
   return 'Autentikasi gagal. Coba lagi.';
 }
 
+let popupDialog = null;
+let popupResolve = null;
+let popupTimer = null;
+
+function finishPopup() {
+  clearTimeout(popupTimer);
+  const resolve = popupResolve;
+  popupResolve = null;
+  if (resolve) resolve();
+}
+
+function createPopup() {
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby', 'popup-title');
+  dialog.setAttribute('aria-describedby', 'popup-text');
+  dialog.innerHTML = `
+    <div class="popup-icon" aria-hidden="true"></div>
+    <h2 id="popup-title"></h2>
+    <p id="popup-text"></p>
+    <button type="button" class="button">Oke</button>`;
+  dialog.querySelector('button').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) finishPopup();
+  });
+  document.body.appendChild(dialog);
+  return dialog;
+}
+
+function showPopup(text, type = 'success', { autoClose = 0 } = {}) {
+  const titles = { success: 'Berhasil!', error: 'Gagal', info: 'Info' };
+  popupDialog = popupDialog || createPopup();
+  finishPopup();
+
+  popupDialog.className = `popup is-${type}`;
+  popupDialog.querySelector('h2').textContent = titles[type] || titles.info;
+  popupDialog.querySelector('p').textContent = text;
+  if (!popupDialog.open) popupDialog.showModal();
+
+  return new Promise((resolve) => {
+    popupResolve = resolve;
+    if (autoClose) popupTimer = setTimeout(() => popupDialog.close(), autoClose);
+  });
+}
+
 function setMessage(element, message, isError = false) {
   element.textContent = message || '';
   element.hidden = !message;
   element.classList.toggle('is-error', isError);
+  if (message) showPopup(message, isError ? 'error' : 'success');
 }
 
 function setButtonLoading(button, loading, label = 'Memproses...') {
@@ -75,9 +120,16 @@ function bindAuthPage() {
   const message = document.getElementById('auth-message');
   const button = document.getElementById('submit-button');
   const googleButton = document.getElementById('google-auth-button');
+  // Mencegah redirect otomatis memotong popup saat user sedang login
+  let manualAuth = false;
   const setAuthBusy = (busy, label) => {
     setButtonLoading(button, busy, label);
     setButtonLoading(googleButton, busy, label);
+  };
+  const goToDashboard = async () => {
+    setAuthBusy(false);
+    await showPopup('Berhasil masuk. Mengalihkan ke dashboard…', 'success', { autoClose: 1500 });
+    location.replace('dashboard.html');
   };
 
   if (page === 'login' && new URLSearchParams(location.search).get('verify') === '1') {
@@ -85,11 +137,12 @@ function bindAuthPage() {
   }
 
   onAuthStateChanged(auth, (user) => {
-    if (user?.emailVerified) location.replace('dashboard.html');
+    if (user?.emailVerified && !manualAuth) location.replace('dashboard.html');
   });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    manualAuth = true;
     const formData = new FormData(form);
     const email = String(formData.get('email') || '').trim().toLowerCase();
     const password = String(formData.get('password') || '');
@@ -133,7 +186,7 @@ function bindAuthPage() {
         setMessage(message, 'Email belum terverifikasi. Tautan verifikasi baru telah dikirim. Periksa kotak masuk dan folder spam.', true);
         return;
       }
-      location.replace('dashboard.html');
+      await goToDashboard();
     } catch (error) {
       if (auth.currentUser && !auth.currentUser.emailVerified) {
         try {
@@ -150,6 +203,7 @@ function bindAuthPage() {
   });
 
   googleButton.addEventListener('click', async () => {
+    manualAuth = true;
     setAuthBusy(true, 'Menghubungkan...');
     setMessage(message, '');
     try {
@@ -163,7 +217,7 @@ function bindAuthPage() {
         setMessage(message, authErrorMessage({ code: 'google-email-unverified' }), true);
         return;
       }
-      location.replace('dashboard.html');
+      await goToDashboard();
     } catch (error) {
       setMessage(message, authErrorMessage(error), true);
     } finally {
@@ -182,7 +236,7 @@ function setStatusLine(text, matched = false) {
   document.getElementById('status-panel').classList.toggle('is-matched', matched);
 }
 
-async function callBalikanApi(action, { method = 'POST', body } = {}) {
+async function callBalikanApi(action, { method = 'POST', body, query } = {}) {
   const user = auth.currentUser;
   if (!user) throw new Error('Sesi tidak ditemukan. Silakan masuk kembali.');
 
@@ -193,7 +247,10 @@ async function callBalikanApi(action, { method = 'POST', body } = {}) {
     options.body = JSON.stringify(body);
   }
 
-  const response = await fetch(`/api/admin/${encodeURIComponent(action)}`, options);
+  const queryString = query && Object.keys(query).length
+    ? `?${new URLSearchParams(query).toString()}`
+    : '';
+  const response = await fetch(`/api/admin/${encodeURIComponent(action)}${queryString}`, options);
   let result;
   try {
     result = await response.json();
@@ -384,6 +441,150 @@ async function downloadStoryImage() {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
 }
 
+/* ===================== CHAT ===================== */
+const chat = { active: false, timer: null, busy: false, lastAt: 0, seen: new Set() };
+const CHAT_POLL_MS = 5000;
+
+function formatChatTime(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date);
+}
+
+function appendChatMessages(messages, { forceScroll = false } = {}) {
+  const thread = document.getElementById('chat-thread');
+  const empty = document.getElementById('chat-empty');
+  if (!thread || !Array.isArray(messages)) return;
+  const nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+  let added = 0;
+
+  messages.forEach((message) => {
+    const id = String(message?.id || '');
+    if (!id || chat.seen.has(id)) return;
+    chat.seen.add(id);
+    chat.lastAt = Math.max(chat.lastAt, Number(message.createdAt) || 0);
+
+    const bubble = document.createElement('div');
+    bubble.className = `chat-bubble ${message.mine ? 'is-mine' : 'is-theirs'}`;
+    const text = document.createElement('p');
+    text.textContent = String(message.text || '');
+    const time = document.createElement('time');
+    time.textContent = formatChatTime(message.createdAt);
+    bubble.append(text, time);
+    thread.appendChild(bubble);
+    added += 1;
+  });
+
+  if (added) {
+    empty.hidden = true;
+    if (forceScroll || nearBottom) thread.scrollTop = thread.scrollHeight;
+  }
+}
+
+function resetChatThread() {
+  chat.lastAt = 0;
+  chat.seen = new Set();
+  const thread = document.getElementById('chat-thread');
+  thread.querySelectorAll('.chat-bubble').forEach((node) => node.remove());
+  document.getElementById('chat-empty').hidden = false;
+}
+
+async function pollChat(initial = false) {
+  if (!chat.active || chat.busy || document.hidden) return;
+  chat.busy = true;
+  try {
+    const data = await callBalikanApi('balikan-chat-messages', {
+      method: 'GET',
+      query: chat.lastAt ? { after: String(chat.lastAt) } : {}
+    });
+    if (!chat.active) return;
+    appendChatMessages(data.messages, { forceScroll: initial });
+  } catch (error) {
+    if (error.code === 'chat-not-available') {
+      stopChat();
+      document.getElementById('chat-panel').hidden = true;
+      refreshStatus().catch(() => {});
+    }
+  } finally {
+    chat.busy = false;
+  }
+}
+
+function startChat() {
+  stopChat();
+  resetChatThread();
+  chat.active = true;
+  pollChat(true);
+  chat.timer = setInterval(() => pollChat(false), CHAT_POLL_MS);
+}
+
+function stopChat() {
+  chat.active = false;
+  if (chat.timer) clearInterval(chat.timer);
+  chat.timer = null;
+}
+
+function syncChat(data) {
+  const panel = document.getElementById('chat-panel');
+  if (!panel) return;
+  const available = data.status === 'matched' && data.chatAvailable === true;
+  panel.hidden = !available;
+  if (!available) {
+    if (chat.active) {
+      stopChat();
+      resetChatThread();
+    }
+    return;
+  }
+  const partnerName = String(data.partnerDisplayName || '').trim();
+  document.getElementById('chat-partner-name').textContent = partnerName ? `dengan ${partnerName}` : '';
+  if (!chat.active) startChat();
+}
+
+function bindChat() {
+  const form = document.getElementById('chat-form');
+  const input = document.getElementById('chat-input');
+  const button = document.getElementById('chat-send-button');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    setButtonLoading(button, true, 'Mengirim...');
+    try {
+      const data = await callBalikanApi('balikan-chat-send', { body: { text } });
+      input.value = '';
+      appendChatMessages([data.message], { forceScroll: true });
+    } catch (error) {
+      if (error.code === 'chat-not-available') {
+        stopChat();
+        document.getElementById('chat-panel').hidden = true;
+        refreshStatus().catch(() => {});
+      }
+      setPageMessage(error.message, true);
+    } finally {
+      setButtonLoading(button, false);
+      input.focus();
+    }
+  });
+
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollChat(false);
+  });
+}
+
 function renderStatus(data) {
   const statusDetail = document.getElementById('status-detail');
   const pending = data.legacyPending === true;
@@ -396,6 +597,8 @@ function renderStatus(data) {
   document.getElementById('match-panel').classList.toggle('is-matched', matched);
   document.getElementById('announce-panel').hidden = !matched;
   if (matched) renderAnnouncement(data);
+  renderReward(data);
+  syncChat(data);
   document.getElementById('register-panel').hidden = hasProfile && !pending;
   document.getElementById('match-panel').hidden = !matched;
   document.getElementById('change-target-panel').hidden =
@@ -482,6 +685,42 @@ function renderAnnouncement(data) {
   document.getElementById('announce-blocked').hidden = canAnnounce;
 }
 
+function renderReward(data) {
+  const panel = document.getElementById('reward-panel');
+  const form = document.getElementById('reward-claim-form');
+  const select = document.getElementById('reward-select');
+  const status = document.getElementById('reward-claim-status');
+  const items = Array.isArray(data.reward?.items) ? data.reward.items : [];
+  const claim = data.reward?.claim || null;
+  const previousValue = select.value;
+  const labels = {
+    pending: 'Klaim hadiah sedang menunggu verifikasi admin.',
+    approved: 'Klaim disetujui. Admin akan mengirim hadiah.',
+    delivered: 'Hadiah sudah ditandai terkirim.',
+    rejected: 'Klaim hadiah ditolak.',
+    cancelled: 'Klaim sebelumnya dibatalkan karena match atau pengumuman berubah. Kamu dapat mengajukan ulang.'
+  };
+  panel.hidden = data.status !== 'matched' || data.announced !== true;
+  status.textContent = claim ? (labels[claim.status] || 'Status klaim hadiah tersedia.') :
+    (items.length ? 'Belum ada klaim hadiah.' : 'Saat ini belum ada hadiah dengan stok tersedia.');
+  const options = items.map((item) => {
+    const option = document.createElement('option');
+    option.value = String(item.id || '');
+    option.textContent = `${String(item.name || 'Hadiah')} (${Number(item.stock || 0)} tersedia)`;
+    return option;
+  });
+  if (!options.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = 'Belum ada hadiah tersedia';
+    options.push(option);
+  }
+  select.replaceChildren(...options);
+  if (items.some((item) => String(item.id) === previousValue)) select.value = previousValue;
+  form.hidden = Boolean(claim && claim.status !== 'cancelled') || !items.length;
+  select.disabled = !items.length;
+}
+
 async function submitAnnouncementConsent(agree, button) {
   setButtonLoading(button, true, agree ? 'Menyimpan persetujuan...' : 'Membatalkan...');
   setPageMessage('');
@@ -549,12 +788,13 @@ async function submitProfileRegistration(draft) {
 }
 
 function bindDashboard() {
-  document.getElementById('refresh-button').addEventListener('click', async (event) => {
+    document.getElementById('refresh-button').addEventListener('click', async (event) => {
     const button = event.currentTarget;
     setButtonLoading(button, true, 'Memuat...');
     setPageMessage('');
     try {
       await refreshStatus();
+      setPageMessage('Status berhasil diperbarui.');
     } catch {
       setPageMessage('Gagal memperbarui status. Periksa koneksi lalu coba lagi.', true);
     } finally {
@@ -567,6 +807,7 @@ function bindDashboard() {
     setButtonLoading(button, true, 'Keluar...');
     try {
       await signOut(auth);
+            await showPopup('Kamu berhasil keluar.', 'success', { autoClose: 1500 });
       location.replace('masuk.html');
     } catch {
       setButtonLoading(button, false);
@@ -663,7 +904,7 @@ function bindDashboard() {
     }
   });
 
-  document.getElementById('page-share-button').addEventListener('click', async () => {
+    document.getElementById('page-share-button').addEventListener('click', async () => {
     const url = currentPageUrl();
     try {
       if (typeof navigator.share === 'function') {
@@ -674,6 +915,7 @@ function bindDashboard() {
           text: pageShareText(),
           url
         });
+        setPageMessage('Halaman berhasil dibagikan.');
         return;
       }
       await copyPageLink();
@@ -684,8 +926,9 @@ function bindDashboard() {
     }
   });
 
-  document.getElementById('page-whatsapp-button').addEventListener('click', () => {
+    document.getElementById('page-whatsapp-button').addEventListener('click', () => {
     window.open(`https://wa.me/?text=${encodeURIComponent(pageShareText())}`, '_blank', 'noopener,noreferrer');
+    showPopup('Membuka WhatsApp. Pilih kontak lalu kirim pesannya.', 'info');
   });
 
   document.getElementById('page-story-button').addEventListener('click', async (event) => {
@@ -725,10 +968,36 @@ function bindDashboard() {
     submitAnnouncementConsent(false, event.currentTarget);
   });
 
+  document.getElementById('reward-claim-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = document.getElementById('reward-claim-button');
+    setButtonLoading(button, true, 'Mengajukan klaim...');
+    setPageMessage('');
+    try {
+      const data = await callBalikanApi('balikan-reward-claim', {
+        body: {
+          rewardId: document.getElementById('reward-select').value,
+          contactName: document.getElementById('reward-contact-name').value.trim(),
+          contactPhone: document.getElementById('reward-contact-phone').value.trim(),
+          consent: document.getElementById('reward-consent').checked
+        }
+      });
+      renderStatus(data);
+      setPageMessage('Klaim hadiah berhasil diajukan dan menunggu verifikasi admin.');
+    } catch (error) {
+      setPageMessage(error.message, true);
+    } finally {
+      setButtonLoading(button, false);
+    }
+  });
+
   ['page-display-name', 'page-note', 'page-active'].forEach((id) => {
     document.getElementById(id).addEventListener('input', updatePagePreview);
     document.getElementById(id).addEventListener('change', updatePagePreview);
   });
+
+  bindChat();
 
   refreshStatus().catch(() => {
     setPageMessage('Gagal memuat status. Periksa koneksi lalu coba lagi.', true);
@@ -785,6 +1054,7 @@ function bindPublicPage() {
       content.hidden = false;
     } catch {
       unavailable.hidden = false;
+      showPopup('Halaman belum dapat dimuat. Periksa koneksi lalu coba lagi.', 'error');
     }
   });
 }

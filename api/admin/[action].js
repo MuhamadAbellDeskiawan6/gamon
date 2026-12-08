@@ -2868,7 +2868,11 @@ export default async function handler(req, res) {
         }
         case 'balikan-admin-matches':
         case 'balikan-admin-delete-match':
-        case 'balikan-admin-delete-by-phone': {
+        case 'balikan-admin-delete-by-phone':
+        case 'balikan-admin-rewards':
+        case 'balikan-admin-reward-save':
+        case 'balikan-admin-reward-delete':
+        case 'balikan-admin-claim-update': {
             const authResult = await requireAdmin(req, res);
             if (!authResult) return;
             const balikan = await import('../_lib/balikan.js');
@@ -2877,11 +2881,14 @@ export default async function handler(req, res) {
         case 'balikan-register':
         case 'balikan-status':
         case 'balikan-announce':
+        case 'balikan-reward-claim':
         case 'balikan-change-target':
         case 'balikan-withdraw':
         case 'balikan-page':
         case 'balikan-page-update':
-        case 'balikan-page-reset': {
+        case 'balikan-page-reset':
+        case 'balikan-chat-messages':
+        case 'balikan-chat-send': {
             const balikan = await import('../_lib/balikan.js');
             return balikan.handleBalikanUserAction(action, req, res);
         }

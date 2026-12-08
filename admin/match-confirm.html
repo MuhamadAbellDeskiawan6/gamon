@@ -33,7 +33,7 @@
           <span class="material-symbols-outlined" aria-hidden="true">privacy_tip</span>
           <div>
             <h2 class="font-bold">Privasi peserta</h2>
-            <p class="mt-1 leading-relaxed">Halaman ini hanya menampilkan nama pasangan, tanggal match, status email, dan jumlah profil yang belum match. Nomor tidak diambil untuk ditampilkan; input penghapusan hanya digunakan saat ada laporan pemilik.</p>
+            <p class="mt-1 leading-relaxed">Nomor pendaftaran tidak ditampilkan. Nama dan nomor penerima klaim hadiah hanya dapat dilihat admin setelah peserta mengirim klaim dengan persetujuan, untuk verifikasi dan pengiriman hadiah. Input penghapusan nomor hanya digunakan saat ada laporan pemilik.</p>
           </div>
         </div>
       </aside>
@@ -59,6 +59,53 @@
           </div>
           <button id="delete-by-phone-button" type="submit" class="rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60">Hapus pendaftaran</button>
         </form>
+      </section>
+
+      <section class="mb-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-bold text-slate-900">Kelola Hadiah</h2>
+        <form id="reward-form" class="mt-4 grid gap-3 sm:grid-cols-2">
+          <input id="reward-id" type="hidden"/>
+          <div>
+            <label for="reward-name" class="mb-1 block text-sm font-semibold">Nama hadiah</label>
+            <input id="reward-name" maxlength="100" required class="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+          </div>
+          <div>
+            <label for="reward-stock" class="mb-1 block text-sm font-semibold">Stok</label>
+            <input id="reward-stock" type="number" min="0" step="1" required class="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="reward-description" class="mb-1 block text-sm font-semibold">Deskripsi</label>
+            <textarea id="reward-description" maxlength="500" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+          </div>
+          <label class="flex items-center gap-2 text-sm font-medium"><input id="reward-active" type="checkbox" checked/> Aktif dan bisa diklaim</label>
+          <div class="flex gap-2">
+            <button type="submit" class="rounded-lg bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-700">Simpan hadiah</button>
+            <button id="reward-reset" type="button" class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200">Batal edit</button>
+          </div>
+        </form>
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full min-w-[600px] text-left text-sm">
+            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <tr><th class="px-4 py-3">Hadiah</th><th class="px-4 py-3">Stok</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Tindakan</th></tr>
+            </thead>
+            <tbody id="rewardBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="mb-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="border-b border-slate-200 px-5 py-4">
+          <h2 class="font-bold text-slate-900">Klaim Hadiah</h2>
+          <p class="mt-1 text-xs text-slate-500">Tinjau persetujuan dan verifikasi kontak secara manual sebelum menyetujui atau menandai hadiah terkirim.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[900px] text-left text-sm">
+            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <tr><th class="px-4 py-3">Pasangan</th><th class="px-4 py-3">Hadiah</th><th class="px-4 py-3">Kontak penerima</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Tindakan</th></tr>
+            </thead>
+            <tbody id="claimBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
       </section>
 
       <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -89,7 +136,11 @@
 
     const $ = (id) => document.getElementById(id);
     const matchBody = $('matchBody');
+    const rewardBody = $('rewardBody');
+    const claimBody = $('claimBody');
     let matches = [];
+    let rewards = [];
+    let claims = [];
 
     function showStatus(message, isError = false) {
       const status = $('pageStatus');
@@ -174,6 +225,60 @@
       matchBody.replaceChildren(...rows);
     }
 
+    function renderRewards() {
+      if (!rewards.length) {
+        emptyRow(rewardBody, 4, 'Belum ada hadiah.');
+        return;
+      }
+      const rows = rewards.map((reward) => {
+        const row = makeElement('tr', 'hover:bg-slate-50');
+        const details = makeElement('div', 'space-y-1');
+        details.append(makeElement('div', 'font-semibold text-slate-900', reward.name || 'Tanpa nama'));
+        if (reward.description) details.append(makeElement('div', 'text-xs text-slate-500', reward.description));
+        addCell(row, details);
+        addCell(row, Number(reward.stock || 0));
+        addCell(row, reward.active === true ? 'Aktif' : 'Nonaktif');
+        const action = makeElement('td', 'px-4 py-3');
+        const buttons = makeElement('div', 'flex gap-2');
+        buttons.append(makeButton('Edit', 'rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200', { rewardId: reward.id, rewardAction: 'edit' }));
+        buttons.append(makeButton('Hapus', 'rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700', { rewardId: reward.id, rewardAction: 'delete' }));
+        action.append(buttons);
+        row.append(action);
+        return row;
+      });
+      rewardBody.replaceChildren(...rows);
+    }
+
+    function renderClaims() {
+      if (!claims.length) {
+        emptyRow(claimBody, 5, 'Belum ada klaim hadiah.');
+        return;
+      }
+      const labels = { pending: 'Menunggu', approved: 'Disetujui', rejected: 'Ditolak', delivered: 'Terkirim', cancelled: 'Dibatalkan' };
+      const rows = claims.map((claim) => {
+        const row = makeElement('tr', 'hover:bg-slate-50');
+        addCell(row, (Array.isArray(claim.participantNames) ? claim.participantNames : []).join(' & ') || 'Pasangan tidak tersedia');
+        addCell(row, claim.rewardName || 'Hadiah tidak tersedia');
+        const contact = makeElement('div', 'space-y-1');
+        contact.append(makeElement('div', 'font-semibold text-slate-900', claim.contactName || '—'));
+        contact.append(makeElement('div', 'text-xs text-slate-600', claim.contactPhone || '—'));
+        addCell(row, contact);
+        addCell(row, labels[claim.status] || claim.status || '—');
+        const actions = makeElement('td', 'px-4 py-3');
+        const buttons = makeElement('div', 'flex flex-wrap gap-2');
+        if (claim.status === 'pending') {
+          buttons.append(makeButton('Setujui', 'rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700', { claimId: claim.claimId, claimStatus: 'approved' }));
+          buttons.append(makeButton('Tolak', 'rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700', { claimId: claim.claimId, claimStatus: 'rejected' }));
+        } else if (claim.status === 'approved') {
+          buttons.append(makeButton('Terkirim', 'rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700', { claimId: claim.claimId, claimStatus: 'delivered' }));
+        }
+        actions.append(buttons);
+        row.append(actions);
+        return row;
+      });
+      claimBody.replaceChildren(...rows);
+    }
+
     async function adminApi(action, method = 'GET', payload) {
       const options = { method, credentials: 'same-origin', headers: {} };
       if (payload !== undefined) {
@@ -202,10 +307,17 @@
       button.disabled = true;
       showStatus('Memuat data Balikan Mantan…');
       try {
-        const result = await adminApi('balikan-admin-matches');
-        matches = Array.isArray(result.data?.matches) ? result.data.matches : [];
-        $('unmatchedCount').textContent = String(Number(result.data?.unmatchedCount || 0));
+        const [matchResult, rewardResult] = await Promise.all([
+          adminApi('balikan-admin-matches'),
+          adminApi('balikan-admin-rewards')
+        ]);
+        matches = Array.isArray(matchResult.data?.matches) ? matchResult.data.matches : [];
+        rewards = Array.isArray(rewardResult.data?.rewards) ? rewardResult.data.rewards : [];
+        claims = Array.isArray(rewardResult.data?.claims) ? rewardResult.data.claims : [];
+        $('unmatchedCount').textContent = String(Number(matchResult.data?.unmatchedCount || 0));
         renderMatches();
+        renderRewards();
+        renderClaims();
         showStatus('Data Balikan Mantan berhasil dimuat.');
       } catch (error) {
         showStatus(error.message || 'Gagal memuat data Balikan Mantan.', true);
@@ -227,6 +339,90 @@
         await loadData();
       } catch (error) {
         showStatus(error.message || 'Penghapusan data pasangan gagal.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $('reward-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        await adminApi('balikan-admin-reward-save', 'POST', {
+          rewardId: $('reward-id').value,
+          name: $('reward-name').value.trim(),
+          description: $('reward-description').value.trim(),
+          stock: Number($('reward-stock').value),
+          active: $('reward-active').checked
+        });
+        form.reset();
+        $('reward-id').value = '';
+        $('reward-active').checked = true;
+        await loadData();
+        showStatus('Hadiah berhasil disimpan.');
+      } catch (error) {
+        showStatus(error.message || 'Hadiah gagal disimpan.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $('reward-reset').addEventListener('click', () => {
+      $('reward-form').reset();
+      $('reward-id').value = '';
+      $('reward-active').checked = true;
+    });
+
+    rewardBody.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-reward-id]');
+      if (!button) return;
+      const reward = rewards.find((item) => item.id === button.dataset.rewardId);
+      if (!reward) return;
+      if (button.dataset.rewardAction === 'delete') {
+        if (!window.confirm(`Hapus hadiah "${reward.name}"? Hadiah dengan klaim menunggu verifikasi atau pengiriman tidak dapat dihapus.`)) return;
+        button.disabled = true;
+        try {
+          await adminApi('balikan-admin-reward-delete', 'POST', { rewardId: reward.id });
+          if ($('reward-id').value === reward.id) {
+            $('reward-form').reset();
+            $('reward-id').value = '';
+            $('reward-active').checked = true;
+          }
+          await loadData();
+          showStatus('Hadiah berhasil dihapus.');
+        } catch (error) {
+          showStatus(error.message || 'Hadiah gagal dihapus.', true);
+        } finally {
+          button.disabled = false;
+        }
+        return;
+      }
+      $('reward-id').value = reward.id;
+      $('reward-name').value = reward.name || '';
+      $('reward-description').value = reward.description || '';
+      $('reward-stock').value = String(reward.stock ?? 0);
+      $('reward-active').checked = reward.active === true;
+      $('reward-name').focus();
+    });
+
+    claimBody.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-claim-id]');
+      if (!button) return;
+      const claimId = button.dataset.claimId;
+      const status = button.dataset.claimStatus;
+      const confirmation = status === 'approved'
+        ? 'Setujui klaim ini dan kurangi stok hadiah satu?'
+        : status === 'rejected' ? 'Tolak klaim ini?' : 'Tandai hadiah sebagai terkirim?';
+      if (!window.confirm(confirmation)) return;
+      button.disabled = true;
+      try {
+        await adminApi('balikan-admin-claim-update', 'POST', { claimId, status });
+        await loadData();
+        showStatus('Status klaim berhasil diperbarui.');
+      } catch (error) {
+        showStatus(error.message || 'Status klaim gagal diperbarui.', true);
       } finally {
         button.disabled = false;
       }

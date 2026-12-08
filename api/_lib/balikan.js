@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from './firebase-admin.js';
 import { readEnv, sendEmail } from './marketplace-orders.js';
 
@@ -6,11 +7,17 @@ const PROFILE_COLLECTION = 'balikan_profiles';
 const MATCH_COLLECTION = 'balikan_matches';
 const LIMIT_COLLECTION = 'balikan_limits';
 const PAGE_COLLECTION = 'balikan_pages';
+const REWARD_COLLECTION = 'balikan_rewards';
+const REWARD_CLAIM_COLLECTION = 'balikan_reward_claims';
 const BALIKAN_DASHBOARD_URL = 'https://gamonspace.my.id/user/balikan/dashboard.html';
 const PROFILE_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 const TARGET_CHANGE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT = 10;
+const CHAT_SUBCOLLECTION = 'messages';
+const CHAT_MESSAGE_MAX = 1000;
+const CHAT_PAGE_SIZE = 100;
+const CHAT_SEND_LIMIT = 40;
 
 function fail(statusCode, code, message) {
   return Object.assign(new Error(message), { statusCode, code });
@@ -163,6 +170,27 @@ function getSecret() {
 
 function hashValue(value) {
   return crypto.createHmac('sha256', getSecret()).update(String(value)).digest('hex');
+}
+
+function rewardClaimId(uidA, uidB) {
+  return crypto.createHash('sha256')
+    .update([String(uidA), String(uidB)].sort().join(':'))
+    .digest('hex');
+}
+
+async function cancelPendingRewardClaims(tx, db, matchId, now) {
+  const claims = await tx.get(
+    db.collection(REWARD_CLAIM_COLLECTION).where('matchId', '==', String(matchId))
+  );
+  claims.docs.forEach((claim) => {
+    if (claim.data()?.status !== 'pending') return;
+    tx.update(claim.ref, {
+      status: 'cancelled',
+      contactName: FieldValue.delete(),
+      contactPhone: FieldValue.delete(),
+      updatedAt: now
+    });
+  });
 }
 
 function phoneHash(phone) {
@@ -710,6 +738,7 @@ export async function updateOwnedPage(uid, body, db = getAdminDb()) {
       const matchRef = db.collection(MATCH_COLLECTION).doc(String(currentProfile.matchId));
       const matchSnapshot = await tx.get(matchRef);
       if (matchSnapshot.exists) {
+        await cancelPendingRewardClaims(tx, db, matchRef.id, now);
         tx.update(matchRef, {
           announcementConsents: {},
           announcedAt: null,
@@ -808,6 +837,7 @@ export async function setAnnouncementAgreement(uid, agree, db = getAdminDb()) {
         announcedAt = Number(match.announcedAt) || now;
       }
     }
+    if (!agree) await cancelPendingRewardClaims(tx, db, matchRef.id, now);
     tx.update(matchRef, {
       announcementConsents,
       announcedAt,
@@ -863,7 +893,7 @@ export async function resetPageSlug(uid, db = getAdminDb(), slugFactory = create
   throw fail(503, 'page-slug-unavailable', 'Link baru belum dapat dibuat. Coba lagi.');
 }
 
-async function getUserStatus(uid, db = getAdminDb()) {
+async function getUserStatusBase(uid, db = getAdminDb()) {
   const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
   let profileSnapshot = await profileRef.get();
   if (!profileSnapshot.exists) {
@@ -970,14 +1000,269 @@ async function getUserStatus(uid, db = getAdminDb()) {
     myAgree,
     partnerAgree,
     announced,
-    announcedAt: announced ? Number(match.announcedAt) : null
+    announcedAt: announced ? Number(match.announcedAt) : null,
+    chatAvailable: announced
   };
+}
+
+async function getUserStatus(uid, db = getAdminDb()) {
+  const data = await getUserStatusBase(uid, db);
+  const [rewardsSnapshot, profileSnapshot] = await Promise.all([
+    db.collection(REWARD_COLLECTION).get(),
+    db.collection(PROFILE_COLLECTION).doc(uid).get()
+  ]);
+  const items = rewardsSnapshot.docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }))
+    .filter((reward) => reward.active === true && Number.isInteger(reward.stock) && reward.stock > 0)
+    .map(({ id, name, description, stock }) => ({ id, name, description, stock }));
+  let claim = null;
+  const profile = profileSnapshot.exists ? profileSnapshot.data() || {} : {};
+  if (data.status === 'matched' && profile.matchId) {
+    const matchSnapshot = await db.collection(MATCH_COLLECTION).doc(String(profile.matchId)).get();
+    const participants = matchSnapshot.exists && Array.isArray(matchSnapshot.data()?.participants)
+      ? matchSnapshot.data().participants
+      : [];
+    const other = participants.find((person) => person?.uid && person.uid !== uid);
+    if (other) {
+      const claimSnapshot = await db.collection(REWARD_CLAIM_COLLECTION)
+        .doc(rewardClaimId(uid, other.uid))
+        .get();
+      if (claimSnapshot.exists) {
+        const currentClaim = claimSnapshot.data() || {};
+        claim = { rewardName: String(currentClaim.rewardName || ''), status: String(currentClaim.status || '') };
+      }
+    }
+  }
+  return { ...data, reward: { items, claim } };
+}
+
+function assertRewardText(value, field, maxLength) {
+  const text = String(value || '').trim();
+  if (!text || text.length > maxLength) {
+    const labels = { name: 'nama hadiah', 'contact-name': 'nama penerima' };
+    throw fail(400, `invalid-reward-${field}`, `Data ${labels[field] || field} tidak valid.`);
+  }
+  return text;
+}
+
+async function createRewardClaim(uid, body, db = getAdminDb()) {
+  if (body.consent !== true) throw fail(400, 'reward-consent-required', 'Persetujuan pemrosesan kontak harus dipilih.');
+  const rewardId = String(body.rewardId || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(rewardId)) {
+    throw fail(400, 'invalid-reward', 'Hadiah yang dipilih tidak valid.');
+  }
+  const contactName = assertRewardText(body.contactName, 'contact-name', 80);
+  const contactPhone = normalizePhone(body.contactPhone);
+  const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
+  const profileSnapshot = await profileRef.get();
+  const profile = assertProfileExists(profileSnapshot);
+  if (profile.status !== 'matched' || !profile.matchId || isExpired(profile)) {
+    throw fail(409, 'match-not-active', 'Klaim hanya dapat diajukan saat match aktif.');
+  }
+  const matchRef = db.collection(MATCH_COLLECTION).doc(String(profile.matchId));
+  const rewardRef = db.collection(REWARD_COLLECTION).doc(rewardId);
+  await db.runTransaction(async (tx) => {
+    const currentProfileSnapshot = await tx.get(profileRef);
+    if (!currentProfileSnapshot.exists) throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    const currentProfile = currentProfileSnapshot.data() || {};
+    if (currentProfile.status !== 'matched' || currentProfile.matchId !== profile.matchId || isExpired(currentProfile)) {
+      throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    }
+    const matchSnapshot = await tx.get(matchRef);
+    if (!matchSnapshot.exists) throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    const match = matchSnapshot.data() || {};
+    const now = Date.now();
+    const matchParticipants = Array.isArray(match.participants) ? match.participants : [];
+    const participantUids = [...new Set(matchParticipants
+      .filter((person) => person && typeof person === 'object')
+      .map((person) => String(person.uid || ''))
+      .filter(Boolean))];
+    if (
+      !['matched', 'awaiting_consent', 'confirmed'].includes(match.status) ||
+      (Number(match.expiresAt) > 0 && Number(match.expiresAt) <= now) ||
+      matchParticipants.length !== 2 ||
+      participantUids.length !== 2 ||
+      !participantUids.includes(uid) ||
+      !(Number(match.announcedAt) > 0) ||
+      (match.announcementConsents || {})[participantUids.find((participantUid) => participantUid !== uid)] !== true ||
+      (match.announcementConsents || {})[uid] !== true
+    ) {
+      throw fail(409, 'reward-not-eligible', 'Klaim hanya tersedia untuk match aktif yang sudah diumumkan bersama.');
+    }
+    const partnerUid = participantUids.find((participantUid) => participantUid !== uid);
+    const partnerRef = db.collection(PROFILE_COLLECTION).doc(partnerUid);
+    const claimRef = db.collection(REWARD_CLAIM_COLLECTION).doc(rewardClaimId(uid, partnerUid));
+    const [partnerSnapshot, rewardSnapshot, claimSnapshot] = await Promise.all([
+      tx.get(partnerRef),
+      tx.get(rewardRef),
+      tx.get(claimRef)
+    ]);
+    const partner = partnerSnapshot.exists ? partnerSnapshot.data() || {} : {};
+    if (
+      !partnerSnapshot.exists ||
+      partner.status !== 'matched' ||
+      partner.matchId !== profile.matchId ||
+      isExpired(partner)
+    ) {
+      throw fail(409, 'match-not-active', 'Match sudah tidak aktif.');
+    }
+    if (!rewardSnapshot.exists || rewardSnapshot.data()?.active !== true || Number(rewardSnapshot.data()?.stock) <= 0) {
+      throw fail(409, 'reward-unavailable', 'Hadiah ini sudah tidak tersedia.');
+    }
+    if (claimSnapshot.exists && claimSnapshot.data()?.status !== 'cancelled') {
+      throw fail(409, 'reward-already-claimed', 'Pasangan ini sudah mengajukan klaim hadiah.');
+    }
+    const rewardName = String(rewardSnapshot.data()?.name || '');
+    const claimData = {
+      matchId: String(profile.matchId),
+      participantUids,
+      rewardId,
+      rewardName,
+      participantNames: [String(currentProfile.name || ''), String(partner.name || '')],
+      contactName,
+      contactPhone,
+      consent: true,
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now
+    };
+    if (claimSnapshot.exists) tx.update(claimRef, claimData);
+    else tx.create(claimRef, claimData);
+  });
+}
+
+async function listRewardsAndClaims() {
+  const db = getAdminDb();
+  const [rewardsSnapshot, claimsSnapshot] = await Promise.all([
+    db.collection(REWARD_COLLECTION).get(),
+    db.collection(REWARD_CLAIM_COLLECTION).orderBy('createdAt', 'desc').get()
+  ]);
+  return {
+    rewards: rewardsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+    claims: claimsSnapshot.docs.map((doc) => {
+      const claim = doc.data() || {};
+      return {
+        claimId: doc.id,
+        rewardName: String(claim.rewardName || ''),
+        status: String(claim.status || ''),
+        participantNames: Array.isArray(claim.participantNames) ? claim.participantNames : [],
+        contactName: String(claim.contactName || ''),
+        contactPhone: String(claim.contactPhone || ''),
+        createdAt: Number(claim.createdAt || 0)
+      };
+    })
+  };
+}
+
+async function saveReward(body, db = getAdminDb()) {
+  const name = assertRewardText(body.name, 'name', 100);
+  const description = String(body.description || '').trim();
+  const stock = body.stock;
+  if (description.length > 500) throw fail(400, 'invalid-reward-description', 'Deskripsi hadiah maksimal 500 karakter.');
+  if (!Number.isInteger(stock) || stock < 0) throw fail(400, 'invalid-reward-stock', 'Stok hadiah harus bilangan bulat minimal 0.');
+  if (typeof body.active !== 'boolean') throw fail(400, 'invalid-reward-active', 'Status aktif hadiah tidak valid.');
+  const rewardId = String(body.rewardId || '').trim();
+  if (rewardId && !/^[A-Za-z0-9_-]{1,128}$/.test(rewardId)) {
+    throw fail(400, 'invalid-reward', 'ID hadiah tidak valid.');
+  }
+  const ref = rewardId
+    ? db.collection(REWARD_COLLECTION).doc(rewardId)
+    : db.collection(REWARD_COLLECTION).doc();
+  const now = Date.now();
+  const reward = { name, description, stock, active: body.active, updatedAt: now };
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (rewardId && !snapshot.exists) throw fail(404, 'reward-not-found', 'Hadiah tidak ditemukan.');
+    if (snapshot.exists) tx.update(ref, reward);
+    else tx.create(ref, { ...reward, createdAt: now });
+  });
+  return { id: ref.id, ...reward };
+}
+
+async function deleteReward(body, db = getAdminDb()) {
+  const rewardId = String(body.rewardId || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(rewardId)) {
+    throw fail(400, 'invalid-reward', 'ID hadiah tidak valid.');
+  }
+  const rewardRef = db.collection(REWARD_COLLECTION).doc(rewardId);
+  const claimsQuery = db.collection(REWARD_CLAIM_COLLECTION).where('rewardId', '==', rewardId);
+  await db.runTransaction(async (tx) => {
+    const [rewardSnapshot, claimsSnapshot] = await Promise.all([
+      tx.get(rewardRef),
+      tx.get(claimsQuery)
+    ]);
+    if (!rewardSnapshot.exists) throw fail(404, 'reward-not-found', 'Hadiah tidak ditemukan.');
+    const hasOpenClaim = claimsSnapshot.docs.some((claim) =>
+      ['pending', 'approved'].includes(claim.data()?.status)
+    );
+    if (hasOpenClaim) {
+      throw fail(409, 'reward-has-open-claims', 'Hadiah tidak dapat dihapus selama masih ada klaim yang menunggu verifikasi atau pengiriman.');
+    }
+    tx.delete(rewardRef);
+  });
+}
+
+async function updateRewardClaim(body, db = getAdminDb()) {
+  const claimId = String(body.claimId || '').trim();
+  const status = String(body.status || '').trim();
+  if (!/^[a-f0-9]{64}$/.test(claimId)) throw fail(400, 'invalid-claim', 'ID klaim tidak valid.');
+  if (!['approved', 'rejected', 'delivered'].includes(status)) {
+    throw fail(400, 'invalid-claim-status', 'Status klaim tidak valid.');
+  }
+  const claimRef = db.collection(REWARD_CLAIM_COLLECTION).doc(claimId);
+  await db.runTransaction(async (tx) => {
+    const claimSnapshot = await tx.get(claimRef);
+    if (!claimSnapshot.exists) throw fail(404, 'claim-not-found', 'Klaim tidak ditemukan.');
+    const claim = claimSnapshot.data() || {};
+    const now = Date.now();
+    if (status === 'approved') {
+      if (claim.status !== 'pending') throw fail(409, 'claim-status-conflict', 'Klaim ini tidak lagi menunggu persetujuan.');
+      const matchRef = db.collection(MATCH_COLLECTION).doc(String(claim.matchId || ''));
+      const rewardRef = db.collection(REWARD_COLLECTION).doc(String(claim.rewardId || ''));
+      const [matchSnapshot, rewardSnapshot] = await Promise.all([tx.get(matchRef), tx.get(rewardRef)]);
+      const match = matchSnapshot.exists ? matchSnapshot.data() || {} : {};
+      const consents = match.announcementConsents || {};
+      const participantUids = Array.isArray(claim.participantUids) ? claim.participantUids : [];
+      const matchUids = Array.isArray(match.participants)
+        ? [...new Set(match.participants.map((person) => String(person?.uid || '')).filter(Boolean))]
+        : [];
+      const activeAndAnnounced =
+        matchSnapshot.exists &&
+        ['matched', 'awaiting_consent', 'confirmed'].includes(match.status) &&
+        (!Number(match.expiresAt) || Number(match.expiresAt) > now) &&
+        Number(match.announcedAt) > 0 &&
+        participantUids.length === 2 &&
+        Array.isArray(match.participants) &&
+        match.participants.length === 2 &&
+        matchUids.length === 2 &&
+        participantUids.every((uid) => matchUids.includes(uid)) &&
+        participantUids.every((uid) => consents[uid] === true);
+      if (!activeAndAnnounced) throw fail(409, 'match-not-announced', 'Match tidak lagi aktif dan diumumkan bersama.');
+      if (!rewardSnapshot.exists || Number(rewardSnapshot.data()?.stock) <= 0) {
+        throw fail(409, 'reward-out-of-stock', 'Stok hadiah sudah habis.');
+      }
+      tx.update(rewardRef, { stock: Number(rewardSnapshot.data().stock) - 1, updatedAt: now });
+      tx.update(claimRef, { status, approvedAt: now, updatedAt: now });
+      return;
+    }
+    if (status === 'rejected' && claim.status === 'pending') {
+      tx.update(claimRef, { status, updatedAt: now });
+      return;
+    }
+    if (status === 'delivered' && claim.status === 'approved') {
+      tx.update(claimRef, { status, deliveredAt: now, updatedAt: now });
+      return;
+    }
+    throw fail(409, 'claim-status-conflict', 'Perubahan status klaim tidak diizinkan.');
+  });
 }
 
 export async function removeProfile(uid, expectedOwnHash = '', db = getAdminDb()) {
   const profileRef = db.collection(PROFILE_COLLECTION).doc(uid);
+  let purgeMatchId = '';
 
-  return db.runTransaction(async (tx) => {
+  const removed = await db.runTransaction(async (tx) => {
+    purgeMatchId = '';
     const profileSnapshot = await tx.get(profileRef);
     if (!profileSnapshot.exists) return false;
     const profile = profileSnapshot.data() || {};
@@ -990,7 +1275,11 @@ export async function removeProfile(uid, expectedOwnHash = '', db = getAdminDb()
       matchRef ? tx.get(matchRef) : Promise.resolve(null),
       pageRef ? tx.get(pageRef) : Promise.resolve(null)
     ]);
+    const now = Date.now();
     const match = matchSnapshot?.exists ? matchSnapshot.data() || {} : {};
+    if (matchSnapshot?.exists) {
+      await cancelPendingRewardClaims(tx, db, matchRef.id, now);
+    }
     const otherProfiles = (match.participants || [])
       .filter((person) => person.uid !== uid)
       .map((person) => db.collection(PROFILE_COLLECTION).doc(person.uid));
@@ -999,16 +1288,22 @@ export async function removeProfile(uid, expectedOwnHash = '', db = getAdminDb()
     tx.delete(profileRef);
     if (pageRef && pageSnapshot?.exists) tx.delete(pageRef);
     if (limitRef && limitSnapshot?.exists && limitSnapshot.data()?.activeUid === uid) {
-      tx.set(limitRef, { activeUid: null, updatedAt: Date.now() }, { merge: true });
+      tx.set(limitRef, { activeUid: null, updatedAt: now }, { merge: true });
     }
-    if (matchRef && matchSnapshot?.exists) tx.delete(matchRef);
+    if (matchRef && matchSnapshot?.exists) {
+      tx.delete(matchRef);
+      purgeMatchId = matchRef.id;
+    }
     otherSnapshots.forEach((snapshot, index) => {
       if (snapshot.exists && snapshot.data()?.matchId === matchRef?.id) {
-        tx.update(otherProfiles[index], { matchId: null, status: 'active', updatedAt: Date.now() });
+        tx.update(otherProfiles[index], { matchId: null, status: 'active', updatedAt: now });
       }
     });
     return true;
   });
+
+  if (removed && purgeMatchId) await purgeChatMessages(db, purgeMatchId);
+  return removed;
 }
 
 async function removeRegistrationByPhone(value) {
@@ -1091,6 +1386,7 @@ async function removeMatchData(matchIdValue) {
       : null);
     const pageSnapshots = await Promise.all(pageRefs.map((ref) => ref ? tx.get(ref) : Promise.resolve(null)));
 
+    await cancelPendingRewardClaims(tx, db, matchId, Date.now());
     tx.delete(matchRef);
     profileSnapshots.forEach((snapshot, index) => {
       if (snapshot.exists) tx.delete(profileRefs[index]);
@@ -1105,6 +1401,7 @@ async function removeMatchData(matchIdValue) {
       }
     });
   });
+  await purgeChatMessages(db, matchId);
 }
 
 export async function changeTarget(uid, value, db = getAdminDb()) {
@@ -1142,6 +1439,9 @@ export async function changeTarget(uid, value, db = getAdminDb()) {
       .map((person) => db.collection(PROFILE_COLLECTION).doc(person.uid));
     const otherSnapshots = await Promise.all(otherRef.map((ref) => tx.get(ref)));
 
+    if (matchRef && matchSnapshot?.exists) {
+      await cancelPendingRewardClaims(tx, db, matchRef.id, now);
+    }
     tx.update(profileRef, { targetHash, status: 'active', matchId: null, updatedAt: now });
     tx.set(limitRef, { lastTargetHash: targetHash, lastTargetChangeAt: now, updatedAt: now }, { merge: true });
     if (matchRef && matchSnapshot?.exists) tx.delete(matchRef);
@@ -1152,9 +1452,137 @@ export async function changeTarget(uid, value, db = getAdminDb()) {
     });
   });
 
+  if (profile.matchId) await purgeChatMessages(db, profile.matchId);
   return getUserStatus(uid, db);
 }
 
+/* ===================== CHAT BALIKAN ===================== */
+
+function chatNotAvailable() {
+  return fail(409, 'chat-not-available', 'Chat hanya tersedia selama kalian berdua menyetujui pengumuman balikan.');
+}
+
+async function getChatContext(uid, db = getAdminDb()) {
+  const now = Date.now();
+  const profileSnapshot = await db.collection(PROFILE_COLLECTION).doc(uid).get();
+  const profile = profileSnapshot.exists ? profileSnapshot.data() || {} : {};
+  if (profile.status !== 'matched' || !profile.matchId || isExpired(profile, now)) throw chatNotAvailable();
+
+  const matchRef = db.collection(MATCH_COLLECTION).doc(String(profile.matchId));
+  const matchSnapshot = await matchRef.get();
+  if (!matchSnapshot.exists) throw chatNotAvailable();
+  const match = matchSnapshot.data() || {};
+
+  const participants = Array.isArray(match.participants) ? match.participants : [];
+  const uids = [...new Set(participants
+    .filter((person) => person && typeof person === 'object')
+    .map((person) => String(person.uid || ''))
+    .filter(Boolean))];
+  if (participants.length !== 2 || uids.length !== 2 || !uids.includes(uid)) throw chatNotAvailable();
+  const partnerUid = uids.find((id) => id !== uid);
+  const consents = match.announcementConsents || {};
+
+  if (
+    !['matched', 'awaiting_consent', 'confirmed'].includes(match.status) ||
+    (Number(match.expiresAt) > 0 && Number(match.expiresAt) <= now) ||
+    !(Number(match.announcedAt) > 0) ||
+    consents[uid] !== true ||
+    consents[partnerUid] !== true
+  ) {
+    throw chatNotAvailable();
+  }
+
+  const partnerSnapshot = await db.collection(PROFILE_COLLECTION).doc(partnerUid).get();
+  const partner = partnerSnapshot.exists ? partnerSnapshot.data() || {} : {};
+  if (partner.status !== 'matched' || partner.matchId !== profile.matchId || isExpired(partner, now)) {
+    throw chatNotAvailable();
+  }
+  return { matchRef, partnerUid };
+}
+
+function toChatMessage(doc, uid) {
+  const data = doc.data() || {};
+  return {
+    id: doc.id,
+    mine: data.senderUid === uid,
+    text: String(data.text || ''),
+    createdAt: Number(data.createdAt || 0)
+  };
+}
+
+async function listChatMessages(uid, query, db = getAdminDb()) {
+  const { matchRef } = await getChatContext(uid, db);
+  const messages = matchRef.collection(CHAT_SUBCOLLECTION);
+  const after = Number(query?.after);
+  let docs;
+  if (Number.isFinite(after) && after > 0) {
+    // '>=' supaya pesan dengan timestamp sama tidak terlewat; klien membuang duplikat lewat id.
+    const snapshot = await messages
+      .where('createdAt', '>=', after)
+      .orderBy('createdAt', 'asc')
+      .limit(CHAT_PAGE_SIZE)
+      .get();
+    docs = snapshot.docs;
+  } else {
+    const snapshot = await messages
+      .orderBy('createdAt', 'desc')
+      .limit(CHAT_PAGE_SIZE)
+      .get();
+    docs = snapshot.docs.reverse();
+  }
+  return docs.map((doc) => toChatMessage(doc, uid));
+}
+
+async function sendChatMessage(uid, body, db = getAdminDb()) {
+  const text = String(body?.text || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .trim();
+  if (!text) throw fail(400, 'empty-message', 'Pesan tidak boleh kosong.');
+  if (text.length > CHAT_MESSAGE_MAX) {
+    throw fail(400, 'message-too-long', `Pesan maksimal ${CHAT_MESSAGE_MAX} karakter.`);
+  }
+
+  const { matchRef, partnerUid } = await getChatContext(uid, db);
+  const messageRef = matchRef.collection(CHAT_SUBCOLLECTION).doc();
+  const now = Date.now();
+
+  // Cek ulang di dalam transaksi supaya pesan tidak masuk jika persetujuan baru saja dibatalkan.
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(matchRef);
+    if (!snapshot.exists) throw chatNotAvailable();
+    const match = snapshot.data() || {};
+    const consents = match.announcementConsents || {};
+    if (
+      !['matched', 'awaiting_consent', 'confirmed'].includes(match.status) ||
+      !(Number(match.announcedAt) > 0) ||
+      consents[uid] !== true ||
+      consents[partnerUid] !== true
+    ) {
+      throw chatNotAvailable();
+    }
+    tx.create(messageRef, { senderUid: uid, text, createdAt: now });
+    tx.update(matchRef, { chatLastMessageAt: now, chatLastSenderUid: uid });
+  });
+
+  return { id: messageRef.id, mine: true, text, createdAt: now };
+}
+
+async function purgeChatMessages(db, matchId) {
+  if (!matchId) return;
+  try {
+    const collection = db.collection(MATCH_COLLECTION).doc(String(matchId)).collection(CHAT_SUBCOLLECTION);
+    for (;;) {
+      const snapshot = await collection.limit(400).get();
+      if (snapshot.empty) return;
+      const batch = db.batch();
+      snapshot.docs.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+  } catch (error) {
+    console.error('[balikan] chat purge failed:', { matchId: String(matchId), code: error?.code || 'unknown' });
+  }
+}
 async function listMatches() {
   const db = getAdminDb();
   const [matchesSnapshot, profilesSnapshot] = await Promise.all([
@@ -1196,11 +1624,14 @@ export async function handleBalikanUserAction(action, req, res) {
     'balikan-register': 'POST',
     'balikan-status': 'GET',
     'balikan-announce': 'POST',
+    'balikan-reward-claim': 'POST',
     'balikan-change-target': 'POST',
     'balikan-withdraw': 'POST',
     'balikan-page': 'GET',
     'balikan-page-update': 'POST',
-    'balikan-page-reset': 'POST'
+    'balikan-page-reset': 'POST',
+    'balikan-chat-messages': 'GET',
+    'balikan-chat-send': 'POST'
   };
   if (!methods[action]) return res.status(404).json({ success: false, code: 'unknown-action', message: 'Aksi Balikan Mantan tidak dikenal.' });
   if (req.method !== methods[action]) return res.status(405).json({ success: false, code: 'method-not-allowed', message: 'Method not allowed.' });
@@ -1217,9 +1648,14 @@ export async function handleBalikanUserAction(action, req, res) {
     const db = getAdminDb();
     if (
       action !== 'balikan-withdraw' &&
+      action !== 'balikan-chat-messages' &&
       !(action === 'balikan-announce' && bodyOf(req).agree === false)
     ) {
-      const rateLimit = action === 'balikan-status' ? 60 : RATE_LIMIT;
+      const rateLimit = action === 'balikan-status'
+        ? 60
+        : action === 'balikan-chat-send'
+          ? CHAT_SEND_LIMIT
+          : RATE_LIMIT;
       await applyRateLimit(db, claims.uid, action, rateLimit);
     }
 
@@ -1236,6 +1672,11 @@ export async function handleBalikanUserAction(action, req, res) {
       const data = await getUserStatus(claims.uid);
       return res.status(200).json({ success: true, data });
     }
+    if (action === 'balikan-reward-claim') {
+      await createRewardClaim(claims.uid, bodyOf(req), db);
+      const data = await getUserStatus(claims.uid);
+      return res.status(200).json({ success: true, data });
+    }
     if (action === 'balikan-change-target') {
       const data = await changeTarget(claims.uid, bodyOf(req).targetPhone);
       return res.status(200).json({ success: true, data });
@@ -1247,6 +1688,15 @@ export async function handleBalikanUserAction(action, req, res) {
     if (action === 'balikan-page-reset') {
       const data = await resetPageSlug(claims.uid);
       return res.status(200).json({ success: true, data });
+    }
+    if (action === 'balikan-chat-messages') {
+      const messages = await listChatMessages(claims.uid, req.query, db);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ success: true, data: { messages } });
+    }
+    if (action === 'balikan-chat-send') {
+      const message = await sendChatMessage(claims.uid, bodyOf(req), db);
+      return res.status(200).json({ success: true, data: { message } });
     }
     await removeProfile(claims.uid);
     return res.status(200).json({ success: true });
@@ -1265,7 +1715,11 @@ export async function handleBalikanAdminAction(action, req, res) {
   const methods = {
     'balikan-admin-matches': 'GET',
     'balikan-admin-delete-match': 'POST',
-    'balikan-admin-delete-by-phone': 'POST'
+    'balikan-admin-delete-by-phone': 'POST',
+    'balikan-admin-rewards': 'GET',
+    'balikan-admin-reward-save': 'POST',
+    'balikan-admin-reward-delete': 'POST',
+    'balikan-admin-claim-update': 'POST'
   };
   if (!methods[action]) return res.status(404).json({ success: false, code: 'unknown-action', message: 'Aksi admin Balikan Mantan tidak dikenal.' });
   if (req.method !== methods[action]) return res.status(405).json({ success: false, code: 'method-not-allowed', message: 'Method not allowed.' });
@@ -1277,6 +1731,20 @@ export async function handleBalikanAdminAction(action, req, res) {
     if (action === 'balikan-admin-delete-match') {
       const matchId = String(bodyOf(req).matchId || '').trim();
       await removeMatchData(matchId);
+      return res.status(200).json({ success: true });
+    }
+    if (action === 'balikan-admin-rewards') {
+      return res.status(200).json({ success: true, data: await listRewardsAndClaims() });
+    }
+    if (action === 'balikan-admin-reward-save') {
+      return res.status(200).json({ success: true, data: await saveReward(bodyOf(req)) });
+    }
+    if (action === 'balikan-admin-reward-delete') {
+      await deleteReward(bodyOf(req));
+      return res.status(200).json({ success: true });
+    }
+    if (action === 'balikan-admin-claim-update') {
+      await updateRewardClaim(bodyOf(req));
       return res.status(200).json({ success: true });
     }
     if (action === 'balikan-admin-delete-by-phone') {

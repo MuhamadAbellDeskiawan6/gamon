@@ -119,8 +119,36 @@
           <button id="announce-cancel-button" class="button button-light" type="button" hidden>Batalkan persetujuan</button>
         </div>
       </div>
+      <div id="reward-panel" class="announce-panel" hidden>
+        <h3>Hadiah Balikan</h3>
+        <p>Jika pengumuman kalian sudah disetujui berdua, salah satu dari kalian dapat mengajukan satu klaim hadiah untuk pasangan.</p>
+        <p id="reward-claim-status" class="announce-status" role="status" aria-live="polite"></p>
+        <form id="reward-claim-form" class="form-grid">
+          <div class="form-stack">
+            <label for="reward-select">Pilih hadiah</label>
+            <select id="reward-select" required></select>
+            <label for="reward-contact-name">Nama penerima</label>
+            <input id="reward-contact-name" type="text" maxlength="80" autocomplete="name" required/>
+            <label for="reward-contact-phone">Nomor WhatsApp penerima</label>
+            <input id="reward-contact-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08…, +62…, atau 62…" required/>
+            <label class="check-row"><input id="reward-consent" type="checkbox" required/><span>Saya menyetujui nama dan nomor penerima ini dilihat admin untuk verifikasi dan pengiriman hadiah.</span></label>
+            <button id="reward-claim-button" class="button" type="submit">Ajukan klaim hadiah</button>
+          </div>
+        </form>
+      </div>
     </section>
-
+    <section id="chat-panel" class="panel chat-panel" hidden>
+      <h2>Chat <span id="chat-partner-name" class="muted"></span></h2>
+      <p>Chat terbuka selama kalian berdua menyetujui pengumuman balikan. Jika salah satu membatalkan persetujuan, chat ditutup.</p>
+      <div id="chat-thread" class="chat-thread" role="log" aria-live="polite" aria-label="Percakapan">
+        <p id="chat-empty" class="helper">Belum ada pesan. Mulai percakapan dengan sopan.</p>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <label class="sr-only" for="chat-input">Pesan</label>
+        <textarea id="chat-input" rows="2" maxlength="1000" placeholder="Tulis pesan… (Enter kirim, Shift+Enter baris baru)" required></textarea>
+        <button id="chat-send-button" class="button" type="submit">Kirim</button>
+      </form>
+    </section>
     <section id="change-target-panel" class="panel" hidden>
       <h2>Ganti nomor target</h2>
       <p>Target hanya dapat diganti maksimal satu kali dalam 30 hari. Nomor target sebelumnya tidak ditampilkan kembali.</p>
