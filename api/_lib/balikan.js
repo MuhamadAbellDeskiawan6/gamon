@@ -16,6 +16,15 @@ function fail(statusCode, code, message) {
   return Object.assign(new Error(message), { statusCode, code });
 }
 
+function targetCooldownError(lastChangeAt) {
+  const until = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta'
+  }).format(new Date(Number(lastChangeAt) + TARGET_CHANGE_COOLDOWN_MS));
+  return fail(429, 'target-change-cooldown', `Nomor target hanya bisa diganti satu kali dalam 30 hari. Bisa diganti lagi setelah ${until} WIB.`);
+}
+
 export function createPageSlug() {
   return crypto.randomBytes(16).toString('hex');
 }
@@ -292,7 +301,7 @@ async function registerProfile(uid, claims, body) {
         throw fail(410, 'profile-expired', 'Profil lama sudah kedaluwarsa. Hapus profil lalu daftar kembali.');
       }
       if (lastTargetHash && lastTargetHash !== targetHash && now - lastTargetChangeAt < TARGET_CHANGE_COOLDOWN_MS) {
-        throw fail(429, 'target-change-cooldown', 'Nomor target baru saja diganti. Coba lagi setelah masa tunggu 30 hari.');
+        throw targetCooldownError(lastTargetChangeAt);
       }
       name = assertName(nameInput || current.name);
       if (registrationCount >= 3) {
@@ -323,7 +332,7 @@ async function registerProfile(uid, claims, body) {
     } else {
       name = assertName(nameInput);
       if (lastTargetHash && lastTargetHash !== targetHash && now - lastTargetChangeAt < TARGET_CHANGE_COOLDOWN_MS) {
-        throw fail(429, 'target-change-cooldown', 'Nomor target baru saja diganti. Coba lagi setelah masa tunggu 30 hari.');
+        throw targetCooldownError(lastTargetChangeAt);
       }
       if (registrationCount >= 3) {
         throw fail(429, 'rate-limited', 'Terlalu banyak percobaan pendaftaran. Coba lagi beberapa saat lagi.');
@@ -1030,6 +1039,17 @@ async function removeRegistrationByPhone(value) {
       }
     });
   }
+
+  // Reset masa tunggu ganti target untuk nomor ini (hanya lewat admin).
+  if (limitSnapshot.exists) {
+    await limitRef.set({
+      lastTargetHash: null,
+      lastTargetChangeAt: 0,
+      registrationWindowStart: 0,
+      registrationCount: 0,
+      updatedAt: Date.now()
+    }, { merge: true });
+  }
 }
 
 async function removeMatchData(matchIdValue) {
@@ -1113,7 +1133,7 @@ export async function changeTarget(uid, value, db = getAdminDb()) {
       throw fail(409, 'profile-not-active', 'Target hanya dapat diganti pada profil aktif.');
     }
     if (now - Number(limit.lastTargetChangeAt || 0) < TARGET_CHANGE_COOLDOWN_MS) {
-      throw fail(429, 'target-change-cooldown', 'Nomor target hanya dapat diganti satu kali dalam 30 hari.');
+      throw targetCooldownError(limit.lastTargetChangeAt);
     }
 
     const match = matchSnapshot?.exists ? matchSnapshot.data() || {} : {};
