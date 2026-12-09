@@ -89,6 +89,12 @@
             <label for="target-phone">Nomor WhatsApp mantan</label>
             <input id="target-phone" name="targetPhone" type="tel" inputmode="tel" placeholder="Nomor WhatsApp Indonesia" required/>
           </div>
+          <label class="check-row"><input id="notify-ex" type="checkbox"/><span>Kirim juga email undangan ke mantan, berisi link halaman balikanmu (opsional)</span></label>
+          <div id="target-email-field" class="form-stack" hidden>
+            <label for="target-email">Email mantan</label>
+            <input id="target-email" name="targetEmail" type="email" maxlength="254" autocomplete="off" placeholder="email@mantan.com"/>
+            <p class="helper">Email hanya dipakai sekali untuk mengirim undangan dan tidak disimpan. Email berisi link halaman balikanmu yang menampilkan nama panggilan dan pesan publikmu. Nomor dan nama lengkapmu tidak disebut. Satu alamat email hanya bisa menerima 1 undangan per 30 hari.</p>
+          </div>
           <label class="check-row"><input id="adult-confirmed" type="checkbox" required/><span>Saya menyatakan berusia minimal 18 tahun.</span></label>
           <label class="check-row"><input id="consent" type="checkbox" required/><span>Saya hanya mendaftarkan nomor WhatsApp yang saya miliki. Saya menyetujui pemrosesan data dan memahami bahwa jika nomor kami saling cocok, nama serta nomor WhatsApp saya langsung dibuka kepada pihak lain.</span></label>
           <button id="register-button" class="button" type="submit">Daftar dan aktifkan</button>

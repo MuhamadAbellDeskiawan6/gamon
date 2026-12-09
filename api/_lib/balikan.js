@@ -18,6 +18,8 @@ const CHAT_SUBCOLLECTION = 'messages';
 const CHAT_MESSAGE_MAX = 1000;
 const CHAT_PAGE_SIZE = 100;
 const CHAT_SEND_LIMIT = 40;
+const EX_EMAIL_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+const BALIKAN_HOME_URL = 'https://gamonspace.my.id/user/balikan/index.html';
 
 function fail(statusCode, code, message) {
   return Object.assign(new Error(message), { statusCode, code });
@@ -268,6 +270,74 @@ function assertName(value) {
 function assertProfileExists(snapshot) {
   if (!snapshot.exists) throw fail(404, 'profile-not-found', 'Profil Balikan Mantan tidak ditemukan.');
   return snapshot.data() || {};
+}
+
+function normalizeExEmail(value, ownEmail) {
+  const email = String(value || '').trim().toLowerCase();
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    throw fail(400, 'invalid-ex-email', 'Format email mantan tidak valid.');
+  }
+  if (email === String(ownEmail || '').trim().toLowerCase()) {
+    throw fail(400, 'same-email', 'Email mantan harus berbeda dari email akunmu.');
+  }
+  return email;
+}
+
+// Mengembalikan 'sent' | 'skipped' | 'failed'. Tidak pernah melempar error
+// supaya pendaftaran tidak ikut gagal. Email tidak disimpan, hanya hash-nya.
+// Mengembalikan 'sent' | 'skipped' | 'failed'. Tidak pernah melempar error
+// supaya pendaftaran tidak ikut gagal. Email tidak disimpan, hanya hash-nya.
+export async function sendExInvitation(db, email, pageUrl = '', { emailSender = sendEmail } = {}) {
+  const ref = db.collection(LIMIT_COLLECTION).doc(hashValue(`exmail:${email}`));
+  const now = Date.now();
+  let claimed = false;
+  try {
+    claimed = await db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const last = Number(snapshot.exists ? snapshot.data()?.lastSentAt : 0) || 0;
+      if (last && now - last < EX_EMAIL_COOLDOWN_MS) return false;
+      tx.set(ref, { lastSentAt: now, updatedAt: now }, { merge: true });
+      return true;
+    });
+  } catch (error) {
+    console.error('[balikan] ex invitation claim failed:', notificationFailureDetails(error));
+    return 'failed';
+  }
+  if (!claimed) return 'skipped';
+
+  try {
+    const safePageUrl = /^https?:\/\/\S+$/.test(String(pageUrl || '')) ? String(pageUrl) : '';
+    const subject = 'Seseorang membuka kesempatan balikan denganmu';
+    const text = [
+      'Halo,',
+      '',
+      'Seseorang yang mengenalmu mendaftarkan emailmu di Balikan Mantan (Gamon Space) karena ingin membuka kesempatan balikan.',
+      '',
+      ...(safePageUrl ? [`Lihat halaman balikannya: ${safePageUrl}`, ''] : []),
+      'Kalau kamu juga ingin, daftar dan masukkan nomor WhatsApp-mu serta nomor WhatsApp orang yang kamu maksud. Nama lengkap dan nomor WhatsApp baru dibuka jika nomor kalian saling cocok.',
+      '',
+      `Daftar di sini: ${BALIKAN_HOME_URL}`,
+      '',
+      'Kalau kamu tidak tertarik, abaikan saja email ini. Alamat ini tidak akan menerima undangan lagi selama 30 hari.'
+    ].join('\n');
+    const html = [
+      '<p>Halo,</p>',
+      '<p>Seseorang yang mengenalmu mendaftarkan emailmu di <strong>Balikan Mantan</strong> (Gamon Space) karena ingin membuka kesempatan balikan.</p>',
+      ...(safePageUrl
+        ? [`<p>Lihat halaman balikannya: <a href="${escapeHtml(safePageUrl)}">${escapeHtml(safePageUrl)}</a></p>`]
+        : []),
+      '<p>Kalau kamu juga ingin, daftar dan masukkan nomor WhatsApp-mu serta nomor WhatsApp orang yang kamu maksud. Nama lengkap dan nomor WhatsApp baru dibuka jika nomor kalian saling cocok.</p>',
+      `<p>Daftar di sini: <a href="${BALIKAN_HOME_URL}">${BALIKAN_HOME_URL}</a></p>`,
+      '<p>Kalau kamu tidak tertarik, abaikan saja email ini. Alamat ini tidak akan menerima undangan lagi selama 30 hari.</p>'
+    ].join('\n');
+    await emailSender({ to: email, subject, text, html });
+    return 'sent';
+  } catch (error) {
+    console.error('[balikan] ex invitation email failed:', notificationFailureDetails(error));
+    // Batalkan klaim supaya bisa dicoba lagi nanti.
+    await ref.set({ lastSentAt: 0, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+    return 'failed';
+  }
 }
 
 export function createWaitingNotificationState(waitingUid, now = Date.now()) {
@@ -1660,8 +1730,13 @@ export async function handleBalikanUserAction(action, req, res) {
     }
 
     if (action === 'balikan-register') {
-      const data = await registerProfile(claims.uid, claims, bodyOf(req));
-      return res.status(200).json({ success: true, data });
+      const body = bodyOf(req);
+      // Validasi email dulu sebelum mendaftar, supaya input salah tidak membuat profil setengah jadi.
+      const exEmail = body.notifyEx === true ? normalizeExEmail(body.targetEmail, claims.email) : '';
+      const data = await registerProfile(claims.uid, claims, body);
+      const pageUrl = data.page?.active === true ? data.page.url : '';
+      const exEmailStatus = exEmail ? await sendExInvitation(db, exEmail, pageUrl) : 'none';
+      return res.status(200).json({ success: true, data: { ...data, exEmailStatus } });
     }
     if (action === 'balikan-status') {
       const data = await getUserStatus(claims.uid);

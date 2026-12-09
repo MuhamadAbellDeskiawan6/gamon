@@ -442,8 +442,97 @@ async function downloadStoryImage() {
 }
 
 /* ===================== CHAT ===================== */
-const chat = { active: false, timer: null, busy: false, lastAt: 0, seen: new Set() };
+const chat = {
+  active: false,
+  timer: null,
+  busy: false,
+  lastAt: 0,
+  seen: new Set(),
+  unreadIds: new Set(),
+  seenAt: 0,
+  inView: false,
+  observer: null
+};
 const CHAT_POLL_MS = 5000;
+const BASE_DOCUMENT_TITLE = document.title;
+
+function chatSeenKey() {
+  return `balikan-chat-seen:${auth.currentUser?.uid || ''}`;
+}
+
+function loadChatSeenAt() {
+  try {
+    return Number(localStorage.getItem(chatSeenKey())) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveChatSeenAt(value) {
+  try {
+    localStorage.setItem(chatSeenKey(), String(value));
+  } catch {
+    /* penyimpanan browser bisa diblokir; abaikan */
+  }
+}
+
+function ensureChatFab() {
+  let fab = document.getElementById('chat-fab');
+  if (fab) return fab;
+  fab = document.createElement('button');
+  fab.id = 'chat-fab';
+  fab.type = 'button';
+  fab.className = 'chat-fab';
+  fab.hidden = true;
+  fab.innerHTML =
+    '<span class="chat-fab-icon" aria-hidden="true">💬</span>' +
+    '<span id="chat-fab-badge" class="chat-fab-badge">0</span>';
+  fab.addEventListener('click', goToChat);
+  document.body.appendChild(fab);
+  return fab;
+}
+
+function renderChatBadge() {
+  const fab = ensureChatFab();
+  const count = chat.unreadIds.size;
+  const show = chat.active && count > 0;
+  fab.hidden = !show;
+  document.getElementById('chat-fab-badge').textContent = count > 99 ? '99+' : String(count);
+  fab.setAttribute('aria-label', `${count} pesan baru. Buka chat`);
+  document.title = show ? `(${count > 99 ? '99+' : count}) ${BASE_DOCUMENT_TITLE}` : BASE_DOCUMENT_TITLE;
+}
+
+function markChatSeen() {
+  if (chat.lastAt > chat.seenAt) {
+    chat.seenAt = chat.lastAt;
+    saveChatSeenAt(chat.seenAt);
+  }
+  chat.unreadIds.clear();
+  renderChatBadge();
+}
+
+function checkChatSeen() {
+  if (chat.active && chat.inView && !document.hidden) markChatSeen();
+}
+
+function goToChat() {
+  const panel = document.getElementById('chat-panel');
+  if (!panel || panel.hidden) return;
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  markChatSeen();
+  setTimeout(() => document.getElementById('chat-input')?.focus({ preventScroll: true }), 600);
+}
+
+function observeChatPanel() {
+  if (chat.observer || !('IntersectionObserver' in window)) return;
+  const panel = document.getElementById('chat-panel');
+  if (!panel) return;
+  chat.observer = new IntersectionObserver((entries) => {
+    chat.inView = entries[0].isIntersecting;
+    checkChatSeen();
+  }, { threshold: 0.4 });
+  chat.observer.observe(panel);
+}
 
 function formatChatTime(timestamp) {
   const date = new Date(Number(timestamp));
@@ -467,7 +556,9 @@ function appendChatMessages(messages, { forceScroll = false } = {}) {
     const id = String(message?.id || '');
     if (!id || chat.seen.has(id)) return;
     chat.seen.add(id);
-    chat.lastAt = Math.max(chat.lastAt, Number(message.createdAt) || 0);
+    const createdAt = Number(message.createdAt) || 0;
+    chat.lastAt = Math.max(chat.lastAt, createdAt);
+    if (!message.mine && createdAt > chat.seenAt) chat.unreadIds.add(id);
 
     const bubble = document.createElement('div');
     bubble.className = `chat-bubble ${message.mine ? 'is-mine' : 'is-theirs'}`;
@@ -483,15 +574,19 @@ function appendChatMessages(messages, { forceScroll = false } = {}) {
   if (added) {
     empty.hidden = true;
     if (forceScroll || nearBottom) thread.scrollTop = thread.scrollHeight;
+    checkChatSeen();
+    renderChatBadge();
   }
 }
 
 function resetChatThread() {
   chat.lastAt = 0;
   chat.seen = new Set();
+  chat.unreadIds.clear();
   const thread = document.getElementById('chat-thread');
   thread.querySelectorAll('.chat-bubble').forEach((node) => node.remove());
   document.getElementById('chat-empty').hidden = false;
+  renderChatBadge();
 }
 
 async function pollChat(initial = false) {
@@ -518,6 +613,8 @@ async function pollChat(initial = false) {
 function startChat() {
   stopChat();
   resetChatThread();
+  chat.seenAt = loadChatSeenAt();
+  observeChatPanel();
   chat.active = true;
   pollChat(true);
   chat.timer = setInterval(() => pollChat(false), CHAT_POLL_MS);
@@ -527,6 +624,7 @@ function stopChat() {
   chat.active = false;
   if (chat.timer) clearInterval(chat.timer);
   chat.timer = null;
+  renderChatBadge();
 }
 
 function syncChat(data) {
@@ -560,6 +658,7 @@ function bindChat() {
       const data = await callBalikanApi('balikan-chat-send', { body: { text } });
       input.value = '';
       appendChatMessages([data.message], { forceScroll: true });
+      markChatSeen();
     } catch (error) {
       if (error.code === 'chat-not-available') {
         stopChat();
@@ -581,7 +680,10 @@ function bindChat() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) pollChat(false);
+    if (!document.hidden) {
+      pollChat(false);
+      checkChatSeen();
+    }
   });
 }
 
@@ -756,12 +858,22 @@ async function refreshStatus() {
     throw error;
   }
 }
-
+function syncNotifyEx() {
+  const check = document.getElementById('notify-ex');
+  const field = document.getElementById('target-email-field');
+  const input = document.getElementById('target-email');
+  if (!check || !field || !input) return;
+  field.hidden = !check.checked;
+  input.required = check.checked;
+  if (!check.checked) input.value = '';
+}
 function captureRegistrationDraft() {
   return {
     name: document.getElementById('profile-name').value.trim(),
     ownPhone: document.getElementById('own-phone').value.trim(),
     targetPhone: document.getElementById('target-phone').value.trim(),
+    notifyEx: document.getElementById('notify-ex').checked,
+    targetEmail: document.getElementById('target-email').value.trim().toLowerCase(),
     adultConfirmed: document.getElementById('adult-confirmed').checked,
     consent: document.getElementById('consent').checked
   };
@@ -775,16 +887,28 @@ async function submitProfileRegistration(draft) {
       name: draft.name,
       ownPhone: draft.ownPhone,
       targetPhone: draft.targetPhone,
+      notifyEx: draft.notifyEx === true,
+      targetEmail: draft.notifyEx === true ? draft.targetEmail : '',
       adultConfirmed: draft.adultConfirmed,
       consent: draft.consent
     }
   });
   document.getElementById('profile-form').reset();
+  syncNotifyEx();
   if (user.email) document.getElementById('profile-email').value = user.email;
   renderStatus(data);
-  setPageMessage(data.status === 'matched'
+
+  let message = data.status === 'matched'
     ? 'Kalian cocok. Nama dan nomor WhatsApp tersedia di dashboard.'
-    : 'Profil aktif. Jika ada kecocokan, nama dan nomor WhatsApp akan langsung dibuka kepada kalian berdua.');
+    : 'Profil aktif. Jika ada kecocokan, nama dan nomor WhatsApp akan langsung dibuka kepada kalian berdua.';
+  if (data.exEmailStatus === 'sent') {
+    message += ' Email undangan berisi link halamanmu sudah dikirim ke mantan.';
+  } else if (data.exEmailStatus === 'skipped') {
+    message += ' Email undangan tidak dikirim karena alamat itu sudah menerima undangan dalam 30 hari terakhir.';
+  } else if (data.exEmailStatus === 'failed') {
+    message += ' Email undangan gagal terkirim, tetapi pendaftaranmu tetap aktif.';
+  }
+  setPageMessage(message);
 }
 
 function bindDashboard() {
@@ -824,6 +948,9 @@ function bindDashboard() {
       const draft = captureRegistrationDraft();
       if (!draft.adultConfirmed || !draft.consent) {
         throw new Error('Centang persetujuan usia 18+ dan persetujuan privasi terlebih dahulu.');
+      }
+      if (draft.notifyEx && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(draft.targetEmail)) {
+        throw new Error('Isi email mantan dengan format yang valid, atau hilangkan centang email.');
       }
       await submitProfileRegistration(draft);
     } catch (error) {
@@ -998,6 +1125,8 @@ function bindDashboard() {
   });
 
   bindChat();
+  document.getElementById('notify-ex').addEventListener('change', syncNotifyEx);
+  syncNotifyEx();
 
   refreshStatus().catch(() => {
     setPageMessage('Gagal memuat status. Periksa koneksi lalu coba lagi.', true);
