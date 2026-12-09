@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Segera Hadir | Gamon Space</title>
+  <meta name="description" content="Fitur baru Gamon Space segera hadir." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/image/logo/gamonspace.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0b2342;
+      --sky: #d4e9f5;
+      --sun: #ffe066;
+      --mute: #47607c;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      font-family: "Inter", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--sky);
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      padding: 40px 32px 36px;
+      text-align: center;
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 8px 8px 0 var(--ink);
+    }
+    .logo {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      display: block;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 16px;
+      margin-bottom: 18px;
+      font-size: .8rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      background: var(--sun);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-family: "Bricolage Grotesque", "Inter", sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.9rem, 6vw, 2.5rem);
+      line-height: 1.15;
+    }
+    p {
+      margin: 0 0 26px;
+      line-height: 1.65;
+      color: var(--mute);
+    }
+    .btn {
+      display: inline-block;
+      padding: 12px 26px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      background: var(--sun);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: 4px 4px 0 var(--ink);
+      transition: transform .1s ease, box-shadow .1s ease;
+    }
+    .btn:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+    @media (max-width: 480px) {
+      .card { padding: 32px 20px 28px; box-shadow: 6px 6px 0 var(--ink); }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img class="logo" src="/image/logo/gamonspace-transparan.png" alt="Gamon Space" width="72" height="72" />
+    <span class="badge">Coming Soon</span>
+    <h1>Segera Hadir</h1>
+    <p>Kami sedang menyiapkan sesuatu yang baru untuk kamu. Nantikan kabar selanjutnya dari Gamon Space.</p>
+    <a class="btn" href="/index.html">Kembali ke Beranda</a>
+  </main>
+</body>
+</html>
