@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta name="robots" content="noindex, nofollow" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Siaga Damkar - Admin Gamon Space</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+<div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+  <div data-admin-sidebar></div>
+  <script src="/admin/partials/sidebar.js"></script>
+
+  <main class="px-4 py-8 lg:px-8">
+    <h2 class="text-2xl font-bold text-slate-900">Siaga Damkar</h2>
+    <p class="mt-1 mb-6 text-sm text-slate-500">Setujui kelompok BPK, verifikasi SIM pengemudi, dan pantau perjalanan.</p>
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-6">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Kelompok aktif</p><p id="sGroups" class="mt-2 text-3xl font-bold">-</p></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">SIM menunggu verifikasi</p><p id="sPending" class="mt-2 text-3xl font-bold text-amber-600">-</p></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Perjalanan (300 terbaru)</p><p id="sTrips" class="mt-2 text-3xl font-bold">-</p></div>
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Melewati batas maks</p><p id="sOver" class="mt-2 text-3xl font-bold text-rose-600">-</p></div>
+    </div>
+
+    <div class="mb-4 flex gap-2">
+      <button data-tab="groups" class="tab rounded-full border px-4 py-2 text-sm font-semibold bg-pink-600 text-white">Kelompok</button>
+      <button data-tab="drivers" class="tab rounded-full border px-4 py-2 text-sm font-semibold bg-white">Pengemudi &amp; SIM</button>
+      <button data-tab="trips" class="tab rounded-full border px-4 py-2 text-sm font-semibold bg-white">Perjalanan</button>
+    </div>
+
+    <section data-panel="groups" class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
+      <table class="w-full text-left text-sm"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr><th class="px-4 py-3">Kelompok</th><th class="px-4 py-3">Kontak</th><th class="px-4 py-3">Batas (peringatan / maks)</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th></tr></thead><tbody id="bodyGroups" class="divide-y divide-slate-100"></tbody></table>
+    </section>
+
+    <section data-panel="drivers" hidden class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
+      <p class="px-4 pt-4 text-xs text-slate-500">Verifikasi hanya setelah melihat SIM asli (tatap muka / video call). Cocokkan nama, golongan, dan masa berlaku. Jangan simpan foto atau nomor SIM.</p>
+      <table class="w-full text-left text-sm"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr><th class="px-4 py-3">Pengemudi</th><th class="px-4 py-3">Kelompok</th><th class="px-4 py-3">SIM</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th></tr></thead><tbody id="bodyDrivers" class="divide-y divide-slate-100"></tbody></table>
+    </section>
+
+    <section data-panel="trips" hidden class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
+      <div class="flex flex-wrap items-center gap-3 p-4">
+        <select id="fGroup" class="rounded-lg border px-3 py-2 text-sm"><option value="">Semua kelompok</option></select>
+        <label class="text-sm"><input type="checkbox" id="fOver"> hanya yang melanggar</label>
+        <button id="btnCsv" class="rounded-lg border px-3 py-2 text-sm font-semibold">Unduh CSV</button>
+      </div>
+      <table class="w-full text-left text-sm"><thead class="bg-slate-50 text-[11px] uppercase text-slate-500"><tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Kelompok / armada</th><th class="px-4 py-3">Pengemudi</th><th class="px-4 py-3">Jarak</th><th class="px-4 py-3">Maks / rata-rata</th><th class="px-4 py-3">Pelanggaran</th><th class="px-4 py-3">Rute</th></tr></thead><tbody id="bodyTrips" class="divide-y divide-slate-100"></tbody></table>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import { db, auth, escapeHtml as esc, formatDate, requireAdmin } from '/admin/admin-firebase.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { collection, getDocs, query, orderBy, limit, doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+let groups = [], drivers = [], trips = [];
+const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+const fmtDur = (s) => `${Math.floor(s / 60)}m ${s % 60}d`;
+const waLink = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); return d ? `https://wa.me/${d}` : ''; };
+
+function mapsLink(path) {
+  const pts = Array.isArray(path) ? path : [];
+  if (pts.length < 2) return '';
+  const pick = (i) => `${pts[i].la},${pts[i].lo}`;
+  const mid = []; const n = Math.min(8, pts.length - 2);
+  for (let i = 1; i <= n; i++) mid.push(pick(Math.round(i * (pts.length - 1) / (n + 1))));
+  return `https://www.google.com/maps/dir/?api=1&origin=${pick(0)}&destination=${pick(pts.length - 1)}${mid.length ? '&waypoints=' + mid.join('|') : ''}&travelmode=driving`;
+}
+
+async function boot() {
+  if (!(await requireAdmin())) return;
+  await new Promise((resolve) => { const off = onAuthStateChanged(auth, (u) => { off(); resolve(u); }); });
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab]').forEach((x) => { const on = x === b; x.classList.toggle('bg-pink-600', on); x.classList.toggle('text-white', on); x.classList.toggle('bg-white', !on); });
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+  }));
+  document.getElementById('fGroup').addEventListener('change', renderTrips);
+  document.getElementById('fOver').addEventListener('change', renderTrips);
+  document.getElementById('btnCsv').addEventListener('click', exportCsv);
+  document.getElementById('bodyGroups').addEventListener('click', onGroupAction);
+  document.getElementById('bodyDrivers').addEventListener('click', onDriverAction);
+  await load();
+}
+
+async function load() {
+  try {
+    const [g, d, t] = await Promise.all([
+      getDocs(collection(db, 'siaga_groups')),
+      getDocs(collection(db, 'siaga_drivers')),
+      getDocs(query(collection(db, 'siaga_trips'), orderBy('createdAt', 'desc'), limit(300)))
+    ]);
+    groups = docs(g); drivers = docs(d); trips = docs(t);
+    render();
+  } catch (err) { console.error(err); alert('Data gagal dimuat: ' + (err.code || err.message)); }
+}
+
+function render() {
+  document.getElementById('sGroups').textContent = groups.filter((g) => g.status === 'active').length;
+  document.getElementById('sPending').textContent = drivers.filter((d) => d.simStatus === 'unverified').length;
+  document.getElementById('sTrips').textContent = trips.length;
+  const over = trips.filter((t) => t.overMaxS > 0).length;
+  document.getElementById('sOver').textContent = trips.length ? `${Math.round(over / trips.length * 100)}%` : '0%';
+
+  document.getElementById('bodyGroups').innerHTML = groups.sort((a, b) => b.createdAt - a.createdAt).map((g) => {
+    const wa = waLink(g.contactPhone);
+    return `<tr><td class="px-4 py-3 font-semibold">${esc(g.name)}<div class="text-xs font-normal text-slate-500">${esc(g.area || '')}</div></td>
+      <td class="px-4 py-3">${wa ? `<a class="text-pink-600 underline" href="${wa}" target="_blank" rel="noopener">${esc(g.contactPhone)}</a>` : esc(g.contactPhone)}</td>
+      <td class="px-4 py-3">${g.speedWarn} / ${g.speedMax} km/jam</td>
+      <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">${esc(g.status)}</span></td>
+      <td class="px-4 py-3 space-x-2 whitespace-nowrap text-xs font-semibold">
+        ${g.status !== 'active' ? `<button data-g="${g.id}" data-act="active" class="text-emerald-700 underline">Setujui</button>` : ''}
+        ${g.status === 'active' ? `<button data-g="${g.id}" data-act="suspended" class="text-amber-700 underline">Tangguhkan</button>` : ''}
+        ${g.status === 'pending' ? `<button data-g="${g.id}" data-act="rejected" class="text-rose-700 underline">Tolak</button>` : ''}
+        <button data-g="${g.id}" data-act="limits" class="text-slate-700 underline">Atur batas</button></td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada kelompok.</td></tr>';
+
+  document.getElementById('bodyDrivers').innerHTML = drivers.sort((a, b) => (a.simStatus === 'unverified' ? -1 : 1) - (b.simStatus === 'unverified' ? -1 : 1)).map((d) => {
+    const expired = String(d.simExpiry) < today();
+    const wa = waLink(d.phone);
+    return `<tr><td class="px-4 py-3 font-semibold">${esc(d.name)}<div class="text-xs font-normal">${wa ? `<a class="text-pink-600 underline" href="${wa}" target="_blank" rel="noopener">${esc(d.phone)}</a>` : esc(d.phone)}</div></td>
+      <td class="px-4 py-3">${esc(d.groupName)}</td>
+      <td class="px-4 py-3">${esc(d.simClass)} · s.d. ${esc(d.simExpiry)} ${expired ? '<span class="text-rose-600 font-semibold">(kedaluwarsa)</span>' : ''}</td>
+      <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">${esc(d.simStatus)}</span></td>
+      <td class="px-4 py-3 space-x-2 whitespace-nowrap text-xs font-semibold">
+        ${d.simStatus !== 'verified' ? `<button data-d="${d.id}" data-act="verified" class="text-emerald-700 underline">Verifikasi</button>` : `<button data-d="${d.id}" data-act="unverified" class="text-amber-700 underline">Cabut</button>`}
+        ${d.simStatus !== 'rejected' ? `<button data-d="${d.id}" data-act="rejected" class="text-rose-700 underline">Tolak</button>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada pengemudi.</td></tr>';
+
+  const sel = document.getElementById('fGroup');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Semua kelompok</option>' + groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  sel.value = cur;
+  renderTrips();
+}
+
+function filteredTrips() {
+  const gid = document.getElementById('fGroup').value;
+  const onlyOver = document.getElementById('fOver').checked;
+  return trips.filter((t) => (!gid || t.groupId === gid) && (!onlyOver || t.overMaxS > 0));
+}
+function renderTrips() {
+  document.getElementById('bodyTrips').innerHTML = filteredTrips().map((t) => {
+    const link = mapsLink(t.path);
+    return `<tr><td class="px-4 py-3 text-xs">${esc(formatDate(t.startedAt))}</td>
+      <td class="px-4 py-3">${esc(t.groupName)}<div class="text-xs text-slate-500">${esc(t.vehicleLabel)} · ${esc(t.mode)}</div></td>
+      <td class="px-4 py-3">${esc(t.driverName)}</td>
+      <td class="px-4 py-3">${(t.distanceM / 1000).toFixed(1)} km<div class="text-xs text-slate-500">${fmtDur(t.durationS)}</div></td>
+      <td class="px-4 py-3">${t.maxKmh} / ${t.avgKmh} km/jam</td>
+      <td class="px-4 py-3">${t.overMaxS > 0 ? `<span class="font-semibold text-rose-600">${t.overMaxCount}x (${t.overMaxS} dtk &gt; ${t.speedMax})</span>` : '<span class="text-emerald-700">Aman</span>'}${t.gapS ? `<div class="text-xs text-amber-700">GPS putus ${t.gapS} dtk</div>` : ''}</td>
+      <td class="px-4 py-3 text-xs">${link ? `<a class="text-pink-600 underline" href="${link}" target="_blank" rel="noopener">Peta</a>` : '-'}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Tidak ada data.</td></tr>';
+}
+
+async function onGroupAction(e) {
+  const btn = e.target.closest('[data-g]'); if (!btn) return;
+  const g = groups.find((x) => x.id === btn.dataset.g);
+  try {
+    if (btn.dataset.act === 'limits') {
+      const warn = Number(prompt('Batas PERINGATAN (km/jam):', g.speedWarn));
+      const max = Number(prompt('Batas MAKSIMAL (km/jam):', g.speedMax));
+      if (!Number.isInteger(warn) || !Number.isInteger(max) || warn < 10 || max <= warn || max > 150) return alert('Angka tidak valid (warn >= 10, max > warn, max <= 150).');
+      await updateDoc(doc(db, 'siaga_groups', g.id), { speedWarn: warn, speedMax: max, updatedAt: Date.now() });
+    } else {
+      await updateDoc(doc(db, 'siaga_groups', g.id), { status: btn.dataset.act, updatedAt: Date.now() });
+    }
+    await load();
+  } catch (err) { alert('Gagal: ' + (err.code || err.message)); }
+}
+async function onDriverAction(e) {
+  const btn = e.target.closest('[data-d]'); if (!btn) return;
+  const d = drivers.find((x) => x.id === btn.dataset.d);
+  if (btn.dataset.act === 'verified' && !confirm(`Anda sudah melihat SIM asli ${d.name} (golongan ${d.simClass}, berlaku s.d. ${d.simExpiry})?`)) return;
+  try {
+    await updateDoc(doc(db, 'siaga_drivers', d.id), { simStatus: btn.dataset.act, verifiedAt: btn.dataset.act === 'verified' ? Date.now() : 0, updatedAt: Date.now() });
+    await load();
+  } catch (err) { alert('Gagal: ' + (err.code || err.message)); }
+}
+
+function exportCsv() {
+  const head = ['waktu', 'kelompok', 'armada', 'pengemudi', 'jenis', 'jarak_km', 'durasi_dtk', 'maks_kmh', 'rata_kmh', 'batas_maks', 'kali_melewati', 'dtk_melewati', 'gps_putus_dtk', 'catatan'];
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = filteredTrips().map((t) => [new Date(t.startedAt).toISOString(), t.groupName, t.vehicleLabel, t.driverName, t.mode, (t.distanceM / 1000).toFixed(2), t.durationS, t.maxKmh, t.avgKmh, t.speedMax, t.overMaxCount, t.overMaxS, t.gapS, t.note].map(q).join(','));
+  const blob = new Blob([[head.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `siaga-damkar-${today()}.csv`; a.click();
+}
+
+window.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>

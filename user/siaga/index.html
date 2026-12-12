@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Siaga Damkar | Gamon Space</title>
+<meta name="description" content="Siaga Damkar memantau kecepatan armada pemadam (BPK) di Banjarmasin lewat GPS, memverifikasi SIM pengemudi, dan menyimpan riwayat perjalanan."/>
+<link rel="icon" type="image/png" href="../../image/logo/gamonspace.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="siaga.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body data-page="siaga">
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="../../index.html">Gamon Space</a>
+    <div class="bar-right">
+      <span id="who" class="who" hidden></span>
+      <button id="btnLogout" class="btn sm alt" type="button" hidden>Keluar</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1 class="title">Siaga Damkar</h1>
+  <p class="lead">Pantau kecepatan armada BPK, pastikan pengemudi ber-SIM, dan simpan riwayat perjalanan.</p>
+
+  <!-- MASUK -->
+  <section id="gate" class="card" hidden>
+    <h2>Masuk dulu</h2>
+    <p class="hint">Pakai akun Gamon Space (email harus sudah terverifikasi). <span id="gateMsg"></span></p>
+    <form id="formLogin">
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit">Masuk</button>
+      <button class="btn alt" type="button" id="btnGoogle">Masuk dengan Google</button>
+    </form>
+    <p class="hint">Belum punya akun? <a href="../marketplace/register.html">Daftar di sini</a> (akun yang sama dipakai di semua layanan Gamon Space).</p>
+  </section>
+
+  <!-- APLIKASI -->
+  <section id="app" hidden>
+    <div id="draftBanner" class="notice bad" hidden>
+      <strong>Ada perjalanan yang belum tersimpan.</strong>
+      <span id="draftInfo"></span>
+      <div class="actions"><button class="btn sm" id="btnDraftReview" type="button">Tinjau &amp; simpan</button><button class="btn sm alt" id="btnDraftDrop" type="button">Buang</button></div>
+    </div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-tab="trip" type="button">Perjalanan</button>
+      <button class="tab" data-tab="history" type="button">Riwayat</button>
+      <button class="tab" data-tab="group" type="button">Kelompok &amp; SIM</button>
+    </nav>
+
+    <!-- TAB PERJALANAN -->
+    <section data-panel="trip">
+      <div id="mapWrap" class="mapwrap">
+        <div id="navBanner" class="navbanner" hidden><b id="navDist"></b><span id="navText"></span></div>
+        <div class="map-holder">
+          <div id="map" class="sg-map"></div>
+          <button id="btnRecenter" class="btn sm recenter" type="button" hidden>Pusatkan</button>
+          <button id="btnLocate" class="btn sm locate" type="button">Lokasi saya</button>
+        </div>
+        <p class="hint" id="locInfo"></p>
+      </div>
+      <div id="setup" class="card">
+        <h2>Mulai perjalanan</h2>
+        <label>Kelompok BPK<select id="selGroup"></select></label>
+        <label>Kendaraan<select id="selVehicle"></select></label>
+        <label>Jenis perjalanan
+          <select id="selMode">
+            <option value="darurat">Menuju / dari lokasi kebakaran (darurat)</option>
+            <option value="biasa">Perjalanan biasa</option>
+            <option value="latihan">Latihan / patroli</option>
+          </select>
+        </label>
+        <div class="dest">
+          <label>Tujuan (opsional)
+            <span class="dest-row"><input id="destQ" maxlength="80" placeholder="Cari alamat / tempat, mis. Jl. Veteran"><button class="btn sm alt" id="btnDestSearch" type="button">Cari</button></span>
+          </label>
+          <div id="destResults"></div>
+          <p class="hint" id="destInfo">Atau ketuk peta untuk menaruh pin tujuan.</p>
+          <button class="btn alt" id="btnRoute" type="button" disabled>Cari rute dari lokasi saya</button>
+          <div id="routeBox" hidden>
+            <div id="routeChips" class="chips"></div>
+            <p class="hint">Estimasi waktu belum memperhitungkan macet. Untuk kondisi lalu lintas terkini:</p>
+            <a id="gmapsLink" class="btn sm alt" target="_blank" rel="noopener noreferrer">Cek lalu lintas di Google Maps</a>
+          </div>
+        </div>
+        <div id="driverStatus" class="notice"></div>
+        <button id="btnStart" class="btn big" type="button" disabled>Mulai Perjalanan</button>
+        <p class="hint">Browser akan meminta izin lokasi. Biarkan layar tetap menyala dan taruh HP di holder. Jika layar mati atau aplikasi ditutup, GPS bisa terputus dan itu tercatat di laporan.</p>
+      </div>
+
+      <div id="live" hidden>
+        <div class="speedbox" id="speedBox" data-level="0">
+          <div class="speed" id="spd">0</div>
+          <div class="unit">km/jam</div>
+        </div>
+        <p class="state" id="spdState">Menunggu sinyal GPS…</p>
+        <div class="stats">
+          <div class="stat"><small>Jarak</small><b id="stDist">0 km</b></div>
+          <div class="stat"><small>Durasi</small><b id="stDur">0m 0d</b></div>
+          <div class="stat"><small>Kecepatan maks</small><b id="stMax">0</b></div>
+          <div class="stat"><small>Di atas batas maks</small><b id="stOver">0 dtk</b></div>
+        </div>
+        <p class="hint" id="limitInfo"></p>
+        <button id="btnStop" class="btn danger big" type="button">Akhiri Perjalanan</button>
+      </div>
+
+      <div id="summary" class="card" hidden>
+        <h2>Ringkasan perjalanan</h2>
+        <div class="stats" id="sumStats"></div>
+        <label>Catatan (opsional)<textarea id="sumNote" maxlength="200" rows="2" placeholder="Contoh: kebakaran di Jl. Veteran"></textarea></label>
+        <p class="notice bad" id="sumError" hidden></p>
+        <div class="actions"><button id="btnSave" class="btn" type="button">Simpan perjalanan</button><button id="btnDiscard" class="btn alt" type="button">Buang</button></div>
+      </div>
+    </section>
+
+    <!-- TAB RIWAYAT -->
+    <section data-panel="history" hidden>
+      <div class="card"><h2>Riwayat perjalanan</h2><div id="historyList"><p class="hint">Memuat…</p></div></div>
+    </section>
+
+    <!-- TAB KELOMPOK -->
+    <section data-panel="group" hidden>
+      <div class="card">
+        <h2>Daftar sebagai pengemudi</h2>
+        <p class="hint">Isi data SIM. Admin memverifikasi secara langsung (tatap muka atau video call). Nomor SIM dan foto SIM tidak disimpan. Jika data diubah, status kembali menunggu verifikasi.</p>
+        <form id="formDriver">
+          <label>Kelompok BPK<select name="group" id="drvGroup" required></select></label>
+          <label>Nama lengkap<input name="dname" maxlength="60" required></label>
+          <label>No. HP / WhatsApp<input name="dphone" type="tel" maxlength="20" required></label>
+          <label>Golongan SIM
+            <select name="simClass" required><option value="A">A (mobil / kendaraan ringan)</option><option value="B1">B1 (kendaraan berat)</option><option value="B2">B2 (kendaraan berat + gandengan)</option><option value="C">C (motor)</option></select>
+          </label>
+          <label>SIM berlaku sampai<input name="simExpiry" type="date" required></label>
+          <button class="btn" type="submit">Kirim untuk diverifikasi</button>
+        </form>
+        <div id="myDrivers"></div>
+      </div>
+
+      <div class="card">
+        <h2>Daftarkan kelompok BPK</h2>
+        <p class="hint">Untuk pengelola/ketua BPK. Setelah disetujui admin, Anda bisa menambah kendaraan.</p>
+        <form id="formGroup">
+          <label>Nama kelompok<input name="gname" maxlength="60" placeholder="BPK Pemuda" required></label>
+          <label>Wilayah / kelurahan<input name="garea" maxlength="60" placeholder="Banjarmasin Tengah"></label>
+          <label>No. HP pengelola<input name="gphone" type="tel" maxlength="20" required></label>
+          <button class="btn" type="submit">Ajukan kelompok</button>
+        </form>
+      </div>
+
+      <div id="ownerBox"></div>
+    </section>
+  </section>
+</main>
+
+<div class="toast-stack" id="toasts"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="siaga.js"></script>
+</body>
+</html>

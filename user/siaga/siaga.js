@@ -1,0 +1,835 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ',
+  authDomain: 'gamon-tawing.firebaseapp.com',
+  projectId: 'gamon-tawing',
+  storageBucket: 'gamon-tawing.firebasestorage.app',
+  messagingSenderId: '370162915989',
+  appId: '1:370162915989:web:76779062da83aa0c5c999c',
+  measurementId: 'G-DDRQKDZXV7'
+};
+// App DEFAULT (tanpa nama) agar sesi login Marketplace/Jasa dipakai bersama.
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+const ADMIN_EMAIL = 'muhamadabelldeskiawan@gmail.com';
+const DRAFT_KEY = 'siaga_draft_v1';
+
+/* ---------- helper ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const r5 = (n) => Math.round(n * 1e5) / 1e5;
+const todayWita = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+const fmtDate = (ms) => new Date(ms).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return h ? `${h}j ${m}m` : `${m}m ${s % 60}d`; };
+const fmtKm = (m) => `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
+const PHONE_RE = /^\+?[0-9\s().-]{8,20}$/;
+const MODE_LABEL = { darurat: 'Darurat', biasa: 'Biasa', latihan: 'Latihan/patroli' };
+
+function toast(message, bad = false) {
+  const el = document.createElement('div');
+  el.className = `toast${bad ? ' bad' : ''}`;
+  el.textContent = message;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3800);
+}
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('Koneksi terlalu lama. Coba lagi.'), { code: 'timeout' })), ms))]);
+}
+function hav(a, b) {
+  const R = 6371000, k = Math.PI / 180;
+  const dLa = (b.la - a.la) * k, dLo = (b.lo - a.lo) * k;
+  const s = Math.sin(dLa / 2) ** 2 + Math.cos(a.la * k) * Math.cos(b.la * k) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+/* ---------- state ---------- */
+let me = null, booted = false;
+let drivers = [], activeGroups = [], ownedGroups = [], ownerVehicles = [], ownerDrivers = [];
+const vehicleCache = {};
+let trip = null, watchId = null, tickId = null, wakeLock = null, audioCtx = null;
+
+/* ---------- auth ---------- */
+onAuthStateChanged(auth, async (user) => {
+  const ok = user && user.emailVerified && String(user.email || '').toLowerCase() !== ADMIN_EMAIL;
+  if (!ok) {
+    me = null;
+    $('app').hidden = true; $('gate').hidden = false;
+    $('who').hidden = true; $('btnLogout').hidden = true;
+    $('gateMsg').textContent = user && !user.emailVerified ? 'Email akun ini belum diverifikasi.' : '';
+    return;
+  }
+  me = user;
+  $('gate').hidden = true; $('app').hidden = false;
+  $('who').hidden = false; $('who').textContent = user.displayName || user.email;
+  $('btnLogout').hidden = false;
+  if (!booted) { booted = true; await boot(); }
+});
+
+$('formLogin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try { await signInWithEmailAndPassword(auth, f.email.value.trim(), f.password.value); }
+  catch (err) { toast(/invalid|wrong|not-found/.test(err.code || '') ? 'Email atau password salah.' : 'Gagal masuk. Coba lagi.', true); }
+});
+$('btnGoogle').addEventListener('click', async () => {
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (!/popup-closed|cancelled/.test(err.code || '')) toast('Masuk dengan Google gagal.', true);
+  }
+});
+$('btnLogout').addEventListener('click', async () => {
+  if (trip && !trip.endedAt && !confirm('Perjalanan sedang berjalan. Tetap keluar?')) return;
+  await signOut(auth);
+  location.reload();
+});
+
+/* ---------- boot & tabs ---------- */
+async function boot() {
+  document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
+  $('selGroup').addEventListener('change', onGroupChange);
+  $('btnStart').addEventListener('click', startTrip);
+  $('btnStop').addEventListener('click', () => { if (confirm('Akhiri perjalanan sekarang?')) stopTrip(); });
+  $('btnSave').addEventListener('click', saveTrip);
+  $('btnDiscard').addEventListener('click', () => { if (confirm('Buang data perjalanan ini?')) { localStorage.removeItem(DRAFT_KEY); resetToSetup(); } });
+  $('btnDraftReview').addEventListener('click', reviewDraft);
+  $('btnDraftDrop').addEventListener('click', () => { localStorage.removeItem(DRAFT_KEY); $('draftBanner').hidden = true; });
+  $('formDriver').addEventListener('submit', submitDriver);
+  $('formGroup').addEventListener('submit', submitGroup);
+  $('ownerBox').addEventListener('submit', submitVehicle);
+  $('ownerBox').addEventListener('click', toggleVehicle);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('beforeunload', (e) => { if (trip && !trip.endedAt) { e.preventDefault(); e.returnValue = ''; } });
+  navInit();
+  checkDraft();
+  await refreshAll();
+}
+function showTab(name) {
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  if (name === 'history') loadHistory();
+  if (name === 'trip' && map) setTimeout(() => map.invalidateSize(), 50);
+}
+async function refreshAll() {
+  try {
+    await Promise.all([loadDrivers(), loadOwned(), loadActiveGroups()]);
+    if (ownedGroups.length) await Promise.all([loadOwnerVehicles(), loadOwnerDrivers()]);
+  } catch (err) {
+    console.error('[siaga] gagal memuat data:', err);
+    toast(`Data gagal dimuat (${err.code || 'unknown'}).`, true);
+  }
+  renderSetup(); renderGroupPanel();
+}
+
+/* ---------- loaders ---------- */
+const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+async function loadDrivers() { drivers = docs(await getDocs(query(collection(db, 'siaga_drivers'), where('uid', '==', me.uid)))); }
+async function loadActiveGroups() { activeGroups = docs(await getDocs(query(collection(db, 'siaga_groups'), where('status', '==', 'active')))); }
+async function loadOwned() { ownedGroups = docs(await getDocs(query(collection(db, 'siaga_groups'), where('ownerId', '==', me.uid)))); }
+async function loadOwnerVehicles() { ownerVehicles = docs(await getDocs(query(collection(db, 'siaga_vehicles'), where('ownerId', '==', me.uid)))); }
+async function loadOwnerDrivers() { ownerDrivers = docs(await getDocs(query(collection(db, 'siaga_drivers'), where('groupOwnerId', '==', me.uid)))); }
+async function loadVehicles(gid) {
+  const list = docs(await getDocs(query(collection(db, 'siaga_vehicles'), where('groupId', '==', gid), where('active', '==', true))));
+  vehicleCache[gid] = list;
+  return list;
+}
+
+/* ---------- status SIM ---------- */
+function driverState(d) {
+  if (!d) return { ok: false, msg: 'Anda belum terdaftar sebagai pengemudi di kelompok ini. Buka tab "Kelompok & SIM".' };
+  if (d.simStatus === 'rejected') return { ok: false, msg: 'Verifikasi SIM ditolak admin. Perbarui data SIM atau hubungi admin.' };
+  if (d.simStatus !== 'verified') return { ok: false, msg: 'SIM Anda belum diverifikasi admin, perjalanan belum bisa dimulai.' };
+  if (String(d.simExpiry) < todayWita()) return { ok: false, msg: `SIM Anda sudah kedaluwarsa (${d.simExpiry}). Perbarui data SIM.` };
+  return { ok: true, msg: `SIM ${d.simClass} terverifikasi, berlaku sampai ${d.simExpiry}.` };
+}
+function simBadge(d) {
+  const st = driverState(d);
+  if (st.ok) return '<span class="badge ok">Terverifikasi</span>';
+  if (d.simStatus === 'rejected') return '<span class="badge bad">Ditolak</span>';
+  if (d.simStatus === 'verified') return '<span class="badge bad">SIM kedaluwarsa</span>';
+  return '<span class="badge">Menunggu verifikasi</span>';
+}
+
+/* ---------- setup (pilih kelompok & kendaraan) ---------- */
+function renderSetup() {
+  const sel = $('selGroup');
+  if (!drivers.length) {
+    sel.innerHTML = '<option value="">Belum terdaftar di kelompok mana pun</option>';
+    sel.disabled = true;
+    $('selVehicle').innerHTML = '<option value="">-</option>';
+    $('btnStart').disabled = true;
+    const box = $('driverStatus');
+    box.className = 'notice';
+    box.textContent = 'Daftar dulu sebagai pengemudi di tab "Kelompok & SIM".';
+    return;
+  }
+  sel.disabled = false;
+  const prev = sel.value;
+  sel.innerHTML = drivers.map((d) => `<option value="${esc(d.groupId)}">${esc(d.groupName)}</option>`).join('');
+  if (prev && drivers.some((d) => d.groupId === prev)) sel.value = prev;
+  onGroupChange();
+}
+async function onGroupChange() {
+  const gid = $('selGroup').value;
+  const st = driverState(drivers.find((d) => d.groupId === gid));
+  const box = $('driverStatus');
+  box.className = `notice ${st.ok ? 'ok' : 'bad'}`;
+  box.textContent = st.msg;
+  $('btnStart').disabled = true;
+  let vehicles = [];
+  try { vehicles = await loadVehicles(gid); } catch (err) { console.error('[siaga] kendaraan gagal dimuat:', err); }
+  $('selVehicle').innerHTML = vehicles.length
+    ? vehicles.map((v) => `<option value="${esc(v.id)}">${esc(v.label)} (${esc(v.plate)})</option>`).join('')
+    : '<option value="">Belum ada kendaraan. Minta pengelola menambahkan.</option>';
+  $('btnStart').disabled = !st.ok || !vehicles.length;
+}
+
+/* ---------- perjalanan ---------- */
+function beep(freq, ms) {
+  try {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+    osc.frequency.value = freq; osc.type = 'square'; gain.gain.value = 0.15;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + ms / 1000);
+  } catch (e) { /* abaikan */ }
+}
+async function lockScreen() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* abaikan */ }
+}
+function onVisibility() {
+  if (document.visibilityState === 'visible' && trip && !trip.endedAt) {
+    lockScreen();
+    toast('Layar sempat tidak aktif. GPS bisa terputus; durasi putus dicatat di laporan.', true);
+  }
+}
+
+async function startTrip() {
+  if (readDraft()) { toast('Selesaikan dulu perjalanan sebelumnya yang belum tersimpan.', true); checkDraft(); return; }
+  if (!navigator.geolocation) { toast('Perangkat ini tidak mendukung GPS.', true); return; }
+  const gid = $('selGroup').value, vid = $('selVehicle').value;
+  const drv = drivers.find((d) => d.groupId === gid);
+  const st = driverState(drv);
+  if (!st.ok) { toast(st.msg, true); return; }
+  const vehicle = (vehicleCache[gid] || []).find((v) => v.id === vid);
+  if (!vehicle) { toast('Pilih kendaraan.', true); return; }
+
+  $('btnStart').disabled = true;
+  let group = null;
+  try { const snap = await getDoc(doc(db, 'siaga_groups', gid)); group = snap.exists() ? snap.data() : null; } catch (e) { group = null; }
+  if (!group || group.status !== 'active') { toast('Kelompok tidak aktif. Hubungi admin.', true); $('btnStart').disabled = false; return; }
+
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  trip = {
+    groupId: gid, groupName: group.name, groupOwnerId: group.ownerId,
+    vehicleId: vid, vehicleLabel: vehicle.label, driverName: drv.name,
+    mode: $('selMode').value, speedWarn: Number(group.speedWarn) || 60, speedMax: Number(group.speedMax) || 80,
+    startedAt: Date.now(), endedAt: 0, distanceM: 0, movingS: 0, maxKmh: 0,
+    overWarnS: 0, overMaxS: 0, overMaxCount: 0, gapS: 0, gpsPoints: 0,
+    events: [], path: [], last: null, lastKmh: 0, overMax: false, lastSample: 0, sampleEvery: 5000, lastAlert: 0, lastFix: 0
+  };
+  $('setup').hidden = true; $('live').hidden = false; $('summary').hidden = true;
+  navOnStart();
+  $('limitInfo').textContent = `Peringatan di atas ${trip.speedWarn} km/jam · batas maksimal ${trip.speedMax} km/jam`;
+  paint();
+  watchId = navigator.geolocation.watchPosition(onPos, onGeoError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  tickId = setInterval(tick, 1000);
+  lockScreen();
+  persist();
+}
+
+function onGeoError(err) {
+  if (err.code === 1) {
+    toast('Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.', true);
+    if (trip && !trip.gpsPoints) { cleanupWatch(); localStorage.removeItem(DRAFT_KEY); resetToSetup(); }
+  } else {
+    $('spdState').textContent = 'Sinyal GPS hilang. Pastikan Anda di area terbuka…';
+  }
+}
+
+function onPos(p) {
+  if (!trip || trip.endedAt) return;
+  const c = p.coords, now = p.timestamp || Date.now();
+  if (c.accuracy > 60) { $('spdState').textContent = `Sinyal GPS lemah (±${Math.round(c.accuracy)} m). Di laptop akurasi memang rendah, gunakan HP.`; navWeak(c); return; }
+  const pt = { la: c.latitude, lo: c.longitude, t: now };
+  let kmh = 0, dist = 0, dt = 0;
+  if (trip.last) {
+    dt = (now - trip.last.t) / 1000;
+    if (dt <= 0) return;
+    dist = hav(trip.last, pt);
+    const calc = (dist / dt) * 3.6;
+    if (calc > 250 && dt < 15) return; // lompatan GPS tak wajar
+    if (dt > 15) trip.gapS += Math.round(dt);
+    kmh = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : calc;
+    if (dist < Math.max(2, c.accuracy * 0.3) && kmh < 3) { kmh = 0; dist = 0; }
+  } else {
+    kmh = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : 0;
+    trip.lastSample = 0;
+  }
+  const dtc = Math.min(dt, 10);
+  trip.gpsPoints += 1; trip.lastFix = now;
+  trip.distanceM += dist;
+  if (kmh >= 3) trip.movingS += dtc;
+  trip.lastKmh = kmh;
+  if (kmh > trip.maxKmh) trip.maxKmh = kmh;
+  if (kmh > trip.speedWarn) trip.overWarnS += dtc;
+  if (kmh > trip.speedMax) {
+    trip.overMaxS += dtc;
+    if (!trip.overMax) {
+      trip.overMax = true; trip.overMaxCount += 1;
+      if (trip.events.length < 30) trip.events.push({ t: Math.round((now - trip.startedAt) / 1000), la: r5(pt.la), lo: r5(pt.lo), s: Math.round(kmh) });
+    }
+  } else if (kmh <= trip.speedMax - 3) {
+    trip.overMax = false;
+  }
+  if (now - trip.lastSample >= trip.sampleEvery) {
+    trip.path.push({ la: r5(pt.la), lo: r5(pt.lo), s: Math.round(kmh), t: Math.round((now - trip.startedAt) / 1000) });
+    trip.lastSample = now;
+    if (trip.path.length >= 300) { trip.path = trip.path.filter((_, i) => i % 2 === 0); trip.sampleEvery *= 2; }
+  }
+  trip.last = pt;
+  navOnPos(pt);
+  alertIfNeeded(kmh, now);
+  paint();
+}
+
+function alertIfNeeded(kmh, now) {
+  const level = kmh > trip.speedMax ? 2 : kmh > trip.speedWarn ? 1 : 0;
+  if (level && now - trip.lastAlert > (level === 2 ? 2500 : 6000)) {
+    trip.lastAlert = now;
+    beep(level === 2 ? 880 : 520, level === 2 ? 350 : 200);
+    if (navigator.vibrate) navigator.vibrate(level === 2 ? [300, 100, 300] : [150]);
+  }
+}
+
+function paint() {
+  if (!trip) return;
+  const kmh = trip.lastKmh;
+  const level = kmh > trip.speedMax ? 2 : kmh > trip.speedWarn ? 1 : 0;
+  $('speedBox').dataset.level = String(level);
+  $('spd').textContent = String(Math.round(kmh));
+  const stale = trip.lastFix && Date.now() - trip.lastFix > 10000;
+  $('spdState').textContent = !trip.gpsPoints ? 'Menunggu sinyal GPS…'
+    : stale ? 'Sinyal GPS terhenti, periksa lokasi/layar…'
+    : level === 2 ? 'MELEBIHI BATAS. PELANKAN SEKARANG!'
+    : level === 1 ? 'Mendekati batas. Kurangi kecepatan.'
+    : 'Kecepatan aman.';
+  $('stDist').textContent = fmtKm(trip.distanceM);
+  $('stDur').textContent = fmtDur((Date.now() - trip.startedAt) / 1000);
+  $('stMax').textContent = `${Math.round(trip.maxKmh)} km/jam`;
+  $('stOver').textContent = `${Math.round(trip.overMaxS)} dtk`;
+}
+let tickCount = 0;
+function tick() { paint(); tickCount += 1; if (tickCount % 5 === 0) persist(); }
+
+function cleanupWatch() {
+  navOnStop();
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  clearInterval(tickId); tickId = null;
+  try { wakeLock?.release(); } catch (e) { /* abaikan */ }
+  wakeLock = null;
+}
+
+function finalize(t) {
+  t.durationS = Math.min(86400, Math.max(0, Math.round((t.endedAt - t.startedAt) / 1000)));
+  t.distanceM = Math.min(2000000, Math.round(t.distanceM));
+  t.maxKmh = Math.min(250, Math.round(t.maxKmh));
+  t.avgKmh = t.movingS >= 5 ? Math.min(250, Math.round((t.distanceM / t.movingS) * 3.6)) : 0;
+  t.overWarnS = Math.round(t.overWarnS); t.overMaxS = Math.round(t.overMaxS);
+  t.gapS = Math.round(t.gapS);
+  return t;
+}
+
+function stopTrip() {
+  cleanupWatch();
+  trip.endedAt = Date.now();
+  finalize(trip);
+  if (trip.distanceM < 50 && trip.durationS < 30) {
+    toast('Perjalanan terlalu singkat, tidak disimpan.');
+    localStorage.removeItem(DRAFT_KEY); resetToSetup(); return;
+  }
+  persist();
+  showSummary(trip);
+}
+
+function showSummary(t) {
+  $('mapWrap').hidden = true;
+  showTab('trip');
+  $('setup').hidden = true; $('live').hidden = true; $('summary').hidden = false;
+  $('sumError').hidden = true;
+  $('sumStats').className = 'stats four';
+  $('sumStats').innerHTML = [
+    ['Jarak', fmtKm(t.distanceM)], ['Durasi', fmtDur(t.durationS)],
+    ['Maks', `${t.maxKmh} km/jam`], ['Rata-rata bergerak', `${t.avgKmh} km/jam`],
+    [`Di atas ${t.speedWarn}`, `${t.overWarnS} dtk`], [`Di atas ${t.speedMax}`, `${t.overMaxS} dtk (${t.overMaxCount}x)`],
+    ['GPS terputus', `${t.gapS} dtk`], ['Jenis', MODE_LABEL[t.mode] || t.mode]
+  ].map(([a, b]) => `<div class="stat"><small>${esc(a)}</small><b>${esc(b)}</b></div>`).join('');
+}
+
+function resetToSetup() {
+  $('mapWrap').hidden = false; navSetupView();
+  trip = null; tickCount = 0;
+  $('live').hidden = true; $('summary').hidden = true; $('setup').hidden = false;
+  $('draftBanner').hidden = true; $('sumNote').value = '';
+  renderSetup();
+}
+
+async function saveTrip() {
+  if (!trip || !trip.endedAt) return;
+  const btn = $('btnSave');
+  btn.disabled = true; btn.textContent = 'Menyimpan…'; $('sumError').hidden = true;
+  const t = trip;
+  const payload = {
+    uid: me.uid, groupId: t.groupId, groupName: t.groupName, groupOwnerId: t.groupOwnerId,
+    vehicleId: t.vehicleId, vehicleLabel: t.vehicleLabel, driverName: t.driverName, mode: t.mode,
+    startedAt: t.startedAt, endedAt: t.endedAt, durationS: t.durationS, distanceM: t.distanceM,
+    maxKmh: t.maxKmh, avgKmh: t.avgKmh, speedWarn: t.speedWarn, speedMax: t.speedMax,
+    overWarnS: t.overWarnS, overMaxS: t.overMaxS, overMaxCount: t.overMaxCount, gapS: t.gapS,
+    gpsPoints: t.gpsPoints, events: t.events, path: t.path,
+    note: $('sumNote').value.trim().slice(0, 200), createdAt: Date.now()
+  };
+  try {
+    await withTimeout(setDoc(doc(collection(db, 'siaga_trips')), payload), 20000);
+    localStorage.removeItem(DRAFT_KEY);
+    toast('Perjalanan tersimpan di riwayat kelompok.');
+    resetToSetup();
+  } catch (err) {
+    console.error('[siaga] gagal menyimpan perjalanan:', err);
+    const msg = err.code === 'permission-denied'
+      ? 'Ditolak server: pastikan SIM Anda terverifikasi, kelompok aktif, dan kendaraan masih aktif.'
+      : err.message || 'Gagal menyimpan. Data aman di perangkat, coba lagi.';
+    $('sumError').textContent = msg; $('sumError').hidden = false;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Simpan perjalanan';
+  }
+}
+
+/* ---------- draft (pemulihan jika browser tertutup) ---------- */
+function persist() {
+  if (!trip || !me) return;
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...trip, uid: me.uid, savedAt: Date.now() })); } catch (e) { /* abaikan */ }
+}
+function readDraft() {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && d.uid === me.uid ? d : null; } catch (e) { return null; }
+}
+function checkDraft() {
+  const d = readDraft();
+  if (!d || (trip && !trip.endedAt)) { $('draftBanner').hidden = true; return; }
+  $('draftInfo').textContent = ` ${d.groupName} · ${d.vehicleLabel} · ${fmtDate(d.startedAt)}`;
+  $('draftBanner').hidden = false;
+}
+function reviewDraft() {
+  const d = readDraft();
+  if (!d) return;
+  if (!d.endedAt) d.endedAt = d.savedAt || Date.now();
+  trip = finalize(d);
+  $('draftBanner').hidden = true;
+  showSummary(trip);
+}
+
+/* ---------- riwayat ---------- */
+function mapsLink(path) {
+  const pts = Array.isArray(path) ? path : [];
+  if (pts.length < 2) return '';
+  const pick = (i) => `${pts[i].la},${pts[i].lo}`;
+  const mid = [];
+  const n = Math.min(8, pts.length - 2);
+  for (let i = 1; i <= n; i += 1) mid.push(pick(Math.round((i * (pts.length - 1)) / (n + 1))));
+  return `https://www.google.com/maps/dir/?api=1&origin=${pick(0)}&destination=${pick(pts.length - 1)}${mid.length ? `&waypoints=${mid.join('|')}` : ''}&travelmode=driving`;
+}
+async function loadHistory() {
+  const box = $('historyList');
+  box.innerHTML = '<p class="hint">Memuat…</p>';
+  try {
+    const jobs = [getDocs(query(collection(db, 'siaga_trips'), where('uid', '==', me.uid)))];
+    if (ownedGroups.length) jobs.push(getDocs(query(collection(db, 'siaga_trips'), where('groupOwnerId', '==', me.uid))));
+    const map = new Map();
+    (await Promise.all(jobs)).forEach((snap) => docs(snap).forEach((t) => map.set(t.id, t)));
+    const list = [...map.values()].sort((a, b) => b.startedAt - a.startedAt).slice(0, 60);
+    box.innerHTML = list.length ? list.map((t) => {
+      const bad = t.overMaxS > 0;
+      const link = mapsLink(t.path);
+      return `<div class="trip"><div class="trip-head"><strong>${esc(t.groupName)} · ${esc(t.vehicleLabel)}</strong>
+        <span class="badge ${bad ? 'bad' : 'ok'}">${bad ? `Melewati batas ${t.overMaxCount}x` : 'Sesuai batas'}</span></div>
+        <div class="trip-meta">${esc(fmtDate(t.startedAt))} · ${esc(t.driverName)} · ${esc(MODE_LABEL[t.mode] || t.mode)}</div>
+        <div class="trip-meta">${fmtKm(t.distanceM)} · ${fmtDur(t.durationS)} · maks ${t.maxKmh} km/jam · rata-rata ${t.avgKmh} km/jam · di atas ${t.speedMax}: ${t.overMaxS} dtk${t.gapS ? ` · GPS putus ${t.gapS} dtk` : ''}</div>
+        ${t.note ? `<div class="trip-meta">Catatan: ${esc(t.note)}</div>` : ''}
+        ${link ? `<a class="trip-meta" href="${link}" target="_blank" rel="noopener noreferrer">Lihat rute di Google Maps</a>` : ''}</div>`;
+    }).join('') : '<p class="hint">Belum ada perjalanan tersimpan.</p>';
+  } catch (err) {
+    console.error('[siaga] riwayat gagal dimuat:', err);
+    box.innerHTML = `<p class="notice bad">Riwayat gagal dimuat (${esc(err.code || 'unknown')}).</p>`;
+  }
+}
+
+/* ---------- tab kelompok & SIM ---------- */
+function renderGroupPanel() {
+  $('drvGroup').innerHTML = activeGroups.length
+    ? activeGroups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)}${g.area ? ` · ${esc(g.area)}` : ''}</option>`).join('')
+    : '<option value="">Belum ada kelompok aktif</option>';
+  const f = $('formDriver').elements;
+  if (!f.dname.value) f.dname.value = me.displayName || '';
+  $('myDrivers').innerHTML = drivers.length
+    ? drivers.map((d) => `<div class="row"><div><strong>${esc(d.groupName)}</strong><small>${esc(d.name)} · SIM ${esc(d.simClass)} · s.d. ${esc(d.simExpiry)}</small></div>${simBadge(d)}</div>`).join('')
+    : '<p class="hint">Belum ada pendaftaran.</p>';
+
+  const box = $('ownerBox');
+  if (!ownedGroups.length) { box.innerHTML = ''; return; }
+  const label = { pending: ['Menunggu persetujuan admin', ''], active: ['Aktif', 'ok'], rejected: ['Ditolak', 'bad'], suspended: ['Ditangguhkan', 'bad'] };
+  box.innerHTML = ownedGroups.map((g) => {
+    const [txt, cls] = label[g.status] || [g.status, ''];
+    const vehicles = ownerVehicles.filter((v) => v.groupId === g.id);
+    const roster = ownerDrivers.filter((d) => d.groupId === g.id);
+    const body = g.status !== 'active' ? '<p class="hint">Kendaraan bisa ditambahkan setelah kelompok aktif.</p>' : `
+      <h3 style="margin-top:14px">Kendaraan</h3>
+      ${vehicles.map((v) => `<div class="row"><div><strong>${esc(v.label)}</strong><small>${esc(v.plate)} · ${esc(v.type)}</small></div>
+        <button class="btn sm alt" type="button" data-toggle-vehicle="${esc(v.id)}" data-active="${v.active ? '1' : '0'}">${v.active ? 'Nonaktifkan' : 'Aktifkan'}</button></div>`).join('') || '<p class="hint">Belum ada kendaraan.</p>'}
+      <form data-add-vehicle="${esc(g.id)}" style="margin-top:12px">
+        <label>Nama armada<input name="label" maxlength="40" placeholder="Armada 01" required></label>
+        <label>Plat nomor<input name="plate" maxlength="12" placeholder="DA 1234 XX" required></label>
+        <label>Jenis<select name="vtype"><option value="pemadam">Mobil pemadam</option><option value="rescue">Rescue / ambulans</option><option value="pickup">Pickup / ringan</option><option value="motor">Motor</option></select></label>
+        <button class="btn sm" type="submit">Tambah kendaraan</button>
+      </form>
+      <h3 style="margin-top:14px">Pengemudi terdaftar</h3>
+      ${roster.map((d) => `<div class="row"><div><strong>${esc(d.name)}</strong><small>SIM ${esc(d.simClass)} · s.d. ${esc(d.simExpiry)}</small></div>${simBadge(d)}</div>`).join('') || '<p class="hint">Belum ada pengemudi.</p>'}`;
+    return `<div class="card"><h2>${esc(g.name)} <span class="badge ${cls}">${esc(txt)}</span></h2>
+      <p class="hint">${esc(g.area || '')} · peringatan ${g.speedWarn} / maks ${g.speedMax} km/jam</p>${body}</div>`;
+  }).join('');
+}
+
+async function submitDriver(e) {
+  e.preventDefault();
+  const f = e.target.elements;
+  const gid = f.group.value;
+  const group = activeGroups.find((g) => g.id === gid);
+  const name = f.dname.value.trim(), phone = f.dphone.value.trim(), expiry = f.simExpiry.value;
+  if (!group) return toast('Pilih kelompok.', true);
+  if (name.length < 2) return toast('Nama minimal 2 karakter.', true);
+  if (!PHONE_RE.test(phone)) return toast('Nomor HP belum valid.', true);
+  if (!expiry || expiry < todayWita()) return toast('Masa berlaku SIM sudah lewat atau belum diisi.', true);
+  const id = `${me.uid}_${gid}`;
+  const base = { name, phone, simClass: f.simClass.value, simExpiry: expiry, simStatus: 'unverified', updatedAt: Date.now() };
+  try {
+    if (drivers.some((d) => d.id === id)) await updateDoc(doc(db, 'siaga_drivers', id), base);
+    else await setDoc(doc(db, 'siaga_drivers', id), { uid: me.uid, groupId: gid, groupName: group.name, groupOwnerId: group.ownerId, ...base, createdAt: Date.now() });
+    toast('Terkirim. Tunggu verifikasi SIM oleh admin.');
+    await loadDrivers(); renderSetup(); renderGroupPanel();
+  } catch (err) {
+    console.error('[siaga] daftar pengemudi gagal:', err);
+    toast(`Gagal mendaftar (${err.code || 'unknown'}).`, true);
+  }
+}
+
+async function submitGroup(e) {
+  e.preventDefault();
+  const f = e.target.elements;
+  const name = f.gname.value.trim(), phone = f.gphone.value.trim();
+  if (name.length < 3) return toast('Nama kelompok minimal 3 karakter.', true);
+  if (!PHONE_RE.test(phone)) return toast('Nomor HP belum valid.', true);
+  const now = Date.now();
+  try {
+    await setDoc(doc(collection(db, 'siaga_groups')), {
+      name, area: f.garea.value.trim(), contactPhone: phone, ownerId: me.uid,
+      status: 'pending', speedWarn: 60, speedMax: 80, createdAt: now, updatedAt: now
+    });
+    e.target.reset();
+    toast('Kelompok diajukan. Menunggu persetujuan admin.');
+    await loadOwned(); renderGroupPanel();
+  } catch (err) {
+    console.error('[siaga] ajukan kelompok gagal:', err);
+    toast(`Gagal mengajukan (${err.code || 'unknown'}).`, true);
+  }
+}
+
+async function submitVehicle(e) {
+  const form = e.target.closest('[data-add-vehicle]');
+  if (!form) return;
+  e.preventDefault();
+  const f = form.elements;
+  const label = f.label.value.trim(), plate = f.plate.value.trim().toUpperCase();
+  if (label.length < 2 || plate.length < 3) return toast('Isi nama armada dan plat nomor.', true);
+  try {
+    await setDoc(doc(collection(db, 'siaga_vehicles')), {
+      groupId: form.dataset.addVehicle, ownerId: me.uid, label, plate, type: f.vtype.value, active: true, createdAt: Date.now()
+    });
+    toast('Kendaraan ditambahkan.');
+    await loadOwnerVehicles(); renderGroupPanel();
+  } catch (err) {
+    console.error('[siaga] tambah kendaraan gagal:', err);
+    toast(`Gagal menambah kendaraan (${err.code || 'unknown'}).`, true);
+  }
+}
+
+async function toggleVehicle(e) {
+  const btn = e.target.closest('[data-toggle-vehicle]');
+  if (!btn) return;
+  try {
+    await updateDoc(doc(db, 'siaga_vehicles', btn.dataset.toggleVehicle), { active: btn.dataset.active !== '1' });
+    await loadOwnerVehicles(); renderGroupPanel();
+  } catch (err) {
+    toast(`Gagal mengubah kendaraan (${err.code || 'unknown'}).`, true);
+  }
+}
+
+/* =====================================================================
+ * PETA & RUTE (Leaflet + OpenStreetMap, rute OSRM, cari tempat Nominatim)
+ * Catatan: tidak ada data macet real-time pada layanan gratis.
+ * ===================================================================== */
+const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
+const BJM_CENTER = [-3.3194, 114.5908];
+let map = null, routeLines = [], destMarker = null, meMarker = null;
+const nav = { dest: null, routes: [], sel: 0, steps: [], stepIdx: 1, off: 0, lastReroute: 0, follow: true, busy: false };
+
+function navInit() {
+  if (map) return;
+  if (typeof L === 'undefined') { $('mapWrap').hidden = true; return; } // Leaflet gagal dimuat: fitur lain tetap jalan
+  map = L.map('map').setView(BJM_CENTER, 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  map.on('click', (e) => { if (!trip || trip.endedAt) setDest(e.latlng.lat, e.latlng.lng, 'Pin di peta'); });
+  map.on('dragstart', () => { if (trip && !trip.endedAt) { nav.follow = false; $('btnRecenter').hidden = false; } });
+  $('btnRecenter').addEventListener('click', () => {
+    nav.follow = true; $('btnRecenter').hidden = true;
+    if (trip?.last) map.setView([trip.last.la, trip.last.lo], 17);
+  });
+  $('btnLocate').addEventListener('click', () => locateMe(false));
+  $('btnDestSearch').addEventListener('click', searchPlace);
+  $('destQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchPlace(); } });
+  $('btnRoute').addEventListener('click', findRoute);
+  $('routeChips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-route]');
+    if (b) selectRoute(Number(b.dataset.route));
+  });
+  setTimeout(() => map.invalidateSize(), 100);
+  locateMe(true); // coba otomatis saat dibuka (diam jika gagal)
+}
+
+function clearRoutes() {
+  routeLines.forEach((l) => l.remove());
+  routeLines = []; nav.routes = []; nav.steps = [];
+  $('routeBox').hidden = true;
+}
+
+function setDest(la, lo, label) {
+  if (!map) return;
+  nav.dest = { la, lo, label };
+  if (destMarker) destMarker.remove();
+  destMarker = L.marker([la, lo]).addTo(map);
+  map.panTo([la, lo]);
+  clearRoutes();
+  $('btnRoute').disabled = false;
+  $('destInfo').textContent = `Tujuan: ${label || `${la.toFixed(5)}, ${lo.toFixed(5)}`}`;
+}
+
+async function searchPlace() {
+  const q = $('destQ').value.trim();
+  const box = $('destResults');
+  if (q.length < 3) { toast('Ketik minimal 3 huruf.', true); return; }
+  box.innerHTML = '<p class="hint">Mencari…</p>';
+  try {
+    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=id&accept-language=id'
+      + '&viewbox=114.40,-3.10,114.80,-3.50&q=' + encodeURIComponent(q);
+    const res = await withTimeout(fetch(url), 12000);
+    const list = await res.json();
+    box.innerHTML = list.length
+      ? list.map((p, i) => `<button type="button" class="place" data-i="${i}">${esc(p.display_name)}</button>`).join('')
+      : '<p class="hint">Tidak ditemukan. Coba kata lain atau ketuk peta.</p>';
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-i]');
+      if (!b) return;
+      const p = list[Number(b.dataset.i)];
+      setDest(Number(p.lat), Number(p.lon), p.display_name.split(',').slice(0, 2).join(','));
+      box.innerHTML = '';
+    };
+  } catch (err) {
+    box.innerHTML = '<p class="notice bad">Pencarian gagal. Ketuk peta untuk menaruh pin.</p>';
+  }
+}
+
+function getHere() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('Perangkat tidak mendukung GPS.'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ la: p.coords.latitude, lo: p.coords.longitude, acc: p.coords.accuracy }),
+      (e) => reject(new Error(e.code === 1 ? 'Izin lokasi ditolak. Klik ikon gembok di address bar, izinkan Lokasi.' : 'Lokasi tidak ditemukan. Coba di area terbuka.')),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+function stepText(s) {
+  const m = s.maneuver || {};
+  const mods = { left: 'kiri', right: 'kanan', 'slight left': 'serong kiri', 'slight right': 'serong kanan', 'sharp left': 'tajam ke kiri', 'sharp right': 'tajam ke kanan', straight: 'lurus', uturn: 'putar balik' };
+  const mod = mods[m.modifier] || '';
+  const road = s.name ? ` ke ${s.name}` : '';
+  if (m.type === 'depart') return `Mulai${road}`;
+  if (m.type === 'arrive') return 'Tiba di tujuan';
+  if (m.type === 'roundabout' || m.type === 'rotary') return `Masuk bundaran, ambil jalan keluar ke-${m.exit || 1}${road}`;
+  if (m.modifier === 'uturn') return `Putar balik${road}`;
+  if (m.type === 'fork') return `Ambil jalur ${mod}${road}`;
+  if (m.type === 'merge') return `Gabung ${mod}${road}`;
+  if (m.type === 'new name' || m.type === 'continue' || m.modifier === 'straight') return `Lurus${road}`;
+  return mod ? `Belok ${mod}${road}` : `Lanjut${road}`;
+}
+
+async function fetchRoutes(from, to) {
+  const url = `${OSRM_URL}/${from.lo},${from.la};${to.lo},${to.la}?alternatives=true&steps=true&overview=full&geometries=geojson`;
+  const res = await withTimeout(fetch(url), 15000);
+  const data = await res.json();
+  if (data.code !== 'Ok' || !data.routes?.length) throw new Error('Rute tidak ditemukan.');
+  const routes = data.routes.map((r) => ({
+    coords: r.geometry.coordinates.map(([lo, la]) => [la, lo]),
+    dur: r.duration, dist: r.distance,
+    steps: r.legs.flatMap((l) => l.steps).map((s) => ({ la: s.maneuver.location[1], lo: s.maneuver.location[0], text: stepText(s) }))
+  }));
+  const shortest = routes.reduce((best, r, i) => (r.dist < routes[best].dist ? i : best), 0);
+  routes.forEach((r, i) => { r.label = i === 0 ? 'Tercepat' : (i === shortest && shortest !== 0 ? 'Terpendek' : `Alternatif ${i}`); });
+  return routes;
+}
+
+async function findRoute() {
+  if (!nav.dest || nav.busy) return;
+  nav.busy = true;
+  const btn = $('btnRoute');
+  btn.disabled = true; btn.textContent = 'Mencari rute…';
+  try {
+    const here = await getHere();
+    nav.routes = await fetchRoutes(here, nav.dest);
+    nav.sel = 0;
+    drawRoutes(true);
+    $('routeBox').hidden = false;
+    $('gmapsLink').href = `https://www.google.com/maps/dir/?api=1&origin=${here.la},${here.lo}&destination=${nav.dest.la},${nav.dest.lo}&travelmode=driving`;
+  } catch (err) {
+    toast(err.message || 'Rute gagal dimuat.', true);
+  } finally {
+    nav.busy = false; btn.disabled = false; btn.textContent = 'Cari rute dari lokasi saya';
+  }
+}
+
+function drawRoutes(fit) {
+  routeLines.forEach((l) => l.remove());
+  routeLines = [];
+  nav.routes.forEach((r, i) => {
+    if (i === nav.sel) return;
+    const line = L.polyline(r.coords, { color: '#8a99ab', weight: 6, opacity: 0.8 }).addTo(map);
+    line.on('click', () => { if (!trip || trip.endedAt) selectRoute(i); });
+    routeLines.push(line);
+  });
+  const sel = nav.routes[nav.sel];
+  const main = L.polyline(sel.coords, { color: '#1a73e8', weight: 8, opacity: 0.95 }).addTo(map);
+  routeLines.push(main);
+  if (fit) map.fitBounds(main.getBounds(), { padding: [30, 30] });
+  nav.steps = sel.steps; nav.stepIdx = 1;
+  $('routeChips').innerHTML = nav.routes.map((r, i) =>
+    `<button type="button" class="chip ${i === nav.sel ? 'on' : ''}" data-route="${i}">${esc(r.label)}<small>${Math.max(1, Math.round(r.dur / 60))} mnt · ${(r.dist / 1000).toFixed(1)} km</small></button>`).join('');
+}
+function selectRoute(i) { nav.sel = i; drawRoutes(false); }
+
+/* ----- saat perjalanan berjalan ----- */
+function navOnStart() {
+  if (!map) return;
+  $('mapWrap').classList.add('live'); document.body.classList.add('is-live');
+  $('mapWrap').hidden = false;
+  nav.follow = true; nav.off = 0; nav.lastReroute = Date.now();
+  nav.stepIdx = 1;
+  $('btnRecenter').hidden = true;
+  const hasRoute = nav.routes.length > 0;
+  $('navBanner').hidden = !hasRoute;
+  if (hasRoute) { $('navDist').textContent = ''; $('navText').textContent = 'Menunggu sinyal GPS…'; }
+  setTimeout(() => { map.invalidateSize(); if (hasRoute) map.fitBounds(routeLines[routeLines.length - 1].getBounds(), { padding: [30, 30] }); }, 150);
+}
+
+function navOnPos(pt) {
+  if (!map) return;
+  const ll = [pt.la, pt.lo];
+  showMe(pt.la, pt.lo, 0);
+  if (nav.follow) map.setView(ll, Math.max(map.getZoom(), 16), { animate: true });
+  const route = nav.routes[nav.sel];
+  if (!route || !nav.steps.length) return;
+
+  while (nav.stepIdx < nav.steps.length - 1 && hav(pt, nav.steps[nav.stepIdx]) < 30) nav.stepIdx += 1;
+  const step = nav.steps[nav.stepIdx];
+  const d = hav(pt, step);
+  $('navDist').textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`;
+  $('navText').textContent = step.text;
+
+  // keluar jalur? (jarak terdekat ke titik rute > 70 m selama 4 pembaruan berturut-turut)
+  let min = Infinity;
+  for (let i = 0; i < route.coords.length; i += 1) {
+    const dd = hav(pt, { la: route.coords[i][0], lo: route.coords[i][1] });
+    if (dd < min) min = dd;
+    if (min < 70) break;
+  }
+  nav.off = min > 70 ? nav.off + 1 : 0;
+  if (nav.off >= 4 && Date.now() - nav.lastReroute > 20000 && !nav.busy) reroute(pt);
+}
+
+async function reroute(pt) {
+  nav.busy = true; nav.lastReroute = Date.now();
+  $('navText').textContent = 'Keluar jalur. Menghitung ulang rute…';
+  try {
+    const routes = await fetchRoutes(pt, nav.dest);
+    nav.routes = [routes[0]]; nav.sel = 0; nav.off = 0;
+    drawRoutes(false);
+    $('routeChips').innerHTML = '';
+  } catch (err) {
+    $('navText').textContent = 'Rute baru gagal dimuat. Ikuti jalan, mencoba lagi…';
+  } finally { nav.busy = false; }
+}
+
+function navOnStop() {
+  document.body.classList.remove('is-live');
+  $('mapWrap').classList.remove('live');
+  $('navBanner').hidden = true;
+  nav.follow = false;
+}
+
+function navSetupView() {
+  if (!map) return;
+  if (meMarker) { meMarker.remove(); meMarker = null; }
+  if (accCircle) { accCircle.remove(); accCircle = null; }
+  locateMe(true);
+  $('btnRecenter').hidden = true;
+  setTimeout(() => map.invalidateSize(), 100);
+}
+
+/* ===== lokasi saya ===== */
+let accCircle = null;
+
+function showMe(la, lo, acc) {
+  if (!map) return;
+  if (!meMarker) {
+    meMarker = L.marker([la, lo], { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 }).addTo(map);
+  } else meMarker.setLatLng([la, lo]);
+  if (accCircle) { accCircle.remove(); accCircle = null; }
+  if (acc > 15) accCircle = L.circle([la, lo], { radius: acc, color: '#1a73e8', weight: 1, fillOpacity: 0.12 }).addTo(map);
+}
+
+function navWeak(c) {
+  showMe(c.latitude, c.longitude, c.accuracy);
+  if (nav.follow && map) map.setView([c.latitude, c.longitude], 15);
+}
+
+async function locateMe(silent) {
+  if (!map) return;
+  const btn = $('btnLocate'), info = $('locInfo');
+  btn.disabled = true; btn.textContent = 'Mencari…';
+  try {
+    const p = await getHere();
+    showMe(p.la, p.lo, p.acc);
+    map.setView([p.la, p.lo], p.acc > 500 ? 14 : 16);
+    const a = Math.round(p.acc);
+    info.textContent = a > 60
+      ? `Lokasi kasar (±${a} m). Perangkat ini kemungkinan tidak punya GPS. Untuk perjalanan sungguhan pakai HP.`
+      : `Lokasi ditemukan (±${a} m).`;
+  } catch (err) {
+    if (!silent) toast(err.message, true);
+    info.textContent = silent ? '' : err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Lokasi saya';
+  }
+}
