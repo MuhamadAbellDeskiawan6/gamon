@@ -114,3 +114,12 @@ body.is-live .speedbox{padding:14px 10px 10px}
 @keyframes overBlink{from{background:#e11d48}to{background:#9f1239}}
 @media(prefers-reduced-motion:reduce){.over{animation:none}.dlg-wrap,.dlg{animation:none}}
 .toast-stack{z-index:600}
+
+.place small{color:var(--mute);font-weight:400}
+.place:hover{background:#eef5fb}
+
+.fire{padding:14px;margin-bottom:12px;border:3px solid var(--ink);border-radius:16px;background:#ffe4e8;box-shadow:4px 4px 0 var(--ink)}
+.fire h3{font-size:1.1rem;margin:0 0 4px}
+.fire small{display:block;color:var(--mute)}
+#fireMap{height:260px}
+.fire-new{animation:blink .5s 6 alternate}

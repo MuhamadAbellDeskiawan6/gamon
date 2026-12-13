@@ -47,11 +47,13 @@
     <nav class="tabs" id="tabs">
       <button class="tab on" data-tab="trip" type="button">Perjalanan</button>
       <button class="tab" data-tab="history" type="button">Riwayat</button>
+      <button class="tab" data-tab="fire" type="button">Lapor Kebakaran</button>
       <button class="tab" data-tab="group" type="button">Kelompok &amp; SIM</button>
     </nav>
 
     <!-- TAB PERJALANAN -->
     <section data-panel="trip">
+      <div id="fireAlerts"></div>
       <div id="mapWrap" class="mapwrap">
         <div id="navBanner" class="navbanner" hidden><b id="navDist"></b><span><span id="navText"></span><small id="navSub"></small></span></div>
         <div class="map-holder">
@@ -120,7 +122,30 @@
     <section data-panel="history" hidden>
       <div class="card"><h2>Riwayat perjalanan</h2><div id="historyList"><p class="hint">Memuat…</p></div></div>
     </section>
-
+    <!-- TAB LAPOR KEBAKARAN -->
+    <section data-panel="fire" hidden>
+      <div class="card">
+        <h2>Lapor kebakaran</h2>
+        <p class="notice bad">Laporan palsu bisa membahayakan pengguna jalan dan ada konsekuensi hukum. Untuk keadaan darurat, <b>hubungi 113</b> terlebih dahulu. Laporan di sini hanya informasi tambahan untuk armada BPK.</p>
+        <form id="formFire">
+          <label>Alamat / patokan<input name="faddr" maxlength="120" placeholder="Mis. Jl. Kelayan A, dekat Indomaret" required></label>
+          <label>Keterangan (opsional)<textarea name="fnote" maxlength="200" rows="2" placeholder="Mis. rumah dua lantai, api besar"></textarea></label>
+          <p class="hint"><b>Titik lokasi</b> (wajib): ketuk peta, atau pakai tombol di bawah.</p>
+          <div id="fireMap" class="sg-map"></div>
+          <p class="hint" id="fireCoord">Belum ada titik dipilih.</p>
+          <div class="actions">
+            <button class="btn sm alt" id="btnFireHere" type="button">Pakai lokasi saya</button>
+          </div>
+          <div class="dest-row" style="margin-top:10px">
+            <input id="firePaste" maxlength="200" placeholder="Atau tempel link Google Maps / koordinat">
+            <button class="btn sm alt" id="btnFirePaste" type="button">Pakai</button>
+          </div>
+          <button class="btn big" type="submit" id="btnFireSend" style="margin-top:14px">Kirim laporan</button>
+        </form>
+        <div id="myFire"></div>
+      </div>
+      <div class="card"><h2>Laporan aktif</h2><div id="fireList"><p class="hint">Memuat…</p></div></div>
+    </section>
     <!-- TAB KELOMPOK -->
     <section data-panel="group" hidden>
       <div class="card">

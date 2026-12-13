@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ',
@@ -135,6 +135,7 @@ async function boot() {
   window.addEventListener('beforeunload', (e) => { if (trip && !trip.endedAt) { e.preventDefault(); e.returnValue = ''; } });
   navInit();
   shareInit();
+  fireInit();
   checkDraft();
   await refreshAll();
 }
@@ -142,6 +143,7 @@ function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   if (name === 'history') loadHistory();
+  if (name === 'fire') fireTabOpen();
   if (name === 'trip' && map) setTimeout(() => map.invalidateSize(), 50);
 }
 async function refreshAll() {
@@ -644,8 +646,14 @@ function navInit() {
     if (trip?.last) map.setView([trip.last.la, trip.last.lo], 17);
   });
   $('btnLocate').addEventListener('click', () => locateMe(false));
-  $('btnDestSearch').addEventListener('click', searchPlace);
-  $('destQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchPlace(); } });
+  $('btnDestSearch').addEventListener('click', () => searchPlace(true));
+  $('destQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchPlace(true); } });
+  $('destQ').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const v = $('destQ').value.trim();
+    if (v.length < 3) { $('destResults').innerHTML = ''; return; }
+    searchTimer = setTimeout(() => searchPlace(false), 400);
+  });
   $('btnRoute').addEventListener('click', findRoute);
   $('routeChips').addEventListener('click', (e) => {
     const b = e.target.closest('[data-route]');
@@ -673,29 +681,85 @@ function setDest(la, lo, label) {
   findRoute(); // langsung cari & gambar rute
 }
 
-async function searchPlace() {
+let searchSeq = 0, searchTimer = null;
+
+function parseMapsLink(s) {
+  if (!/^https?:\/\//i.test(s)) return null;
+  const m = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+    || s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)
+    || s.match(/[?&](?:q|query|ll|destination)=(-?\d+(?:\.\d+)?)(?:,|%2C)(-?\d+(?:\.\d+)?)/i);
+  if (!m) return null;
+  const la = Number(m[1]), lo = Number(m[2]);
+  return Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? { la, lo } : null;
+}
+
+async function searchPlace(full) {
   const q = $('destQ').value.trim();
   const box = $('destResults');
-  if (q.length < 3) { toast('Ketik minimal 3 huruf.', true); return; }
-  box.innerHTML = '<p class="hint">Mencari…</p>';
-  try {
-    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=id&accept-language=id'
-      + '&viewbox=114.40,-3.10,114.80,-3.50&q=' + encodeURIComponent(q);
-    const res = await withTimeout(fetch(url), 12000);
-    const list = await res.json();
-    box.innerHTML = list.length
-      ? list.map((p, i) => `<button type="button" class="place" data-i="${i}">${esc(p.display_name)}</button>`).join('')
-      : '<p class="hint">Tidak ditemukan. Coba kata lain atau ketuk peta.</p>';
-    box.onclick = (e) => {
-      const b = e.target.closest('[data-i]');
-      if (!b) return;
-      const p = list[Number(b.dataset.i)];
-      setDest(Number(p.lat), Number(p.lon), p.display_name.split(',').slice(0, 2).join(','));
-      box.innerHTML = '';
-    };
-  } catch (err) {
-    box.innerHTML = '<p class="notice bad">Pencarian gagal. Ketuk peta untuk menaruh pin.</p>';
+  if (!q) { box.innerHTML = ''; return; }
+
+  const link = parseMapsLink(q);
+  if (link) { setDest(link.la, link.lo, 'Titik dari link Google Maps'); box.innerHTML = ''; return; }
+  if (/^https?:\/\//i.test(q)) {
+    box.innerHTML = '<p class="notice bad">Link ini tidak berisi koordinat (kemungkinan link pendek). Buka linknya, lalu salin link panjang dari address bar.</p>';
+    return;
   }
+  if (q.length < 3) return;
+
+  const seq = ++searchSeq;
+  box.innerHTML = '<p class="hint">Mencari…</p>';
+  const c = map.getCenter();
+  const origin = { la: c.lat, lo: c.lng };
+  const enc = encodeURIComponent(q);
+
+  const photon = fetch(`https://photon.komoot.io/api/?q=${enc}&limit=8&lat=${c.lat}&lon=${c.lng}`)
+    .then((r) => r.json())
+    .then((j) => (j.features || [])
+      .filter((f) => !f.properties.countrycode || f.properties.countrycode === 'ID')
+      .map((f) => {
+        const p = f.properties;
+        const road = [p.street, p.housenumber].filter(Boolean).join(' ');
+        const sub = [road, p.district || p.locality, p.city, p.state].filter(Boolean).join(', ');
+        return { name: p.name || road || 'Tempat', sub, la: f.geometry.coordinates[1], lo: f.geometry.coordinates[0] };
+      }));
+  // Nominatim hanya saat tombol Cari / Enter (aturan pemakaian: tidak untuk autocomplete)
+  const nomi = full
+    ? fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=id&accept-language=id&viewbox=114.30,-3.00,114.90,-3.60&bounded=0&q=${enc}`)
+      .then((r) => r.json())
+      .then((arr) => arr.map((p) => {
+        const parts = String(p.display_name).split(',').map((x) => x.trim());
+        return { name: p.name || parts[0], sub: parts.slice(1, 4).join(', '), la: Number(p.lat), lo: Number(p.lon) };
+      }))
+    : Promise.resolve([]);
+
+  const [a, b] = await Promise.allSettled([withTimeout(photon, 10000), withTimeout(nomi, 12000)]);
+  if (seq !== searchSeq) return; // ada pencarian yang lebih baru
+
+  const seen = new Set();
+  const list = [...(a.value || []), ...(b.value || [])]
+    .filter((p) => Number.isFinite(p.la) && Number.isFinite(p.lo))
+    .filter((p) => { const k = `${p.la.toFixed(4)},${p.lo.toFixed(4)}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((p) => ({ ...p, d: hav(origin, p) }))
+    .sort((x, y) => x.d - y.d)
+    .slice(0, 8);
+
+  if (!list.length) {
+    box.innerHTML = `<p class="hint">Tidak ditemukan di peta kami. Data tempat kami dari OpenStreetMap, jadi sebagian toko belum ada.</p>
+      <a class="btn sm alt" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${enc}">Cari di Google Maps</a>
+      <p class="hint">Cara: cari di Google Maps, salin link panjang dari address bar, tempel di kolom ini. Atau ketuk peta untuk menaruh pin.</p>`;
+    return;
+  }
+  const dist = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
+  box.innerHTML = list.map((p, i) =>
+    `<button type="button" class="place" data-i="${i}"><b>${esc(p.name)}</b> · ${dist(p.d)}<br><small>${esc(p.sub)}</small></button>`).join('')
+    + `<p class="hint">Tidak ada tempatnya? <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${enc}">Cari di Google Maps</a>, lalu tempel link-nya di sini.</p>`;
+  box.onclick = (e) => {
+    const bt = e.target.closest('[data-i]');
+    if (!bt) return;
+    const p = list[Number(bt.dataset.i)];
+    setDest(p.la, p.lo, [p.name, p.sub.split(',')[0]].filter(Boolean).join(', '));
+    box.innerHTML = '';
+  };
 }
 
 function getHere() {
@@ -1221,4 +1285,144 @@ function ask({ title, text = '', ok = 'Ya', cancel = 'Batal', tone = 'warn', ico
     const safe = tone === 'bad' && !single ? wrap.querySelector('[data-r="0"]') : wrap.querySelector('[data-r="1"]');
     safe?.focus();
   });
+}
+
+/* ===== lapor kebakaran ===== */
+let fires = [], fireMap = null, fireMarker = null, firePt = null, fireFirst = true, fireUnsub = null;
+const KALSEL = { la: [-4.3, -1.2], lo: [114.3, 116.8] };
+const inKalsel = (la, lo) => la >= KALSEL.la[0] && la <= KALSEL.la[1] && lo >= KALSEL.lo[0] && lo <= KALSEL.lo[1];
+const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? 'baru saja' : m < 60 ? `${m} menit lalu` : `${Math.floor(m / 60)} jam lalu`; };
+
+function parsePoint(s) {
+  const link = parseMapsLink(s);
+  if (link) return link;
+  const m = s.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  return m ? { la: Number(m[1]), lo: Number(m[2]) } : null;
+}
+
+function setFirePt(la, lo) {
+  firePt = { la, lo };
+  if (!fireMap) return;
+  if (fireMarker) fireMarker.setLatLng([la, lo]); else fireMarker = L.marker([la, lo]).addTo(fireMap);
+  fireMap.setView([la, lo], Math.max(fireMap.getZoom(), 16));
+  $('fireCoord').textContent = `Titik dipilih: ${la.toFixed(5)}, ${lo.toFixed(5)}`;
+}
+
+function fireTabOpen() {
+  if (typeof L === 'undefined') return;
+  if (!fireMap) {
+    const c = map ? map.getCenter() : { lat: BJM_CENTER[0], lng: BJM_CENTER[1] };
+    fireMap = L.map('fireMap').setView([c.lat, c.lng], 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(fireMap);
+    fireMap.on('click', (e) => setFirePt(e.latlng.lat, e.latlng.lng));
+  }
+  setTimeout(() => fireMap.invalidateSize(), 60);
+}
+
+function fireInit() {
+  $('btnFireHere').addEventListener('click', async () => {
+    try { const p = await getHere(); setFirePt(p.la, p.lo); }
+    catch (err) { toast(err.message, true); }
+  });
+  $('btnFirePaste').addEventListener('click', () => {
+    const p = parsePoint($('firePaste').value.trim());
+    if (!p) { toast('Link/koordinat tidak terbaca. Pakai link panjang Google Maps atau format -3.33, 114.59.', true); return; }
+    setFirePt(p.la, p.lo); $('firePaste').value = '';
+  });
+  $('formFire').addEventListener('submit', submitFire);
+  const onClick = async (e) => {
+    const go = e.target.closest('[data-firego]');
+    const done = e.target.closest('[data-firedone]');
+    if (go) {
+      const f = fires.find((x) => x.id === go.dataset.firego);
+      if (!f) return;
+      if (trip && !trip.endedAt) { toast('Selesaikan atau akhiri perjalanan yang sedang berjalan dulu.', true); return; }
+      showTab('trip');
+      setDest(f.la, f.lo, `Kebakaran: ${f.address}`.slice(0, 80));
+      toast('Tujuan diatur ke lokasi laporan. Rute sedang dicari.');
+    }
+    if (done) {
+      if (!(await ask({ title: 'Tandai laporan selesai?', text: 'Laporan akan hilang dari daftar semua pengguna.', ok: 'Ya, selesai', cancel: 'Batal', tone: 'warn', icon: '✓' }))) return;
+      try { await updateDoc(doc(db, 'siaga_fires', me.uid), { status: 'selesai', updatedAt: Date.now() }); }
+      catch (err) { toast(`Gagal (${err.code || 'unknown'}).`, true); }
+    }
+  };
+  $('fireList').addEventListener('click', onClick);
+  $('fireAlerts').addEventListener('click', onClick);
+
+  fireUnsub = onSnapshot(query(collection(db, 'siaga_fires'), where('expiresAt', '>', Date.now())), (snap) => {
+    if (!fireFirst) {
+      snap.docChanges().forEach((ch) => {
+        const d = ch.doc.data();
+        if (ch.type !== 'removed' && d.status === 'active' && d.uid !== me.uid) {
+          toast(`Laporan kebakaran baru: ${d.address}`, true);
+          beep(700, 300);
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        }
+      });
+    }
+    fireFirst = false;
+    fires = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderFires();
+  }, (err) => {
+    console.error('[siaga] laporan kebakaran gagal dimuat:', err);
+    $('fireList').innerHTML = `<p class="notice bad">Laporan gagal dimuat (${esc(err.code || 'unknown')}).</p>`;
+  });
+  setInterval(renderFires, 60000); // sembunyikan yang kedaluwarsa & segarkan "x menit lalu"
+}
+
+function renderFires() {
+  const now = Date.now();
+  const list = fires.filter((f) => f.status === 'active' && f.expiresAt > now).sort((a, b) => b.createdAt - a.createdAt);
+  const busy = Boolean(trip && !trip.endedAt);
+  const card = (f) => `<div class="fire"><h3>🔥 ${esc(f.address)}</h3>
+    <small>${esc(ago(f.createdAt))} · pelapor: ${esc(f.reporterName)}</small>
+    ${f.note ? `<small>${esc(f.note)}</small>` : ''}
+    <div class="actions">
+      <button class="btn sm" type="button" data-firego="${esc(f.id)}" ${busy ? 'disabled' : ''}>Tuju lokasi</button>
+      <a class="btn sm alt" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${f.la},${f.lo}">Lihat di Google Maps</a>
+      ${f.uid === me?.uid ? `<button class="btn sm alt" type="button" data-firedone="1">Tandai selesai</button>` : ''}
+    </div></div>`;
+  $('fireList').innerHTML = list.length ? list.map(card).join('') : '<p class="hint">Tidak ada laporan aktif.</p>';
+  $('fireAlerts').innerHTML = list.length
+    ? `<div class="card" style="background:#fff3f5"><h2>Laporan kebakaran aktif (${list.length})</h2>${list.slice(0, 3).map(card).join('')}${list.length > 3 ? '<p class="hint">Laporan lainnya ada di tab Lapor Kebakaran.</p>' : ''}</div>`
+    : '';
+  const mine = list.find((f) => f.uid === me?.uid);
+  $('myFire').innerHTML = mine ? '<p class="hint">Anda punya laporan aktif. Laporan baru akan menimpanya (jeda minimal 2 menit).</p>' : '';
+}
+
+async function submitFire(e) {
+  e.preventDefault();
+  const f = e.target.elements;
+  const address = f.faddr.value.trim(), note = f.fnote.value.trim();
+  if (address.length < 3) return toast('Isi alamat atau patokan lokasi.', true);
+  if (!firePt) return toast('Tandai titik lokasi dulu (ketuk peta atau pakai lokasi saya).', true);
+  if (!inKalsel(firePt.la, firePt.lo)) return toast('Titik harus berada di Kalimantan Selatan.', true);
+  const ok = await ask({
+    title: 'Kirim laporan kebakaran?',
+    text: 'Pastikan kebakaran ini nyata dan titiknya benar. Laporan palsu membahayakan pengguna jalan dan ada konsekuensi hukum. Untuk keadaan darurat, hubungi 113.',
+    ok: 'Ya, kirim', cancel: 'Periksa lagi', tone: 'bad', icon: '🔥'
+  });
+  if (!ok) return;
+  const btn = $('btnFireSend');
+  btn.disabled = true; btn.textContent = 'Mengirim…';
+  const now = Date.now();
+  try {
+    await withTimeout(setDoc(doc(db, 'siaga_fires', me.uid), {
+      uid: me.uid, reporterName: String(me.displayName || me.email || 'Pengguna').slice(0, 60),
+      la: r5(firePt.la), lo: r5(firePt.lo), address: address.slice(0, 120), note: note.slice(0, 200),
+      status: 'active', createdAt: now, updatedAt: now, expiresAt: now + 10800000
+    }), 15000);
+    e.target.reset(); firePt = null;
+    if (fireMarker) { fireMarker.remove(); fireMarker = null; }
+    $('fireCoord').textContent = 'Belum ada titik dipilih.';
+    toast('Laporan terkirim ke semua pengguna.');
+  } catch (err) {
+    console.error('[siaga] kirim laporan gagal:', err);
+    toast(err.code === 'permission-denied'
+      ? 'Ditolak: tunggu 2 menit dari laporan sebelumnya, atau periksa jam perangkat Anda.'
+      : `Gagal mengirim (${err.code || err.message || 'unknown'}).`, true);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Kirim laporan';
+  }
 }
