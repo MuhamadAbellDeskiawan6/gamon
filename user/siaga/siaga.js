@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -52,16 +52,28 @@ let drivers = [], activeGroups = [], ownedGroups = [], ownerVehicles = [], owner
 const vehicleCache = {};
 let trip = null, watchId = null, tickId = null, wakeLock = null, audioCtx = null;
 
-/* ---------- auth ---------- */
+/* ---------- auth (hanya Google) ---------- */
+function gateError(msg) { $('gateMsg').textContent = msg || ''; }
+
 onAuthStateChanged(auth, async (user) => {
-  const ok = user && user.emailVerified && String(user.email || '').toLowerCase() !== ADMIN_EMAIL;
-  if (!ok) {
+  const email = String(user?.email || '').toLowerCase();
+  if (user && email === ADMIN_EMAIL) {
+    await signOut(auth).catch(() => {});
+    gateError('Email admin tidak dipakai untuk akun pengguna. Masuk dengan akun Google lain. Admin membuka /admin/siaga.html.');
+    return;
+  }
+  if (user && !user.emailVerified) {
+    await signOut(auth).catch(() => {});
+    gateError('Email akun Google ini belum terverifikasi. Gunakan akun Google lain.');
+    return;
+  }
+  if (!user) {
     me = null;
     $('app').hidden = true; $('gate').hidden = false;
     $('who').hidden = true; $('btnLogout').hidden = true;
-    $('gateMsg').textContent = user && !user.emailVerified ? 'Email akun ini belum diverifikasi.' : '';
     return;
   }
+  gateError('');
   me = user;
   $('gate').hidden = true; $('app').hidden = false;
   $('who').hidden = false; $('who').textContent = user.displayName || user.email;
@@ -69,21 +81,32 @@ onAuthStateChanged(auth, async (user) => {
   if (!booted) { booted = true; await boot(); }
 });
 
-$('formLogin').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target.elements;
-  try { await signInWithEmailAndPassword(auth, f.email.value.trim(), f.password.value); }
-  catch (err) { toast(/invalid|wrong|not-found/.test(err.code || '') ? 'Email atau password salah.' : 'Gagal masuk. Coba lagi.', true); }
-});
 $('btnGoogle').addEventListener('click', async () => {
+  const btn = $('btnGoogle');
+  gateError('');
+  btn.disabled = true; btn.textContent = 'Membuka Google…';
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     await signInWithPopup(auth, provider);
   } catch (err) {
-    if (!/popup-closed|cancelled/.test(err.code || '')) toast('Masuk dengan Google gagal.', true);
+    const code = String(err.code || '');
+    const msgs = {
+      'auth/popup-blocked': 'Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.',
+      'auth/unauthorized-domain': 'Domain ini belum diizinkan di Firebase (Authentication > Settings > Authorized domains).',
+      'auth/operation-not-allowed': 'Login Google belum diaktifkan di Firebase Console.',
+      'auth/network-request-failed': 'Koneksi gagal. Coba lagi.',
+      'auth/account-exists-with-different-credential': 'Email ini terdaftar dengan metode lain. Coba akun Google lain.'
+    };
+    if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      gateError(msgs[code] || `Masuk gagal (${code || 'unknown'}).`);
+      console.error('[siaga] login Google gagal:', err);
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = 'Masuk dengan Google';
   }
 });
+
 $('btnLogout').addEventListener('click', async () => {
   if (trip && !trip.endedAt && !(await ask({ title: 'Perjalanan masih berjalan', text: 'Jika Anda keluar sekarang, pemantauan kecepatan berhenti. Tetap keluar?', ok: 'Ya, keluar', cancel: 'Kembali', tone: 'bad', icon: '!' }))) return;
   await signOut(auth);
@@ -411,9 +434,10 @@ async function saveTrip() {
     maxKmh: t.maxKmh, avgKmh: t.avgKmh, speedWarn: t.speedWarn, speedMax: t.speedMax,
     overWarnS: t.overWarnS, overMaxS: t.overMaxS, overMaxCount: t.overMaxCount, gapS: t.gapS,
     gpsPoints: t.gpsPoints, events: t.events, path: t.path,
-    plan: Array.isArray(t.plan) ? t.plan : [], destLabel: String(t.destLabel || '').slice(0, 80),
     note: $('sumNote').value.trim().slice(0, 200), createdAt: Date.now()
   };
+  if (Array.isArray(t.plan) && t.plan.length) payload.plan = t.plan;
+  if (t.destLabel) payload.destLabel = String(t.destLabel).slice(0, 80);
   try {
     await withTimeout(setDoc(doc(collection(db, 'siaga_trips')), payload), 20000);
     localStorage.removeItem(DRAFT_KEY);

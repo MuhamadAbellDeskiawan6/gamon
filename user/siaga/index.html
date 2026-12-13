@@ -28,16 +28,12 @@
   <p class="lead">Pantau kecepatan armada BPK, pastikan pengemudi ber-SIM, dan simpan riwayat perjalanan.</p>
 
   <!-- MASUK -->
-  <section id="gate" class="card" hidden>
+    <section id="gate" class="card" hidden>
     <h2>Masuk dulu</h2>
-    <p class="hint">Pakai akun Gamon Space (email harus sudah terverifikasi). <span id="gateMsg"></span></p>
-    <form id="formLogin">
-      <label>Email<input name="email" type="email" autocomplete="email" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="btn" type="submit">Masuk</button>
-      <button class="btn alt" type="button" id="btnGoogle">Masuk dengan Google</button>
-    </form>
-    <p class="hint">Belum punya akun? <a href="../marketplace/register.html">Daftar di sini</a> (akun yang sama dipakai di semua layanan Gamon Space).</p>
+    <p class="hint">Masuk dengan akun Google Anda. Tidak perlu membuat password.</p>
+    <p class="notice bad" id="gateMsg" role="alert"></p>
+    <button class="btn big" type="button" id="btnGoogle">Masuk dengan Google</button>
+    <p class="hint">Akun baru dibuat otomatis saat pertama kali masuk.</p>
   </section>
 
   <!-- APLIKASI -->
