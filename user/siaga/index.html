@@ -57,7 +57,7 @@
     <!-- TAB PERJALANAN -->
     <section data-panel="trip">
       <div id="mapWrap" class="mapwrap">
-        <div id="navBanner" class="navbanner" hidden><b id="navDist"></b><span id="navText"></span></div>
+        <div id="navBanner" class="navbanner" hidden><b id="navDist"></b><span><span id="navText"></span><small id="navSub"></small></span></div>
         <div class="map-holder">
           <div id="map" class="sg-map"></div>
           <button id="btnRecenter" class="btn sm recenter" type="button" hidden>Pusatkan</button>
@@ -115,6 +115,7 @@
         <div class="stats" id="sumStats"></div>
         <label>Catatan (opsional)<textarea id="sumNote" maxlength="200" rows="2" placeholder="Contoh: kebakaran di Jl. Veteran"></textarea></label>
         <p class="notice bad" id="sumError" hidden></p>
+        <div class="actions"><button id="btnShare" class="btn sun" type="button" style="background:var(--sun)">Buat kartu perjalanan</button></div>
         <div class="actions"><button id="btnSave" class="btn" type="button">Simpan perjalanan</button><button id="btnDiscard" class="btn alt" type="button">Buang</button></div>
       </div>
     </section>
@@ -158,6 +159,24 @@
   </section>
 </main>
 
+<div id="shareModal" class="overlay" hidden>
+  <div class="sheet">
+    <canvas id="shareCanvas" width="1080" height="1350"></canvas>
+    <div class="actions">
+      <button class="btn sm alt" id="btnShCam" type="button">Foto kamera</button>
+      <button class="btn sm alt" id="btnShGal" type="button">Dari galeri</button>
+      <button class="btn sm alt" id="btnShNone" type="button">Tanpa foto</button>
+    </div>
+    <div class="actions">
+      <button class="btn sm" id="btnShDl" type="button">Unduh gambar</button>
+      <button class="btn sm" id="btnShShare" type="button">Bagikan</button>
+      <button class="btn sm alt" id="btnShClose" type="button">Tutup</button>
+    </div>
+    <input id="fileCam" type="file" accept="image/*" capture="environment" hidden>
+    <input id="fileGal" type="file" accept="image/*" hidden>
+    <p class="hint">Foto hanya diproses di perangkat Anda, tidak diunggah. Rute asli terlihat di gambar, jadi hati-hati saat membagikan. Di laptop, "Foto kamera" membuka pemilih file.</p>
+  </div>
+</div>
 <div class="toast-stack" id="toasts"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="siaga.js"></script>

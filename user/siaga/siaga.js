@@ -107,6 +107,7 @@ async function boot() {
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('beforeunload', (e) => { if (trip && !trip.endedAt) { e.preventDefault(); e.returnValue = ''; } });
   navInit();
+  shareInit();
   checkDraft();
   await refreshAll();
 }
@@ -294,7 +295,7 @@ function onPos(p) {
     if (trip.path.length >= 300) { trip.path = trip.path.filter((_, i) => i % 2 === 0); trip.sampleEvery *= 2; }
   }
   trip.last = pt;
-  navOnPos(pt);
+  navOnPos(pt, c.heading);
   alertIfNeeded(kmh, now);
   paint();
 }
@@ -444,15 +445,17 @@ function mapsLink(path) {
   for (let i = 1; i <= n; i += 1) mid.push(pick(Math.round((i * (pts.length - 1)) / (n + 1))));
   return `https://www.google.com/maps/dir/?api=1&origin=${pick(0)}&destination=${pick(pts.length - 1)}${mid.length ? `&waypoints=${mid.join('|')}` : ''}&travelmode=driving`;
 }
+let historyMap = new Map();
 async function loadHistory() {
   const box = $('historyList');
   box.innerHTML = '<p class="hint">Memuat…</p>';
   try {
     const jobs = [getDocs(query(collection(db, 'siaga_trips'), where('uid', '==', me.uid)))];
     if (ownedGroups.length) jobs.push(getDocs(query(collection(db, 'siaga_trips'), where('groupOwnerId', '==', me.uid))));
-    const map = new Map();
-    (await Promise.all(jobs)).forEach((snap) => docs(snap).forEach((t) => map.set(t.id, t)));
-    const list = [...map.values()].sort((a, b) => b.startedAt - a.startedAt).slice(0, 60);
+    const map2 = new Map();
+    (await Promise.all(jobs)).forEach((snap) => docs(snap).forEach((t) => map2.set(t.id, t)));
+    const list = [...map2.values()].sort((a, b) => b.startedAt - a.startedAt).slice(0, 60);
+    historyMap = new Map(list.map((t) => [t.id, t]));
     box.innerHTML = list.length ? list.map((t) => {
       const bad = t.overMaxS > 0;
       const link = mapsLink(t.path);
@@ -461,14 +464,14 @@ async function loadHistory() {
         <div class="trip-meta">${esc(fmtDate(t.startedAt))} · ${esc(t.driverName)} · ${esc(MODE_LABEL[t.mode] || t.mode)}</div>
         <div class="trip-meta">${fmtKm(t.distanceM)} · ${fmtDur(t.durationS)} · maks ${t.maxKmh} km/jam · rata-rata ${t.avgKmh} km/jam · di atas ${t.speedMax}: ${t.overMaxS} dtk${t.gapS ? ` · GPS putus ${t.gapS} dtk` : ''}</div>
         ${t.note ? `<div class="trip-meta">Catatan: ${esc(t.note)}</div>` : ''}
-        ${link ? `<a class="trip-meta" href="${link}" target="_blank" rel="noopener noreferrer">Lihat rute di Google Maps</a>` : ''}</div>`;
+        <div class="actions">${link ? `<a class="btn sm alt" href="${link}" target="_blank" rel="noopener noreferrer">Rute di Google Maps</a>` : ''}
+        <button class="btn sm" type="button" data-share="${esc(t.id)}">Kartu perjalanan</button></div></div>`;
     }).join('') : '<p class="hint">Belum ada perjalanan tersimpan.</p>';
   } catch (err) {
     console.error('[siaga] riwayat gagal dimuat:', err);
     box.innerHTML = `<p class="notice bad">Riwayat gagal dimuat (${esc(err.code || 'unknown')}).</p>`;
   }
 }
-
 /* ---------- tab kelompok & SIM ---------- */
 function renderGroupPanel() {
   $('drvGroup').innerHTML = activeGroups.length
@@ -732,39 +735,68 @@ function selectRoute(i) { nav.sel = i; drawRoutes(false); }
 /* ----- saat perjalanan berjalan ----- */
 function navOnStart() {
   if (!map) return;
-  $('mapWrap').classList.add('live'); document.body.classList.add('is-live');
   $('mapWrap').hidden = false;
+  $('mapWrap').classList.add('live'); document.body.classList.add('is-live');
   nav.follow = true; nav.off = 0; nav.lastReroute = Date.now();
-  nav.stepIdx = 1;
-  $('btnRecenter').hidden = true;
+  nav.stepIdx = 1; nav.idx = 0; nav.prev = null; nav.hd = null;
+  $('btnRecenter').hidden = true; $('btnLocate').hidden = true;
   const hasRoute = nav.routes.length > 0;
+  liveRoute();
+  if (live.trail) { live.trail.remove(); live.trail = null; }
+  if (!hasRoute) live.trail = L.polyline([], { color: '#ff5c7a', weight: 5, opacity: 0.9 }).addTo(map);
   $('navBanner').hidden = !hasRoute;
-  if (hasRoute) { $('navDist').textContent = ''; $('navText').textContent = 'Menunggu sinyal GPS…'; }
-  setTimeout(() => { map.invalidateSize(); if (hasRoute) map.fitBounds(routeLines[routeLines.length - 1].getBounds(), { padding: [30, 30] }); }, 150);
+  if (hasRoute) { $('navDist').textContent = ''; $('navText').textContent = 'Menunggu sinyal GPS…'; $('navSub').textContent = ''; }
+  setTimeout(() => { map.invalidateSize(); if (live.rest) map.fitBounds(live.rest.getBounds(), { padding: [30, 30] }); }, 150);
 }
 
-function navOnPos(pt) {
+function navOnPos(pt, heading) {
   if (!map) return;
   const ll = [pt.la, pt.lo];
-  showMe(pt.la, pt.lo, 0);
-  if (nav.follow) map.setView(ll, Math.max(map.getZoom(), 16), { animate: true });
-  const route = nav.routes[nav.sel];
-  if (!route || !nav.steps.length) return;
-
-  while (nav.stepIdx < nav.steps.length - 1 && hav(pt, nav.steps[nav.stepIdx]) < 30) nav.stepIdx += 1;
-  const step = nav.steps[nav.stepIdx];
-  const d = hav(pt, step);
-  $('navDist').textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`;
-  $('navText').textContent = step.text;
-
-  // keluar jalur? (jarak terdekat ke titik rute > 70 m selama 4 pembaruan berturut-turut)
-  let min = Infinity;
-  for (let i = 0; i < route.coords.length; i += 1) {
-    const dd = hav(pt, { la: route.coords[i][0], lo: route.coords[i][1] });
-    if (dd < min) min = dd;
-    if (min < 70) break;
+  let hd = Number.isFinite(heading) ? heading : null;
+  if (hd === null && nav.prev && hav(nav.prev, pt) > 3) hd = bearing(nav.prev, pt);
+  if (hd !== null) nav.hd = hd;
+  nav.prev = pt;
+  showMe(pt.la, pt.lo, 0, nav.hd ?? null);
+  if (live.trail) live.trail.addLatLng(ll);
+  if (nav.follow) {
+    const k = trip ? trip.lastKmh : 0;
+    map.setView(ll, k > 50 ? 15 : k > 25 ? 16 : 17, { animate: true });
   }
-  nav.off = min > 70 ? nav.off + 1 : 0;
+
+  const route = nav.routes[nav.sel];
+  if (!route || !live.rest) return;
+  ensureCum(route);
+
+  // posisi terdekat pada rute (cari ke depan dulu, baru seluruh rute jika jauh)
+  let best = nav.idx, bd = Infinity;
+  const scan = (from, to) => {
+    for (let i = from; i <= to; i += 1) {
+      const d = hav(pt, { la: route.coords[i][0], lo: route.coords[i][1] });
+      if (d < bd) { bd = d; best = i; }
+    }
+  };
+  scan(nav.idx, Math.min(route.coords.length - 1, nav.idx + 80));
+  if (bd > 70) scan(0, route.coords.length - 1);
+  if (bd <= 70) nav.idx = best;
+  live.done.setLatLngs(route.coords.slice(0, nav.idx + 1));
+  live.rest.setLatLngs([ll, ...route.coords.slice(nav.idx + 1)]);
+
+  // banner belokan
+  if (nav.steps.length) {
+    while (nav.stepIdx < nav.steps.length - 1 && hav(pt, nav.steps[nav.stepIdx]) < 30) nav.stepIdx += 1;
+    const step = nav.steps[nav.stepIdx];
+    const d = hav(pt, step);
+    $('navDist').textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`;
+    $('navText').textContent = step.text;
+  }
+  const total = route.cum[route.cum.length - 1] || 1;
+  const remain = Math.max(0, total - route.cum[nav.idx]);
+  const etaS = route.dur * (remain / total);
+  const arrive = new Date(Date.now() + etaS * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  $('navSub').textContent = `Sisa ${remain >= 1000 ? `${(remain / 1000).toFixed(1)} km` : `${Math.round(remain)} m`} · tiba ±${arrive} (tanpa macet)`;
+
+  // keluar jalur?
+  nav.off = bd > 70 ? nav.off + 1 : 0;
   if (nav.off >= 4 && Date.now() - nav.lastReroute > 20000 && !nav.busy) reroute(pt);
 }
 
@@ -774,7 +806,7 @@ async function reroute(pt) {
   try {
     const routes = await fetchRoutes(pt, nav.dest);
     nav.routes = [routes[0]]; nav.sel = 0; nav.off = 0;
-    drawRoutes(false);
+    liveRoute();
     $('routeChips').innerHTML = '';
   } catch (err) {
     $('navText').textContent = 'Rute baru gagal dimuat. Ikuti jalan, mencoba lagi…';
@@ -790,21 +822,37 @@ function navOnStop() {
 
 function navSetupView() {
   if (!map) return;
+  liveClear();
+  routeLines.forEach((l) => l.remove()); routeLines = [];
   if (meMarker) { meMarker.remove(); meMarker = null; }
   if (accCircle) { accCircle.remove(); accCircle = null; }
-  locateMe(true);
-  $('btnRecenter').hidden = true;
+  if (destMarker) { destMarker.remove(); destMarker = null; }
+  nav.dest = null; nav.routes = []; nav.steps = []; nav.idx = 0;
+  $('routeBox').hidden = true; $('btnRoute').disabled = true;
+  $('destInfo').textContent = 'Atau ketuk peta untuk menaruh pin tujuan.';
+  $('btnLocate').hidden = false; $('btnRecenter').hidden = true;
   setTimeout(() => map.invalidateSize(), 100);
+  locateMe(true);
 }
 
 /* ===== lokasi saya ===== */
 let accCircle = null;
 
-function showMe(la, lo, acc) {
+function showMe(la, lo, acc, heading) {
   if (!map) return;
   if (!meMarker) {
-    meMarker = L.marker([la, lo], { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000 }).addTo(map);
+    const icon = L.divIcon({
+      className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+      html: '<div class="me-arrow nohd"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M20 2 L29 16 H11 Z" fill="#1a73e8" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="20" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/></svg></div>'
+    });
+    meMarker = L.marker([la, lo], { icon, zIndexOffset: 1000 }).addTo(map);
   } else meMarker.setLatLng([la, lo]);
+  const el = meMarker.getElement()?.querySelector('.me-arrow');
+  if (el) {
+    const has = Number.isFinite(heading);
+    el.classList.toggle('nohd', !has);
+    if (has) el.style.transform = `rotate(${Math.round(heading)}deg)`;
+  }
   if (accCircle) { accCircle.remove(); accCircle = null; }
   if (acc > 15) accCircle = L.circle([la, lo], { radius: acc, color: '#1a73e8', weight: 1, fillOpacity: 0.12 }).addTo(map);
 }
@@ -832,4 +880,175 @@ async function locateMe(silent) {
   } finally {
     btn.disabled = false; btn.textContent = 'Lokasi saya';
   }
+}
+
+/* ===== lapisan rute saat perjalanan (gaya ojol) ===== */
+const live = { casing: null, done: null, rest: null, trail: null };
+function liveClear() {
+  Object.keys(live).forEach((k) => { if (live[k]) { live[k].remove(); live[k] = null; } });
+}
+function ensureCum(r) {
+  if (r.cum) return;
+  r.cum = [0];
+  for (let i = 1; i < r.coords.length; i += 1) {
+    r.cum[i] = r.cum[i - 1] + hav({ la: r.coords[i - 1][0], lo: r.coords[i - 1][1] }, { la: r.coords[i][0], lo: r.coords[i][1] });
+  }
+}
+function liveRoute() {
+  ['casing', 'done', 'rest'].forEach((k) => { if (live[k]) { live[k].remove(); live[k] = null; } });
+  routeLines.forEach((l) => l.remove()); routeLines = [];
+  const r = nav.routes[nav.sel];
+  if (!r) return;
+  ensureCum(r);
+  live.casing = L.polyline(r.coords, { color: '#ffffff', weight: 13, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+  live.done = L.polyline([], { color: '#9aa7b5', weight: 8, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+  live.rest = L.polyline(r.coords, { color: '#1a73e8', weight: 8, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+  nav.steps = r.steps; nav.stepIdx = 1; nav.idx = 0;
+}
+function bearing(a, b) {
+  const k = Math.PI / 180;
+  const y = Math.sin((b.lo - a.lo) * k) * Math.cos(b.la * k);
+  const x = Math.cos(a.la * k) * Math.sin(b.la * k) - Math.sin(a.la * k) * Math.cos(b.la * k) * Math.cos((b.lo - a.lo) * k);
+  return (Math.atan2(y, x) / k + 360) % 360;
+}
+
+/* ===== kartu perjalanan (gaya Strava) ===== */
+let shareT = null, shareImg = null;
+
+function loadImg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Foto tidak bisa dibaca.')); };
+    img.src = url;
+  });
+}
+function shareInit() {
+  $('btnShare').addEventListener('click', () => openShare(trip));
+  $('historyList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-share]');
+    if (b) openShare(historyMap.get(b.dataset.share));
+  });
+  $('btnShClose').addEventListener('click', () => { $('shareModal').hidden = true; });
+  $('btnShCam').addEventListener('click', () => $('fileCam').click());
+  $('btnShGal').addEventListener('click', () => $('fileGal').click());
+  $('btnShNone').addEventListener('click', () => { shareImg = null; drawShareCard(shareT, null); });
+  ['fileCam', 'fileGal'].forEach((id) => $(id).addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try { shareImg = await loadImg(file); await drawShareCard(shareT, shareImg); }
+    catch (err) { toast(err.message || 'Foto gagal dibuka.', true); }
+  }));
+  $('btnShDl').addEventListener('click', () => exportCard(false));
+  $('btnShShare').addEventListener('click', () => exportCard(true));
+}
+async function openShare(t) {
+  if (!t) return;
+  shareT = t; shareImg = null;
+  $('shareModal').hidden = false;
+  await drawShareCard(t, null);
+}
+async function exportCard(share) {
+  const cv = $('shareCanvas');
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
+  if (!blob) { toast('Gambar gagal dibuat.', true); return; }
+  const name = `siaga-damkar-${new Date(shareT.startedAt).toISOString().slice(0, 10)}.jpg`;
+  const file = new File([blob], name, { type: 'image/jpeg' });
+  if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Siaga Damkar' }); return; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function projectPath(pts, box) {
+  const lat0 = pts.reduce((s, p) => s + p.la, 0) / pts.length;
+  const kx = Math.cos(lat0 * Math.PI / 180);
+  const xs = pts.map((p) => p.lo * kx), ys = pts.map((p) => -p.la);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const w = (maxX - minX) || 1e-6, h = (maxY - minY) || 1e-6;
+  const sc = Math.min(box.w / w, box.h / h);
+  const ox = box.x + (box.w - w * sc) / 2, oy = box.y + (box.h - h * sc) / 2;
+  return pts.map((p, i) => ({ x: ox + (xs[i] - minX) * sc, y: oy + (ys[i] - minY) * sc, s: p.s || 0 }));
+}
+async function drawShareCard(t, img) {
+  const cv = $('shareCanvas'), ctx = cv.getContext('2d'), W = 1080, H = 1350;
+  try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('600 32px "Inter"')]); } catch (e) { /* abaikan */ }
+  const FD = '"Bricolage Grotesque","Inter",system-ui,sans-serif', FB = '"Inter",system-ui,sans-serif';
+  ctx.clearRect(0, 0, W, H);
+  ctx.shadowColor = 'transparent';
+
+  // latar
+  if (img) {
+    const s = Math.max(W / img.width, H / img.height);
+    ctx.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
+  } else {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#12315c'); bg.addColorStop(1, '#0b2342');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  }
+  const ov = ctx.createLinearGradient(0, 0, 0, H);
+  ov.addColorStop(0, 'rgba(5,15,30,.70)'); ov.addColorStop(0.3, 'rgba(5,15,30,.12)');
+  ov.addColorStop(0.55, 'rgba(5,15,30,.18)'); ov.addColorStop(1, 'rgba(5,15,30,.90)');
+  ctx.fillStyle = ov; ctx.fillRect(0, 0, W, H);
+
+  const text = (s, x, y, font, color, align = 'left') => {
+    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 10;
+    ctx.fillText(s, x, y); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+  };
+
+  // header
+  text('SIAGA DAMKAR', 80, 110, `700 30px ${FB}`, '#ffd66b');
+  text(String(t.groupName || '').slice(0, 26), 80, 180, `800 66px ${FD}`, '#ffffff');
+  text(`${t.vehicleLabel || ''} · ${fmtDate(t.startedAt)}`, 80, 228, `500 30px ${FB}`, 'rgba(255,255,255,.88)');
+
+  // rute
+  const raw = (Array.isArray(t.path) ? t.path : []).filter((p) => Number.isFinite(p.la) && Number.isFinite(p.lo));
+  if (raw.length >= 2) {
+    const pts = projectPath(raw, { x: 110, y: 290, w: 860, h: 600 });
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 24;
+    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+    ctx.lineWidth = 13;
+    for (let i = 1; i < pts.length; i += 1) {
+      const s = pts[i].s;
+      ctx.strokeStyle = s > t.speedMax ? '#ff3b5c' : s > t.speedWarn ? '#ffd66b' : '#3ddc84';
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    }
+    const dot = (p, color) => {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 19, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
+    };
+    dot(pts[0], '#3ddc84'); dot(pts[pts.length - 1], '#ff3b5c');
+    // legenda
+    const leg = [['#3ddc84', `≤ ${t.speedWarn}`], ['#ffd66b', `> ${t.speedWarn}`], ['#ff3b5c', `> ${t.speedMax} km/jam`]];
+    let lx = 80;
+    leg.forEach(([c, label]) => {
+      ctx.fillStyle = c; ctx.fillRect(lx, 918, 26, 14);
+      text(label, lx + 36, 932, `600 24px ${FB}`, '#fff');
+      lx += 36 + ctx.measureText(label).width + 36;
+    });
+  } else {
+    text('Rute tidak tersedia (data GPS terlalu sedikit)', W / 2, 580, `600 30px ${FB}`, 'rgba(255,255,255,.8)', 'center');
+  }
+
+  // statistik
+  const km = (t.distanceM / 1000).toFixed(t.distanceM < 10000 ? 2 : 1);
+  const stat = (label, value, unit, x, y) => {
+    text(label.toUpperCase(), x, y, `600 26px ${FB}`, 'rgba(255,255,255,.78)');
+    text(value, x, y + 92, `800 96px ${FD}`, '#ffffff');
+    const w = ctx.measureText(value).width;
+    text(unit, x + w + 14, y + 92, `600 32px ${FB}`, 'rgba(255,255,255,.85)');
+  };
+  stat('Jarak', km, 'km', 80, 1000);
+  stat('Durasi', fmtDur(t.durationS), '', 580, 1000);
+  stat('Rata-rata', String(t.avgKmh), 'km/jam', 80, 1150);
+  stat('Maks', String(t.maxKmh), 'km/jam', 580, 1150);
+
+  if (t.overMaxCount > 0) text(`Melewati batas ${t.speedMax} km/jam: ${t.overMaxCount}x`, 80, 1300, `700 28px ${FB}`, '#ff8aa0');
+  text('gamonspace.my.id/user/siaga', W - 80, 1310, `600 26px ${FB}`, 'rgba(255,255,255,.7)', 'right');
 }
