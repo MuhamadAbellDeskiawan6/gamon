@@ -221,12 +221,22 @@ async function startTrip() {
   const vehicle = (vehicleCache[gid] || []).find((v) => v.id === vid);
   if (!vehicle) { toast('Pilih kendaraan.', true); return; }
 
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch (e) { audioCtx = null; }
   $('btnStart').disabled = true;
   let group = null;
   try { const snap = await getDoc(doc(db, 'siaga_groups', gid)); group = snap.exists() ? snap.data() : null; } catch (e) { group = null; }
   if (!group || group.status !== 'active') { toast('Kelompok tidak aktif. Hubungi admin.', true); $('btnStart').disabled = false; return; }
 
-  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  if (nav.dest) {
+    $('btnStart').textContent = 'Menyiapkan rute…';
+    for (let i = 0; i < 40 && nav.busy; i += 1) await new Promise((r) => setTimeout(r, 500));
+    if (!nav.routes.length) await findRoute();
+    $('btnStart').textContent = 'Mulai Perjalanan';
+    if (!nav.routes.length && !confirm('Rute ke tujuan belum berhasil dimuat. Mulai perjalanan tanpa garis rute?')) {
+      $('btnStart').disabled = false;
+      return;
+    }
+  }
   trip = {
     groupId: gid, groupName: group.name, groupOwnerId: group.ownerId,
     vehicleId: vid, vehicleLabel: vehicle.label, driverName: drv.name,
@@ -630,6 +640,7 @@ function setDest(la, lo, label) {
   clearRoutes();
   $('btnRoute').disabled = false;
   $('destInfo').textContent = `Tujuan: ${label || `${la.toFixed(5)}, ${lo.toFixed(5)}`}`;
+  findRoute(); // langsung cari & gambar rute
 }
 
 async function searchPlace() {
@@ -697,21 +708,28 @@ async function fetchRoutes(from, to) {
 }
 
 async function findRoute() {
-  if (!nav.dest || nav.busy) return;
+  if (!nav.dest) return;
+  if (nav.busy) { nav.again = true; return; } // tujuan berganti saat proses: ulangi setelah selesai
   nav.busy = true;
   const btn = $('btnRoute');
+  const dest = nav.dest;
   btn.disabled = true; btn.textContent = 'Mencari rute…';
   try {
     const here = await getHere();
-    nav.routes = await fetchRoutes(here, nav.dest);
+    const routes = await fetchRoutes(here, dest);
+    if (nav.dest !== dest) return; // tujuan sudah diganti, hasil dibuang
+    nav.routes = routes;
     nav.sel = 0;
     drawRoutes(true);
     $('routeBox').hidden = false;
-    $('gmapsLink').href = `https://www.google.com/maps/dir/?api=1&origin=${here.la},${here.lo}&destination=${nav.dest.la},${nav.dest.lo}&travelmode=driving`;
+    $('gmapsLink').href = `https://www.google.com/maps/dir/?api=1&origin=${here.la},${here.lo}&destination=${dest.la},${dest.lo}&travelmode=driving`;
   } catch (err) {
-    toast(err.message || 'Rute gagal dimuat.', true);
+    toast(err.message || 'Rute gagal dimuat. Tekan "Cari rute" untuk mencoba lagi.', true);
   } finally {
-    nav.busy = false; btn.disabled = false; btn.textContent = 'Cari rute dari lokasi saya';
+    nav.busy = false;
+    btn.disabled = !nav.dest;
+    btn.textContent = 'Cari rute dari lokasi saya';
+    if (nav.again) { nav.again = false; findRoute(); }
   }
 }
 
@@ -765,6 +783,7 @@ function navOnPos(pt, heading) {
     map.setView(ll, k > 50 ? 15 : k > 25 ? 16 : 17, { animate: true });
   }
 
+  if (nav.dest && !nav.routes.length) { ensureLiveRoute(pt); return; }
   const route = nav.routes[nav.sel];
   if (!route || !live.rest) return;
   ensureCum(route);
@@ -1101,4 +1120,25 @@ function projectMulti(sets, box) {
   const sc = Math.min(box.w / w, box.h / h);
   const ox = box.x + (box.w - w * sc) / 2, oy = box.y + (box.h - h * sc) / 2;
   return sets.map((set) => set.map((p) => ({ x: ox + (p.lo * kx - minX) * sc, y: oy + (-p.la - minY) * sc, s: p.s || 0 })));
+}
+
+/* ===== cadangan: rute belum ada saat perjalanan sudah berjalan ===== */
+async function ensureLiveRoute(pt) {
+  if (nav.busy || Date.now() - (nav.lastTry || 0) < 15000) return;
+  nav.busy = true; nav.lastTry = Date.now();
+  $('navBanner').hidden = false;
+  $('navDist').textContent = ''; $('navSub').textContent = '';
+  $('navText').textContent = 'Memuat rute ke tujuan…';
+  try {
+    const routes = await fetchRoutes(pt, nav.dest);
+    nav.routes = [routes[0]]; nav.sel = 0; nav.off = 0;
+    if (live.trail) { live.trail.remove(); live.trail = null; }
+    liveRoute();
+    if (trip) Object.assign(trip, navPlanSnapshot());
+    if (live.rest) map.fitBounds(live.rest.getBounds(), { padding: [30, 30] });
+  } catch (err) {
+    $('navText').textContent = 'Rute belum termuat, mencoba lagi…';
+  } finally {
+    nav.busy = false;
+  }
 }
