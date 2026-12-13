@@ -55,6 +55,29 @@ import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/f
 import { collection, getDocs, query, orderBy, limit, doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 let groups = [], drivers = [], trips = [];
+function dlg({ title, text = '', ok = 'OK', cancel = 'Batal', tone = 'pink', fields = [], single = false }) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'fixed inset-0 z-[100] grid place-items-center bg-slate-900/60 p-4';
+    const color = tone === 'red' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-pink-600 hover:bg-pink-700';
+    wrap.innerHTML = `<form class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" role="alertdialog" aria-modal="true">
+      <h3 class="text-lg font-bold text-slate-900">${esc(title)}</h3>
+      ${text ? `<p class="mt-2 text-sm text-slate-600">${esc(text)}</p>` : ''}
+      ${fields.map((f, i) => `<label class="mt-4 block text-sm font-semibold text-slate-700">${esc(f.label)}<input name="f${i}" type="${esc(f.type || 'text')}" value="${esc(f.value ?? '')}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>`).join('')}
+      <div class="mt-6 flex justify-end gap-2">
+        ${single ? '' : `<button type="button" data-c class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">${esc(cancel)}</button>`}
+        <button type="submit" class="rounded-lg px-4 py-2 text-sm font-semibold text-white ${color}">${esc(ok)}</button>
+      </div></form>`;
+    const form = wrap.querySelector('form');
+    const done = (v) => { document.removeEventListener('keydown', onKey, true); wrap.remove(); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(null); } };
+    form.addEventListener('submit', (e) => { e.preventDefault(); done(fields.length ? fields.map((_, i) => form.elements[`f${i}`].value) : true); });
+    wrap.querySelector('[data-c]')?.addEventListener('click', () => done(null));
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(wrap);
+    (form.querySelector('input') || form.querySelector('button[type="submit"]')).focus();
+  });
+}
 const today = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 const fmtDur = (s) => `${Math.floor(s / 60)}m ${s % 60}d`;
@@ -93,7 +116,7 @@ async function load() {
     ]);
     groups = docs(g); drivers = docs(d); trips = docs(t);
     render();
-  } catch (err) { console.error(err); alert('Data gagal dimuat: ' + (err.code || err.message)); }
+  } catch (err) { console.error(err); dlg({ title: 'Data gagal dimuat', text: String(err.code || err.message), ok: 'Mengerti', tone: 'red', single: true }); }
 }
 
 function render() {
@@ -156,26 +179,48 @@ function renderTrips() {
 async function onGroupAction(e) {
   const btn = e.target.closest('[data-g]'); if (!btn) return;
   const g = groups.find((x) => x.id === btn.dataset.g);
+  const act = btn.dataset.act;
   try {
-    if (btn.dataset.act === 'limits') {
-      const warn = Number(prompt('Batas PERINGATAN (km/jam):', g.speedWarn));
-      const max = Number(prompt('Batas MAKSIMAL (km/jam):', g.speedMax));
-      if (!Number.isInteger(warn) || !Number.isInteger(max) || warn < 10 || max <= warn || max > 150) return alert('Angka tidak valid (warn >= 10, max > warn, max <= 150).');
+    if (act === 'limits') {
+      const v = await dlg({
+        title: `Atur batas kecepatan: ${g.name}`,
+        text: 'Batas peringatan minimal 10 dan harus lebih kecil dari batas maksimal (maksimal 150 km/jam).',
+        ok: 'Simpan',
+        fields: [{ label: 'Batas PERINGATAN (km/jam)', type: 'number', value: g.speedWarn }, { label: 'Batas MAKSIMAL (km/jam)', type: 'number', value: g.speedMax }]
+      });
+      if (!v) return;
+      const warn = Number(v[0]), max = Number(v[1]);
+      if (!Number.isInteger(warn) || !Number.isInteger(max) || warn < 10 || max <= warn || max > 150) {
+        await dlg({ title: 'Angka tidak valid', text: 'Peringatan ≥ 10, maksimal harus lebih besar dari peringatan, dan ≤ 150.', ok: 'Mengerti', tone: 'red', single: true });
+        return;
+      }
       await updateDoc(doc(db, 'siaga_groups', g.id), { speedWarn: warn, speedMax: max, updatedAt: Date.now() });
     } else {
-      await updateDoc(doc(db, 'siaga_groups', g.id), { status: btn.dataset.act, updatedAt: Date.now() });
+      if (act === 'suspended' || act === 'rejected') {
+        const okk = await dlg({ title: act === 'rejected' ? `Tolak ${g.name}?` : `Tangguhkan ${g.name}?`, text: act === 'rejected' ? 'Pengajuan kelompok ini ditolak.' : 'Pengemudi kelompok ini tidak bisa menyimpan perjalanan baru.', ok: act === 'rejected' ? 'Ya, tolak' : 'Ya, tangguhkan', tone: 'red' });
+        if (!okk) return;
+      }
+      await updateDoc(doc(db, 'siaga_groups', g.id), { status: act, updatedAt: Date.now() });
     }
     await load();
-  } catch (err) { alert('Gagal: ' + (err.code || err.message)); }
+  } catch (err) { dlg({ title: 'Gagal menyimpan', text: String(err.code || err.message), ok: 'Mengerti', tone: 'red', single: true }); }
 }
+
 async function onDriverAction(e) {
   const btn = e.target.closest('[data-d]'); if (!btn) return;
   const d = drivers.find((x) => x.id === btn.dataset.d);
-  if (btn.dataset.act === 'verified' && !confirm(`Anda sudah melihat SIM asli ${d.name} (golongan ${d.simClass}, berlaku s.d. ${d.simExpiry})?`)) return;
+  const act = btn.dataset.act;
+  if (act === 'verified') {
+    const okk = await dlg({ title: `Verifikasi SIM ${d.name}?`, text: `Pastikan Anda sudah melihat SIM asli: golongan ${d.simClass}, berlaku sampai ${d.simExpiry}, dan nama cocok.`, ok: 'Ya, SIM valid' });
+    if (!okk) return;
+  } else if (act === 'rejected') {
+    const okk = await dlg({ title: `Tolak SIM ${d.name}?`, text: 'Pengemudi tidak bisa memulai perjalanan sampai memperbarui data SIM.', ok: 'Ya, tolak', tone: 'red' });
+    if (!okk) return;
+  }
   try {
-    await updateDoc(doc(db, 'siaga_drivers', d.id), { simStatus: btn.dataset.act, verifiedAt: btn.dataset.act === 'verified' ? Date.now() : 0, updatedAt: Date.now() });
+    await updateDoc(doc(db, 'siaga_drivers', d.id), { simStatus: act, verifiedAt: act === 'verified' ? Date.now() : 0, updatedAt: Date.now() });
     await load();
-  } catch (err) { alert('Gagal: ' + (err.code || err.message)); }
+  } catch (err) { dlg({ title: 'Gagal menyimpan', text: String(err.code || err.message), ok: 'Mengerti', tone: 'red', single: true }); }
 }
 
 function exportCsv() {

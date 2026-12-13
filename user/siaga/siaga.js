@@ -85,7 +85,7 @@ $('btnGoogle').addEventListener('click', async () => {
   }
 });
 $('btnLogout').addEventListener('click', async () => {
-  if (trip && !trip.endedAt && !confirm('Perjalanan sedang berjalan. Tetap keluar?')) return;
+  if (trip && !trip.endedAt && !(await ask({ title: 'Perjalanan masih berjalan', text: 'Jika Anda keluar sekarang, pemantauan kecepatan berhenti. Tetap keluar?', ok: 'Ya, keluar', cancel: 'Kembali', tone: 'bad', icon: '!' }))) return;
   await signOut(auth);
   location.reload();
 });
@@ -95,9 +95,13 @@ async function boot() {
   document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
   $('selGroup').addEventListener('change', onGroupChange);
   $('btnStart').addEventListener('click', startTrip);
-  $('btnStop').addEventListener('click', () => { if (confirm('Akhiri perjalanan sekarang?')) stopTrip(); });
+  $('btnStop').addEventListener('click', async () => {
+    if (await ask({ title: 'Akhiri perjalanan?', text: 'Pemantauan berhenti dan ringkasan perjalanan akan ditampilkan.', ok: 'Ya, akhiri', cancel: 'Lanjutkan', tone: 'bad', icon: '■' })) stopTrip();
+  });
   $('btnSave').addEventListener('click', saveTrip);
-  $('btnDiscard').addEventListener('click', () => { if (confirm('Buang data perjalanan ini?')) { localStorage.removeItem(DRAFT_KEY); resetToSetup(); } });
+  $('btnDiscard').addEventListener('click', async () => {
+    if (await ask({ title: 'Buang perjalanan ini?', text: 'Data perjalanan tidak disimpan dan tidak bisa dikembalikan.', ok: 'Ya, buang', cancel: 'Batal', tone: 'bad', icon: '🗑' })) { localStorage.removeItem(DRAFT_KEY); resetToSetup(); }
+  });
   $('btnDraftReview').addEventListener('click', reviewDraft);
   $('btnDraftDrop').addEventListener('click', () => { localStorage.removeItem(DRAFT_KEY); $('draftBanner').hidden = true; });
   $('formDriver').addEventListener('submit', submitDriver);
@@ -232,7 +236,7 @@ async function startTrip() {
     for (let i = 0; i < 40 && nav.busy; i += 1) await new Promise((r) => setTimeout(r, 500));
     if (!nav.routes.length) await findRoute();
     $('btnStart').textContent = 'Mulai Perjalanan';
-    if (!nav.routes.length && !confirm('Rute ke tujuan belum berhasil dimuat. Mulai perjalanan tanpa garis rute?')) {
+    if (!nav.routes.length && !(await ask({ title: 'Rute belum termuat', text: 'Rute ke tujuan belum berhasil dimuat. Mulai perjalanan tanpa garis rute? Rute akan dicoba lagi otomatis.', ok: 'Mulai saja', cancel: 'Tunggu', tone: 'warn', icon: '?' }))) {
       $('btnStart').disabled = false;
       return;
     }
@@ -327,6 +331,7 @@ function paint() {
   $('speedBox').dataset.level = String(level);
   $('spd').textContent = String(Math.round(kmh));
   const stale = trip.lastFix && Date.now() - trip.lastFix > 10000;
+  overAlert(kmh, Boolean(stale));
   $('spdState').textContent = !trip.gpsPoints ? 'Menunggu sinyal GPS…'
     : stale ? 'Sinyal GPS terhenti, periksa lokasi/layar…'
     : level === 2 ? 'MELEBIHI BATAS. PELANKAN SEKARANG!'
@@ -341,6 +346,7 @@ let tickCount = 0;
 function tick() { paint(); tickCount += 1; if (tickCount % 5 === 0) persist(); }
 
 function cleanupWatch() {
+  hideOver();
   navOnStop();
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
@@ -1141,4 +1147,54 @@ async function ensureLiveRoute(pt) {
   } finally {
     nav.busy = false;
   }
+}
+
+/* ===== popup peringatan layar penuh ===== */
+const OVER_AT_WARN = false; // ubah ke true jika popup juga diinginkan saat melewati batas PERINGATAN (bukan hanya batas maksimal)
+let overOn = false;
+function showOver() { overOn = true; $('overAlert').hidden = false; }
+function hideOver() { overOn = false; $('overAlert').hidden = true; }
+function overAlert(kmh, stale) {
+  if (!trip || trip.endedAt || stale) { if (overOn) hideOver(); return; }
+  const lim = OVER_AT_WARN ? trip.speedWarn : trip.speedMax;
+  if (!overOn && kmh > lim) showOver();
+  else if (overOn && kmh <= lim - 3) { hideOver(); return; } // hilang otomatis setelah turun 3 km/jam di bawah batas
+  if (!overOn) return;
+  $('overSpd').textContent = String(Math.round(kmh));
+  $('overLimit').textContent = `Batas ${lim} km/jam`;
+  $('overBy').textContent = `+${Math.max(0, Math.round(kmh - lim))} km/jam di atas batas`;
+}
+
+/* ===== dialog kustom (pengganti confirm/alert bawaan browser) ===== */
+function ask({ title, text = '', ok = 'Ya', cancel = 'Batal', tone = 'warn', icon = '?', single = false }) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'dlg-wrap';
+    wrap.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" data-tone="${esc(tone)}">
+      <div class="dlg-ico" aria-hidden="true">${esc(icon)}</div>
+      <h3 id="dlgT">${esc(title)}</h3>
+      ${text ? `<p>${esc(text)}</p>` : ''}
+      <div class="dlg-act">
+        ${single ? '' : `<button type="button" class="btn alt" data-r="0">${esc(cancel)}</button>`}
+        <button type="button" class="btn ${tone === 'bad' ? 'danger' : ''}" data-r="1">${esc(ok)}</button>
+      </div></div>`;
+    const prev = document.activeElement;
+    const done = (v) => {
+      document.removeEventListener('keydown', onKey, true);
+      wrap.remove();
+      if (prev && prev.focus) prev.focus();
+      resolve(v);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-r]');
+      if (b) done(b.dataset.r === '1');
+      else if (e.target === wrap && !single) done(false);
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(wrap);
+    // fokus ke tombol aman: "batal" untuk tindakan berisiko, "ya" untuk lainnya
+    const safe = tone === 'bad' && !single ? wrap.querySelector('[data-r="0"]') : wrap.querySelector('[data-r="1"]');
+    safe?.focus();
+  });
 }

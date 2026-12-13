@@ -88,3 +88,29 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .overlay{position:fixed;inset:0;z-index:200;background:rgba(11,35,66,.72);display:grid;place-items:center;padding:12px;overflow:auto}
 .sheet{width:min(440px,100%);max-height:96vh;overflow:auto;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:12px}
 .sheet canvas{width:100%;height:auto;border-radius:12px;display:block;background:#0b2342}
+
+/* ===== dialog kustom ===== */
+.dlg-wrap{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:16px;background:rgba(11,35,66,.72);animation:dlgFade .15s ease-out}
+.dlg{width:min(380px,100%);padding:24px 22px 20px;border:3px solid var(--ink);border-radius:24px;background:#fff;box-shadow:7px 7px 0 var(--ink);text-align:center;animation:dlgPop .2s ease-out}
+.dlg-ico{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 12px;border:3px solid var(--ink);border-radius:50%;background:var(--sun);font:800 1.8rem var(--f-d)}
+.dlg[data-tone="bad"] .dlg-ico{background:var(--coral)}
+.dlg[data-tone="ok"] .dlg-ico{background:var(--ok)}
+.dlg h3{font-size:1.45rem;margin:0 0 6px}
+.dlg p{margin:0;color:var(--mute);line-height:1.5}
+.dlg-act{display:flex;gap:10px;margin-top:20px}
+.dlg-act .btn{flex:1;padding:13px 10px}
+@keyframes dlgFade{from{opacity:0}to{opacity:1}}
+@keyframes dlgPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+
+/* ===== peringatan layar penuh ===== */
+.over{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));background:#e11d48;color:#fff;text-align:center;pointer-events:none;animation:overBlink .45s infinite alternate}
+.over-tag{padding:6px 18px;border:3px solid #fff;border-radius:999px;font:800 1rem var(--f-d);letter-spacing:.14em}
+.over-ico{font-size:3.6rem;line-height:1;margin:10px 0 0}
+.over-spd{font:800 clamp(8rem,48vw,17rem) var(--f-d);line-height:.9;text-shadow:0 6px 0 rgba(0,0,0,.25)}
+.over-unit{font:800 1.4rem var(--f-d);letter-spacing:.12em;text-transform:uppercase}
+.over-title{margin-top:18px;font:800 clamp(1.9rem,9vw,3.2rem) var(--f-d);line-height:1.05}
+.over-sub{margin-top:10px;font-weight:700;font-size:1.1rem;opacity:.95}
+.over-sub span{display:block;margin-top:4px}
+@keyframes overBlink{from{background:#e11d48}to{background:#9f1239}}
+@media(prefers-reduced-motion:reduce){.over{animation:none}.dlg-wrap,.dlg{animation:none}}
+.toast-stack{z-index:600}
