@@ -236,6 +236,7 @@ async function startTrip() {
     events: [], path: [], last: null, lastKmh: 0, overMax: false, lastSample: 0, sampleEvery: 5000, lastAlert: 0, lastFix: 0
   };
   $('setup').hidden = true; $('live').hidden = false; $('summary').hidden = true;
+  Object.assign(trip, navPlanSnapshot());
   navOnStart();
   $('limitInfo').textContent = `Peringatan di atas ${trip.speedWarn} km/jam · batas maksimal ${trip.speedMax} km/jam`;
   paint();
@@ -394,6 +395,7 @@ async function saveTrip() {
     maxKmh: t.maxKmh, avgKmh: t.avgKmh, speedWarn: t.speedWarn, speedMax: t.speedMax,
     overWarnS: t.overWarnS, overMaxS: t.overMaxS, overMaxCount: t.overMaxCount, gapS: t.gapS,
     gpsPoints: t.gpsPoints, events: t.events, path: t.path,
+    plan: Array.isArray(t.plan) ? t.plan : [], destLabel: String(t.destLabel || '').slice(0, 80),
     note: $('sumNote').value.trim().slice(0, 200), createdAt: Date.now()
   };
   try {
@@ -1006,36 +1008,59 @@ async function drawShareCard(t, img) {
   text(String(t.groupName || '').slice(0, 26), 80, 180, `800 66px ${FD}`, '#ffffff');
   text(`${t.vehicleLabel || ''} · ${fmtDate(t.startedAt)}`, 80, 228, `500 30px ${FB}`, 'rgba(255,255,255,.88)');
 
-  // rute
-  const raw = (Array.isArray(t.path) ? t.path : []).filter((p) => Number.isFinite(p.la) && Number.isFinite(p.lo));
-  if (raw.length >= 2) {
-    const pts = projectPath(raw, { x: 110, y: 290, w: 860, h: 600 });
+    // rute: rencana (biru) + jejak aktual (warna kecepatan)
+  const clean = (a) => (Array.isArray(a) ? a : []).filter((p) => Number.isFinite(p.la) && Number.isFinite(p.lo));
+  const planRaw = clean(t.plan), pathRaw = clean(t.path);
+  const sets = [planRaw, pathRaw].filter((a) => a.length >= 2);
+  if (t.destLabel) text(`Tujuan: ${String(t.destLabel).slice(0, 38)}`, 80, 268, `600 26px ${FB}`, 'rgba(255,255,255,.9)');
+  if (sets.length) {
+    const proj = projectMulti(sets, { x: 110, y: 300, w: 860, h: 590 });
+    const planPts = planRaw.length >= 2 ? proj[0] : null;
+    const pathPts = pathRaw.length >= 2 ? proj[planPts ? 1 : 0] : null;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 24;
-    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
-    ctx.lineWidth = 13;
-    for (let i = 1; i < pts.length; i += 1) {
-      const s = pts[i].s;
-      ctx.strokeStyle = s > t.speedMax ? '#ff3b5c' : s > t.speedWarn ? '#ffd66b' : '#3ddc84';
-      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    const trace = (pts) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); };
+
+    if (planPts) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 26; trace(planPts);
+      ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 16; trace(planPts);
+    }
+    if (pathPts) {
+      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = planPts ? 12 : 24; trace(pathPts);
+      ctx.lineWidth = planPts ? 7 : 13;
+      for (let i = 1; i < pathPts.length; i += 1) {
+        const s = pathPts[i].s;
+        ctx.strokeStyle = s > t.speedMax ? '#ff3b5c' : s > t.speedWarn ? '#ffd66b' : '#3ddc84';
+        ctx.beginPath(); ctx.moveTo(pathPts[i - 1].x, pathPts[i - 1].y); ctx.lineTo(pathPts[i].x, pathPts[i].y); ctx.stroke();
+      }
     }
     const dot = (p, color) => {
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 19, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
     };
-    dot(pts[0], '#3ddc84'); dot(pts[pts.length - 1], '#ff3b5c');
-    // legenda
-    const leg = [['#3ddc84', `≤ ${t.speedWarn}`], ['#ffd66b', `> ${t.speedWarn}`], ['#ff3b5c', `> ${t.speedMax} km/jam`]];
+    const flag = (p) => {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 58); ctx.stroke();
+      ctx.fillStyle = '#ff3b5c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 58); ctx.lineTo(p.x + 40, p.y - 44); ctx.lineTo(p.x, p.y - 30); ctx.closePath(); ctx.stroke(); ctx.fill();
+      dot(p, '#ff3b5c');
+    };
+    const startPt = (pathPts || planPts)[0];
+    dot(startPt, '#3ddc84');
+    if (planPts) flag(planPts[planPts.length - 1]);
+    else dot(pathPts[pathPts.length - 1], '#ff3b5c');
+
+    const leg = [];
+    if (planPts) leg.push(['#4da3ff', 'Rute tujuan']);
+    if (pathPts) leg.push(['#3ddc84', `≤ ${t.speedWarn}`], ['#ffd66b', `> ${t.speedWarn}`], ['#ff3b5c', `> ${t.speedMax}`]);
     let lx = 80;
     leg.forEach(([c, label]) => {
       ctx.fillStyle = c; ctx.fillRect(lx, 918, 26, 14);
       text(label, lx + 36, 932, `600 24px ${FB}`, '#fff');
-      lx += 36 + ctx.measureText(label).width + 36;
+      lx += 36 + ctx.measureText(label).width + 30;
     });
   } else {
     text('Rute tidak tersedia (data GPS terlalu sedikit)', W / 2, 580, `600 30px ${FB}`, 'rgba(255,255,255,.8)', 'center');
   }
-
+  
   // statistik
   const km = (t.distanceM / 1000).toFixed(t.distanceM < 10000 ? 2 : 1);
   const stat = (label, value, unit, x, y) => {
@@ -1051,4 +1076,29 @@ async function drawShareCard(t, img) {
 
   if (t.overMaxCount > 0) text(`Melewati batas ${t.speedMax} km/jam: ${t.overMaxCount}x`, 80, 1300, `700 28px ${FB}`, '#ff8aa0');
   text('gamonspace.my.id/user/siaga', W - 80, 1310, `600 26px ${FB}`, 'rgba(255,255,255,.7)', 'right');
+}
+
+/* ===== rute rencana untuk kartu ===== */
+function navPlanSnapshot() {
+  const r = nav.routes[nav.sel];
+  if (!r || !nav.dest) return { plan: [], destLabel: '' };
+  const c = r.coords;
+  const step = Math.max(1, Math.ceil(c.length / 118));
+  const plan = [];
+  for (let i = 0; i < c.length; i += step) plan.push({ la: r5(c[i][0]), lo: r5(c[i][1]) });
+  const last = c[c.length - 1];
+  plan.push({ la: r5(last[0]), lo: r5(last[1]) });
+  return { plan: plan.slice(0, 120), destLabel: String(nav.dest.label || '').slice(0, 80) };
+}
+
+function projectMulti(sets, box) {
+  const all = sets.flat();
+  const lat0 = all.reduce((s, p) => s + p.la, 0) / all.length;
+  const kx = Math.cos(lat0 * Math.PI / 180);
+  const xs = all.map((p) => p.lo * kx), ys = all.map((p) => -p.la);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const w = (maxX - minX) || 1e-6, h = (maxY - minY) || 1e-6;
+  const sc = Math.min(box.w / w, box.h / h);
+  const ox = box.x + (box.w - w * sc) / 2, oy = box.y + (box.h - h * sc) / 2;
+  return sets.map((set) => set.map((p) => ({ x: ox + (p.lo * kx - minX) * sc, y: oy + (-p.la - minY) * sc, s: p.s || 0 })));
 }
