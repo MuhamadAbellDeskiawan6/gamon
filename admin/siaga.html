@@ -15,7 +15,14 @@
   <main class="px-4 py-8 lg:px-8">
     <h2 class="text-2xl font-bold text-slate-900">Siaga Damkar</h2>
     <p class="mt-1 mb-6 text-sm text-slate-500">Setujui kelompok BPK, verifikasi SIM pengemudi, dan pantau perjalanan.</p>
-
+    <div class="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div>
+        <p class="font-bold text-slate-900">Verifikasi otomatis</p>
+        <p class="mt-1 text-xs text-slate-500">Jika aktif, pengajuan kelompok dan SIM pengemudi langsung disetujui tanpa pemeriksaan. Gunakan hanya di masa awal.</p>
+        <p id="autoState" class="mt-1 text-xs font-semibold text-slate-500">Memuat…</p>
+      </div>
+      <button id="btnAuto" type="button" class="shrink-0 rounded-full border px-5 py-2 text-sm font-semibold bg-white">-</button>
+    </div>
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-6">
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">Kelompok aktif</p><p id="sGroups" class="mt-2 text-3xl font-bold">-</p></div>
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-[11px] font-semibold uppercase text-slate-400">SIM menunggu verifikasi</p><p id="sPending" class="mt-2 text-3xl font-bold text-amber-600">-</p></div>
@@ -52,9 +59,34 @@
 <script type="module">
 import { db, auth, escapeHtml as esc, formatDate, requireAdmin } from '/admin/admin-firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { collection, getDocs, query, orderBy, limit, doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { collection, getDocs, query, orderBy, limit, doc, updateDoc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 let groups = [], drivers = [], trips = [];
+let autoVerify = false;
+function paintAuto() {
+  const b = document.getElementById('btnAuto');
+  document.getElementById('autoState').textContent = autoVerify ? 'AKTIF: pengajuan baru disetujui otomatis.' : 'Nonaktif: pengajuan menunggu persetujuan Anda.';
+  document.getElementById('autoState').className = `mt-1 text-xs font-semibold ${autoVerify ? 'text-rose-600' : 'text-slate-500'}`;
+  b.textContent = autoVerify ? 'Matikan' : 'Aktifkan';
+  b.className = `shrink-0 rounded-full border px-5 py-2 text-sm font-semibold ${autoVerify ? 'bg-pink-600 text-white' : 'bg-white'}`;
+}
+async function loadAuto() {
+  try { const s = await getDoc(doc(db, 'siaga_settings', 'main')); autoVerify = s.exists() && s.data().autoVerify === true; } catch (e) { autoVerify = false; }
+  paintAuto();
+}
+async function toggleAuto() {
+  const next = !autoVerify;
+  const okk = await dlg({
+    title: next ? 'Aktifkan verifikasi otomatis?' : 'Matikan verifikasi otomatis?',
+    text: next ? 'Semua pengajuan kelompok dan SIM baru akan langsung disetujui tanpa Anda periksa. SIM tidak lagi benar-benar diverifikasi.' : 'Pengajuan baru kembali menunggu persetujuan Anda. Yang sudah disetujui otomatis tetap aktif.',
+    ok: next ? 'Ya, aktifkan' : 'Ya, matikan', tone: next ? 'red' : 'pink'
+  });
+  if (!okk) return;
+  try {
+    await setDoc(doc(db, 'siaga_settings', 'main'), { autoVerify: next, updatedAt: Date.now() }, { merge: true });
+    autoVerify = next; paintAuto();
+  } catch (err) { dlg({ title: 'Gagal menyimpan', text: String(err.code || err.message), ok: 'Mengerti', tone: 'red', single: true }); }
+}
 function dlg({ title, text = '', ok = 'OK', cancel = 'Batal', tone = 'pink', fields = [], single = false }) {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
@@ -102,6 +134,8 @@ async function boot() {
   document.getElementById('fGroup').addEventListener('change', renderTrips);
   document.getElementById('fOver').addEventListener('change', renderTrips);
   document.getElementById('btnCsv').addEventListener('click', exportCsv);
+  document.getElementById('btnAuto').addEventListener('click', toggleAuto);
+  loadAuto();
   document.getElementById('bodyGroups').addEventListener('click', onGroupAction);
   document.getElementById('bodyDrivers').addEventListener('click', onDriverAction);
   await load();
@@ -131,7 +165,7 @@ function render() {
     return `<tr><td class="px-4 py-3 font-semibold">${esc(g.name)}<div class="text-xs font-normal text-slate-500">${esc(g.area || '')}</div></td>
       <td class="px-4 py-3">${wa ? `<a class="text-pink-600 underline" href="${wa}" target="_blank" rel="noopener">${esc(g.contactPhone)}</a>` : esc(g.contactPhone)}</td>
       <td class="px-4 py-3">${g.speedWarn} / ${g.speedMax} km/jam</td>
-      <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">${esc(g.status)}</span></td>
+      <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">${esc(g.status)}</span>${g.auto ? '<div class="text-[11px] font-semibold text-amber-700">otomatis</div>' : ''}</td>
       <td class="px-4 py-3 space-x-2 whitespace-nowrap text-xs font-semibold">
         ${g.status !== 'active' ? `<button data-g="${g.id}" data-act="active" class="text-emerald-700 underline">Setujui</button>` : ''}
         ${g.status === 'active' ? `<button data-g="${g.id}" data-act="suspended" class="text-amber-700 underline">Tangguhkan</button>` : ''}
@@ -145,7 +179,7 @@ function render() {
     return `<tr><td class="px-4 py-3 font-semibold">${esc(d.name)}<div class="text-xs font-normal">${wa ? `<a class="text-pink-600 underline" href="${wa}" target="_blank" rel="noopener">${esc(d.phone)}</a>` : esc(d.phone)}</div></td>
       <td class="px-4 py-3">${esc(d.groupName)}</td>
       <td class="px-4 py-3">${esc(d.simClass)} · s.d. ${esc(d.simExpiry)} ${expired ? '<span class="text-rose-600 font-semibold">(kedaluwarsa)</span>' : ''}</td>
-      <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">${esc(d.simStatus)}</span></td>
+      <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">${esc(d.simStatus)}</span>${d.auto ? '<div class="text-[11px] font-semibold text-amber-700">otomatis, belum diperiksa</div>' : ''}</td>
       <td class="px-4 py-3 space-x-2 whitespace-nowrap text-xs font-semibold">
         ${d.simStatus !== 'verified' ? `<button data-d="${d.id}" data-act="verified" class="text-emerald-700 underline">Verifikasi</button>` : `<button data-d="${d.id}" data-act="unverified" class="text-amber-700 underline">Cabut</button>`}
         ${d.simStatus !== 'rejected' ? `<button data-d="${d.id}" data-act="rejected" class="text-rose-700 underline">Tolak</button>` : ''}</td></tr>`;

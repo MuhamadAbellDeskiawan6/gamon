@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, onSnapshot, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ',
@@ -565,11 +565,13 @@ async function submitDriver(e) {
   if (!PHONE_RE.test(phone)) return toast('Nomor HP belum valid.', true);
   if (!expiry || expiry < todayWita()) return toast('Masa berlaku SIM sudah lewat atau belum diisi.', true);
   const id = `${me.uid}_${gid}`;
-  const base = { name, phone, simClass: f.simClass.value, simExpiry: expiry, simStatus: 'unverified', updatedAt: Date.now() };
+  const auto = await autoVerifyOn();
+  const base = { name, phone, simClass: f.simClass.value, simExpiry: expiry, simStatus: auto ? 'verified' : 'unverified', updatedAt: Date.now() };
+  if (auto) base.auto = true;
   try {
-    if (drivers.some((d) => d.id === id)) await updateDoc(doc(db, 'siaga_drivers', id), base);
+    if (drivers.some((d) => d.id === id)) await updateDoc(doc(db, 'siaga_drivers', id), auto ? base : { ...base, auto: deleteField() });
     else await setDoc(doc(db, 'siaga_drivers', id), { uid: me.uid, groupId: gid, groupName: group.name, groupOwnerId: group.ownerId, ...base, createdAt: Date.now() });
-    toast('Terkirim. Tunggu verifikasi SIM oleh admin.');
+    toast(auto ? 'Terdaftar dan otomatis terverifikasi.' : 'Terkirim. Tunggu verifikasi SIM oleh admin.');
     await loadDrivers(); renderSetup(); renderGroupPanel();
   } catch (err) {
     console.error('[siaga] daftar pengemudi gagal:', err);
@@ -584,14 +586,17 @@ async function submitGroup(e) {
   if (name.length < 3) return toast('Nama kelompok minimal 3 karakter.', true);
   if (!PHONE_RE.test(phone)) return toast('Nomor HP belum valid.', true);
   const now = Date.now();
+  const auto = await autoVerifyOn();
+  const data = {
+    name, area: f.garea.value.trim(), contactPhone: phone, ownerId: me.uid,
+    status: auto ? 'active' : 'pending', speedWarn: 60, speedMax: 80, createdAt: now, updatedAt: now
+  };
+  if (auto) data.auto = true;
   try {
-    await setDoc(doc(collection(db, 'siaga_groups')), {
-      name, area: f.garea.value.trim(), contactPhone: phone, ownerId: me.uid,
-      status: 'pending', speedWarn: 60, speedMax: 80, createdAt: now, updatedAt: now
-    });
+    await setDoc(doc(collection(db, 'siaga_groups')), data);
     e.target.reset();
-    toast('Kelompok diajukan. Menunggu persetujuan admin.');
-    await loadOwned(); renderGroupPanel();
+    toast(auto ? 'Kelompok langsung aktif (verifikasi otomatis).' : 'Kelompok diajukan. Menunggu persetujuan admin.');
+    await Promise.all([loadOwned(), loadActiveGroups()]); renderGroupPanel();
   } catch (err) {
     console.error('[siaga] ajukan kelompok gagal:', err);
     toast(`Gagal mengajukan (${err.code || 'unknown'}).`, true);
@@ -1518,3 +1523,11 @@ async function liveStop() {
   liveEnsure(fires.some((f) => f.status === 'active' && f.expiresAt > Date.now()));
 }
 window.addEventListener('pagehide', () => { if (me && liveGroup) deleteDoc(doc(db, 'siaga_live', me.uid)).catch(() => {}); });
+
+/* ===== verifikasi otomatis (diatur admin) ===== */
+async function autoVerifyOn() {
+  try {
+    const s = await getDoc(doc(db, 'siaga_settings', 'main'));
+    return s.exists() && s.data().autoVerify === true;
+  } catch (e) { return false; }
+}
