@@ -128,3 +128,5 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .unit-ico.fast{background:var(--coral)}
 .unit-tag{position:absolute;left:50%;top:36px;transform:translateX(-50%);padding:1px 6px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;font:700 .68rem var(--f-b);white-space:nowrap}
 .unit-wrap{position:relative;width:34px;height:34px}
+
+.fire small b{color:#9f1239}

@@ -1399,6 +1399,7 @@ function renderFires() {
     ? `<div class="card" style="background:#fff3f5"><h2>Laporan kebakaran aktif (${list.length})</h2>${list.slice(0, 3).map(card).join('')}${list.length > 3 ? '<p class="hint">Laporan lainnya ada di tab Lapor Kebakaran.</p>' : ''}</div>`
     : '';
       liveEnsure(list.length > 0);
+  checkEnough();
   const mine = list.find((f) => f.uid === me?.uid);
   $('myFire').innerHTML = mine ? '<p class="hint">Anda punya laporan aktif. Laporan baru akan menimpanya (jeda minimal 2 menit).</p>' : '';
 }
@@ -1446,11 +1447,16 @@ const LIVE_FRESH_MS = 45000, ONSITE_M = 150;
 
 function liveFresh() { const n = Date.now(); return liveUnits.filter((u) => n - u.updatedAt < LIVE_FRESH_MS); }
 
-function fireUnits(f) {
+const ENOUGH_UNITS = 1; // ambang "unit sudah cukup"; ubah sesuai kebutuhan
+function fireCounts(f) {
   const fresh = liveFresh();
   const onsite = fresh.filter((u) => hav({ la: u.la, lo: u.lo }, f) <= ONSITE_M).length;
   const heading = fresh.filter((u) => u.fireId === f.id && hav({ la: u.la, lo: u.lo }, f) > ONSITE_M).length;
-  return `${onsite} unit di lokasi · ${heading} unit menuju`;
+  return { onsite, heading, total: onsite + heading };
+}
+function fireUnits(f) {
+  const c = fireCounts(f);
+  return `${c.onsite} unit di lokasi · ${c.heading} unit menuju${c.total >= ENOUGH_UNITS ? ' · Unit sudah cukup' : ''}`;
 }
 
 function liveEnsure(wanted) {
@@ -1530,4 +1536,26 @@ async function autoVerifyOn() {
     const s = await getDoc(doc(db, 'siaga_settings', 'main'));
     return s.exists() && s.data().autoVerify === true;
   } catch (e) { return false; }
+}
+
+/* ===== pemberitahuan "unit sudah cukup" (hanya informasi) ===== */
+const enoughShown = new Set(JSON.parse(sessionStorage.getItem('siaga_enough') || '[]'));
+let enoughBusy = false;
+async function checkEnough() {
+  if (enoughBusy || !me) return;
+  const now = Date.now();
+  const f = fires.find((x) => x.status === 'active' && x.expiresAt > now && !enoughShown.has(x.id + ':' + x.createdAt) && fireCounts(x).total >= ENOUGH_UNITS);
+  if (!f) return;
+  enoughBusy = true;
+  enoughShown.add(f.id + ':' + f.createdAt);
+  try { sessionStorage.setItem('siaga_enough', JSON.stringify([...enoughShown])); } catch (e) { /* abaikan */ }
+  const c = fireCounts(f);
+  beep(600, 250);
+  if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+  await ask({
+    title: 'Unit sudah cukup di lokasi',
+    text: `Di ${f.address} terpantau ${c.onsite} unit di lokasi dan ${c.heading} unit menuju. Bantuan tambahan mungkin tidak diperlukan. Ini hanya informasi: Anda tetap boleh berangkat atau melanjutkan, dan konfirmasikan dengan operator BPK bila ragu.`,
+    ok: 'Mengerti', single: true, tone: 'ok', icon: '✓'
+  });
+  enoughBusy = false;
 }
