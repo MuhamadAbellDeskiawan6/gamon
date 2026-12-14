@@ -276,7 +276,8 @@ async function startTrip() {
   };
   $('setup').hidden = true; $('live').hidden = false; $('summary').hidden = true;
   Object.assign(trip, navPlanSnapshot());
-  navOnStart();
+    navOnStart();
+  liveStart();
   $('limitInfo').textContent = `Peringatan di atas ${trip.speedWarn} km/jam · batas maksimal ${trip.speedMax} km/jam`;
   paint();
   watchId = navigator.geolocation.watchPosition(onPos, onGeoError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
@@ -336,6 +337,7 @@ function onPos(p) {
   }
   trip.last = pt;
   navOnPos(pt, c.heading);
+  liveSend(pt, kmh);
   alertIfNeeded(kmh, now);
   paint();
 }
@@ -371,6 +373,7 @@ let tickCount = 0;
 function tick() { paint(); tickCount += 1; if (tickCount % 5 === 0) persist(); }
 
 function cleanupWatch() {
+  liveStop();
   hideOver();
   navOnStop();
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
@@ -671,7 +674,8 @@ function clearRoutes() {
 
 function setDest(la, lo, label) {
   if (!map) return;
-  nav.dest = { la, lo, label };
+    nav.dest = { la, lo, label };
+  nav.fireId = '';
   if (destMarker) destMarker.remove();
   destMarker = L.marker([la, lo]).addTo(map);
   map.panTo([la, lo]);
@@ -942,7 +946,7 @@ function navSetupView() {
   if (meMarker) { meMarker.remove(); meMarker = null; }
   if (accCircle) { accCircle.remove(); accCircle = null; }
   if (destMarker) { destMarker.remove(); destMarker = null; }
-  nav.dest = null; nav.routes = []; nav.steps = []; nav.idx = 0;
+  nav.dest = null; nav.fireId = ''; nav.routes = []; nav.steps = []; nav.idx = 0;
   $('routeBox').hidden = true; $('btnRoute').disabled = true;
   $('destInfo').textContent = 'Atau ketuk peta untuk menaruh pin tujuan.';
   $('btnLocate').hidden = false; $('btnRecenter').hidden = true;
@@ -1339,6 +1343,7 @@ function fireInit() {
       if (trip && !trip.endedAt) { toast('Selesaikan atau akhiri perjalanan yang sedang berjalan dulu.', true); return; }
       showTab('trip');
       setDest(f.la, f.lo, `Kebakaran: ${f.address}`.slice(0, 80));
+      nav.fireId = f.id;
       toast('Tujuan diatur ke lokasi laporan. Rute sedang dicari.');
     }
     if (done) {
@@ -1377,6 +1382,7 @@ function renderFires() {
   const busy = Boolean(trip && !trip.endedAt);
   const card = (f) => `<div class="fire"><h3>🔥 ${esc(f.address)}</h3>
     <small>${esc(ago(f.createdAt))} · pelapor: ${esc(f.reporterName)}</small>
+    <small><b>${esc(fireUnits(f))}</b></small>
     ${f.note ? `<small>${esc(f.note)}</small>` : ''}
     <div class="actions">
       <button class="btn sm" type="button" data-firego="${esc(f.id)}" ${busy ? 'disabled' : ''}>Tuju lokasi</button>
@@ -1387,6 +1393,7 @@ function renderFires() {
   $('fireAlerts').innerHTML = list.length
     ? `<div class="card" style="background:#fff3f5"><h2>Laporan kebakaran aktif (${list.length})</h2>${list.slice(0, 3).map(card).join('')}${list.length > 3 ? '<p class="hint">Laporan lainnya ada di tab Lapor Kebakaran.</p>' : ''}</div>`
     : '';
+      liveEnsure(list.length > 0);
   const mine = list.find((f) => f.uid === me?.uid);
   $('myFire').innerHTML = mine ? '<p class="hint">Anda punya laporan aktif. Laporan baru akan menimpanya (jeda minimal 2 menit).</p>' : '';
 }
@@ -1426,3 +1433,88 @@ async function submitFire(e) {
     btn.disabled = false; btn.textContent = 'Kirim laporan';
   }
 }
+
+/* ===== pantauan armada real-time ===== */
+let liveUnits = [], liveUnsub = null, liveMarkers = new Map();
+let liveLast = { t: 0, la: 0, lo: 0 }, liveGroup = null;
+const LIVE_FRESH_MS = 45000, ONSITE_M = 150;
+
+function liveFresh() { const n = Date.now(); return liveUnits.filter((u) => n - u.updatedAt < LIVE_FRESH_MS); }
+
+function fireUnits(f) {
+  const fresh = liveFresh();
+  const onsite = fresh.filter((u) => hav({ la: u.la, lo: u.lo }, f) <= ONSITE_M).length;
+  const heading = fresh.filter((u) => u.fireId === f.id && hav({ la: u.la, lo: u.lo }, f) > ONSITE_M).length;
+  return `${onsite} unit di lokasi · ${heading} unit menuju`;
+}
+
+function liveEnsure(wanted) {
+  const need = wanted || Boolean(trip && !trip.endedAt);
+  if (need && !liveUnsub) {
+    liveUnsub = onSnapshot(collection(db, 'siaga_live'), (snap) => {
+      liveUnits = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      drawUnits();
+      renderFires();
+    }, (err) => console.error('[siaga] pantauan armada gagal:', err));
+    if (!liveTimer) liveTimer = setInterval(drawUnits, 10000);
+  } else if (!need && liveUnsub) {
+    liveUnsub(); liveUnsub = null; liveUnits = [];
+    clearInterval(liveTimer); liveTimer = null;
+    drawUnits();
+  }
+}
+let liveTimer = null;
+
+function drawUnits() {
+  if (!map) return;
+  const keep = new Set();
+  liveFresh().forEach((u) => {
+    if (u.uid === me?.uid) return;
+    keep.add(u.uid);
+    const label = `${u.vehicleLabel}`.slice(0, 18);
+    const fast = u.kmh > 80;
+    const html = `<div class="unit-wrap"><div class="unit-ico${fast ? ' fast' : ''}">🚒</div><span class="unit-tag">${esc(label)}</span></div>`;
+    let m = liveMarkers.get(u.uid);
+    if (!m) {
+      m = L.marker([u.la, u.lo], { icon: L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] }), zIndexOffset: 500 }).addTo(map);
+      liveMarkers.set(u.uid, m);
+    } else {
+      m.setLatLng([u.la, u.lo]);
+      m.setIcon(L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] }));
+    }
+  });
+  for (const [id, m] of liveMarkers) if (!keep.has(id)) { m.remove(); liveMarkers.delete(id); }
+}
+
+async function liveStart() {
+  liveGroup = null;
+  try { await deleteDoc(doc(db, 'siaga_live', me.uid)); } catch (e) { /* abaikan */ }
+  liveGroup = { groupId: trip.groupId, groupName: trip.groupName, vehicleLabel: trip.vehicleLabel };
+  liveLast = { t: 0, la: 0, lo: 0 };
+  liveEnsure(true);
+}
+
+async function liveSend(pt, kmh) {
+  if (!liveGroup || !me) return;
+  const now = Date.now();
+  const moved = liveLast.t ? hav({ la: liveLast.la, lo: liveLast.lo }, pt) : 1e9;
+  if (now - liveLast.t < 8000) return;
+  if (moved < 15 && now - liveLast.t < 30000) return;
+  liveLast = { t: now, la: pt.la, lo: pt.lo };
+  try {
+    await setDoc(doc(db, 'siaga_live', me.uid), {
+      uid: me.uid, groupId: liveGroup.groupId, groupName: String(liveGroup.groupName).slice(0, 60),
+      vehicleLabel: String(liveGroup.vehicleLabel).slice(0, 40),
+      la: r5(pt.la), lo: r5(pt.lo), kmh: Math.min(250, Math.max(0, Math.round(kmh))),
+      hd: Number.isFinite(nav.hd) ? Math.round(nav.hd) : -1,
+      fireId: String(nav.fireId || '').slice(0, 40), updatedAt: now
+    });
+  } catch (err) { console.warn('[siaga] kirim posisi gagal:', err.code || err.message); }
+}
+
+async function liveStop() {
+  liveGroup = null;
+  try { if (me) await deleteDoc(doc(db, 'siaga_live', me.uid)); } catch (e) { /* abaikan */ }
+  liveEnsure(fires.some((f) => f.status === 'active' && f.expiresAt > Date.now()));
+}
+window.addEventListener('pagehide', () => { if (me && liveGroup) deleteDoc(doc(db, 'siaga_live', me.uid)).catch(() => {}); });

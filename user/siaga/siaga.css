@@ -123,3 +123,8 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .fire small{display:block;color:var(--mute)}
 #fireMap{height:260px}
 .fire-new{animation:blink .5s 6 alternate}
+
+.unit-ico{display:grid;place-items:center;width:34px;height:34px;border:2px solid var(--ink);border-radius:50%;background:#fff;font-size:18px;box-shadow:2px 2px 0 var(--ink)}
+.unit-ico.fast{background:var(--coral)}
+.unit-tag{position:absolute;left:50%;top:36px;transform:translateX(-50%);padding:1px 6px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;font:700 .68rem var(--f-b);white-space:nowrap}
+.unit-wrap{position:relative;width:34px;height:34px}
