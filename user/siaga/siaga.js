@@ -1447,7 +1447,7 @@ const LIVE_FRESH_MS = 45000, ONSITE_M = 150;
 
 function liveFresh() { const n = Date.now(); return liveUnits.filter((u) => n - u.updatedAt < LIVE_FRESH_MS); }
 
-const ENOUGH_UNITS = 1; // ambang "unit sudah cukup"; ubah sesuai kebutuhan
+const ENOUGH_UNITS = 10; // ambang "unit sudah cukup"; ubah sesuai kebutuhan
 function fireCounts(f) {
   const fresh = liveFresh();
   const onsite = fresh.filter((u) => hav({ la: u.la, lo: u.lo }, f) <= ONSITE_M).length;
