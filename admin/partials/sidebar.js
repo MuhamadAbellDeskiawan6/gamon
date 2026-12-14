@@ -45,6 +45,10 @@ menuItems.push(
         { href: '/admin/adopsi-pets.html', label: 'Hewan Adopsi', icon: 'pets', adopsiPets: true },
         { href: '/admin/adopsi-orders.html', label: 'Pengajuan Adopsi', icon: 'assignment', adopsiOrders: true }
     );
+menuItems.push(
+        { section: 'Siaga Damkar' },
+        { href: '/admin/siaga.html', label: 'Kelola Siaga Damkar', icon: 'fire_truck', siaga: true }
+    );
     
     const menuMarkup = menuItems.map((item) => {
         if (item.section) {
@@ -72,7 +76,9 @@ menuItems.push(
                                     ? '<span data-admin-orders-unread class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
                                     : item.sell
                                         ? '<span data-admin-sell-pending class="hidden rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
-                                        : '';
+                                        : item.siaga
+                                            ? '<span data-admin-siaga-pending class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+                                            : '';
         const icon = item.icon ? `<span class="material-symbols-outlined" style="font-size:20px">${item.icon}</span>` : '';
         return `<a href="${item.href}" class="${classes}"${isActive ? ' aria-current="page"' : ''}><span class="flex items-center gap-2">${icon}<span>${item.label}</span></span>${badge}</a>`;
     }).join('');
@@ -101,7 +107,8 @@ menuItems.push(
     const rentalOrdersBadge = document.querySelector('[data-admin-rental-orders]');
     const adopsiPetsBadge = document.querySelector('[data-admin-adopsi-pets]');
     const adopsiOrdersBadge = document.querySelector('[data-admin-adopsi-orders]');
-    if (chatBadge || jasaChatBadge || ordersBadge || sellBadge || rentalChatBadge || rentalOrdersBadge || adopsiPetsBadge || adopsiOrdersBadge) {
+    const siagaBadge = document.querySelector('[data-admin-siaga-pending]');
+    if (chatBadge || jasaChatBadge || ordersBadge || sellBadge || rentalChatBadge || rentalOrdersBadge || adopsiPetsBadge || adopsiOrdersBadge || siagaBadge) {
         import('/admin/admin-firebase.js').then(async ({ db, requireAdmin }) => {
             const access = await requireAdmin();
             if (!access) return;
@@ -159,6 +166,19 @@ menuItems.push(
                     adopsiOrdersBadge.textContent = pending > 99 ? '99+' : String(pending);
                     adopsiOrdersBadge.classList.toggle('hidden', pending === 0);
                 }, (error) => console.error('[adopsi orders admin] badge gagal:', error)));
+            }            if (siagaBadge) {
+                let pendingGroups = 0, pendingDrivers = 0;
+                const paintSiaga = () => {
+                    const total = pendingGroups + pendingDrivers;
+                    siagaBadge.textContent = total > 99 ? '99+' : String(total);
+                    siagaBadge.classList.toggle('hidden', total === 0);
+                };
+                unsubs.push(onSnapshot(query(collection(db, 'siaga_groups'), where('status', '==', 'pending')), (snapshot) => {
+                    pendingGroups = snapshot.size; paintSiaga();
+                }, (error) => console.error('[siaga admin] badge kelompok gagal:', error)));
+                unsubs.push(onSnapshot(query(collection(db, 'siaga_drivers'), where('simStatus', '==', 'unverified')), (snapshot) => {
+                    pendingDrivers = snapshot.size; paintSiaga();
+                }, (error) => console.error('[siaga admin] badge SIM gagal:', error)));
             }
             if (sellBadge) {
                 // Dihitung di server supaya foto (base64) tidak ikut terunduh hanya untuk badge.
