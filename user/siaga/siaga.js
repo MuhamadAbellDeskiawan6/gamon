@@ -136,6 +136,8 @@ async function boot() {
   navInit();
   shareInit();
   fireInit();
+  liveEnsure(true);
+  document.addEventListener('visibilitychange', () => liveEnsure(true));
   checkDraft();
   await refreshAll();
 }
@@ -1460,7 +1462,8 @@ function fireUnits(f) {
 }
 
 function liveEnsure(wanted) {
-  const need = wanted || Boolean(trip && !trip.endedAt);
+  // selalu aktif selama sudah login dan tab terlihat; parameter dipertahankan agar pemanggil lama tetap valid
+  const need = Boolean(me) && document.visibilityState === 'visible';
   if (need && !liveUnsub) {
     liveUnsub = onSnapshot(collection(db, 'siaga_live'), (snap) => {
       liveUnits = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -1477,9 +1480,17 @@ function liveEnsure(wanted) {
 let liveTimer = null;
 
 function drawUnits() {
+  const fresh = liveFresh();
+  const box = $('unitCount');
+  if (box) {
+    box.hidden = !liveUnsub;
+    box.textContent = fresh.length
+      ? `${fresh.length} unit aktif sekarang: ${[...new Set(fresh.map((u) => u.groupName))].slice(0, 4).join(', ')}${new Set(fresh.map((u) => u.groupName)).size > 4 ? ', dll.' : ''}`
+      : 'Belum ada unit aktif terpantau.';
+  }
   if (!map) return;
   const keep = new Set();
-  liveFresh().forEach((u) => {
+  fresh.forEach((u) => {
     if (u.uid === me?.uid) return;
     keep.add(u.uid);
     const label = `${u.vehicleLabel}`.slice(0, 18);
@@ -1526,7 +1537,7 @@ async function liveSend(pt, kmh) {
 async function liveStop() {
   liveGroup = null;
   try { if (me) await deleteDoc(doc(db, 'siaga_live', me.uid)); } catch (e) { /* abaikan */ }
-  liveEnsure(fires.some((f) => f.status === 'active' && f.expiresAt > Date.now()));
+  liveEnsure(true);
 }
 window.addEventListener('pagehide', () => { if (me && liveGroup) deleteDoc(doc(db, 'siaga_live', me.uid)).catch(() => {}); });
 
