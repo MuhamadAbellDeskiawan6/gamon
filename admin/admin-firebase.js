@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getFirestore, collection, getDocs, query, orderBy, doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -94,27 +94,41 @@ export async function fetchMarketplaceProducts() {
   return snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
 }
 
-export async function requireAdmin() {
-  try {
-    const response = await fetch('/api/admin/session', { credentials: 'same-origin' });
-    const result = await response.json();
-    if (!response.ok || !result.success) {
-      window.location.href = '/admin/login.html';
-      return null;
-    }
-    return result;
-  } catch (error) {
-    window.location.href = '/admin/login.html';
-    return null;
-  }
+const isLoginPage = window.location.pathname.endsWith('/admin/login.html');
+
+// Sembunyikan halaman sampai server memastikan sesi admin valid.
+if (!isLoginPage) {
+  const hide = document.createElement('style');
+  hide.id = 'admin-guard-style';
+  hide.textContent = 'html{visibility:hidden!important}';
+  (document.head || document.documentElement).appendChild(hide);
 }
 
-onAuthStateChanged(auth, (user) => {
-  if (!user) {
-    const currentPath = window.location.pathname;
-    if (!currentPath.endsWith('/admin/login.html')) {
-      window.location.href = '/admin/login.html';
+let adminCheck = null;
+export function requireAdmin() {
+  if (adminCheck) return adminCheck;
+  adminCheck = (async () => {
+    try {
+      const response = await fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error('unauthorized');
+      document.getElementById('admin-guard-style')?.remove();
+      return result;
+    } catch (error) {
+      try { await signOut(auth); } catch (e) { /* abaikan */ }
+      window.location.replace('/admin/login.html');
+      return null;
     }
+  })();
+  return adminCheck;
+}
+
+// Pengecekan jalan otomatis di semua halaman admin (kecuali login).
+if (!isLoginPage) requireAdmin();
+
+onAuthStateChanged(auth, (user) => {
+  if (!user && !isLoginPage) {
+    window.location.replace('/admin/login.html');
   }
 });
 

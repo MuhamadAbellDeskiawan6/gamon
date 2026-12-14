@@ -38,11 +38,28 @@
                 Masuk ke Dashboard
             </button>
         </form>
+
+        <div class="flex items-center gap-3 my-4">
+            <div class="flex-1 h-px bg-slate-600"></div>
+            <span class="text-xs text-slate-400">atau</span>
+            <div class="flex-1 h-px bg-slate-600"></div>
+        </div>
+
+        <button type="button" id="btnGoogle"
+            class="w-full bg-white hover:bg-slate-100 text-slate-800 font-medium py-2 rounded-lg transition duration-200 cursor-pointer">
+            Masuk dengan Google
+        </button>
     </div>
 
-    <script type="module">
+        <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+        import {
+            getAuth,
+            signInWithEmailAndPassword,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
         const firebaseConfig = {
            apiKey: "AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ",
@@ -57,38 +74,70 @@
         const app = initializeApp(firebaseConfig, 'admin');
         const auth = getAuth(app);
 
+        const btn = document.getElementById('btnSubmit');
+        const btnGoogle = document.getElementById('btnGoogle');
+
+        function setBusy(busy) {
+            btn.disabled = busy;
+            btnGoogle.disabled = busy;
+            btn.innerText = busy ? "Memverifikasi..." : "Masuk ke Dashboard";
+        }
+
+                async function finishLogin(userCredential) {
+            const idToken = await userCredential.user.getIdToken(true);
+            const response = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ idToken })
+            });
+            const result = await response.json();
+            if (response.ok) {
+                window.location.href = '/admin/dashboard.html';
+            } else {
+                await signOut(auth);   // buang login non-admin dari browser
+                alert(result.message || "Akses ditolak oleh backend.");
+            }
+        }
+
+        function explainError(error) {
+            console.error(error);
+            const code = error?.code || '';
+            if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+                return 'Email/password salah. Jika akun ini dibuat lewat Google, pakai tombol "Masuk dengan Google".';
+            }
+            if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '';
+            if (code === 'auth/popup-blocked') return 'Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.';
+            if (code === 'auth/unauthorized-domain') return 'Domain belum diizinkan di Firebase (Authentication > Settings > Authorized domains).';
+            return 'Gagal masuk (' + (code || error.message) + ')';
+        }
+
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const email = document.getElementById('email').value;
+            const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
-            const btn = document.getElementById('btnSubmit');
-
-            btn.disabled = true;
-            btn.innerText = "Memverifikasi...";
-
+            setBusy(true);
             try {
-                const userCredential = await signInWithEmailAndPassword(auth, email, password);
-                const idToken = await userCredential.user.getIdToken();
-
-                const response = await fetch('/api/admin/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ idToken })
-                });
-
-                const result = await response.json();
-
-                if (response.ok) {
-                    window.location.href = '/admin/dashboard.html';
-                } else {
-                    alert(result.message || "Akses ditolak oleh backend.");
-                }
+                await finishLogin(await signInWithEmailAndPassword(auth, email, password));
             } catch (error) {
-                console.error(error);
-                alert("Gagal masuk. Email/Password salah atau koneksi bermasalah.");
+                const msg = explainError(error);
+                if (msg) alert(msg);
             } finally {
-                btn.disabled = false;
-                btn.innerText = "Masuk ke Dashboard";
+                setBusy(false);
+            }
+        });
+
+        btnGoogle.addEventListener('click', async () => {
+            setBusy(true);
+            try {
+                const provider = new GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await finishLogin(await signInWithPopup(auth, provider));
+            } catch (error) {
+                const msg = explainError(error);
+                if (msg) alert(msg);
+            } finally {
+                setBusy(false);
             }
         });
     </script>

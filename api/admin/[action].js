@@ -127,6 +127,15 @@ async function handleLogin(req, res) {
 
     try {
         const auth = getAdminAuth();
+
+        // Verifikasi token DULU, hanya pemilik yang boleh dibuatkan cookie sesi.
+        const decoded = await auth.verifyIdToken(idToken);
+        const email = String(decoded.email || '').toLowerCase();
+        if (email !== OWNER_EMAIL.toLowerCase() || decoded.email_verified !== true) {
+            res.setHeader('Set-Cookie', buildSessionCookie('admin_session', '', req, 0));
+            return res.status(403).json({ success: false, message: 'Akses ditolak: akun ini bukan admin.' });
+        }
+
         const expiresInMs = 60 * 60 * 24 * 5 * 1000;
         const expiresInSec = Math.floor(expiresInMs / 1000);
         const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn: expiresInMs });
