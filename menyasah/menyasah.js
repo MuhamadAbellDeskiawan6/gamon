@@ -59,7 +59,7 @@ onAuthStateChanged(auth, async (user) => {
   const email = String(user?.email || '').toLowerCase();
   if (user && email === ADMIN_EMAIL) {
     await signOut(auth).catch(() => {});
-    gateError('Email admin tidak dipakai untuk akun pengguna. Masuk dengan akun Google lain. Admin membuka /admin/siaga.html.');
+    gateError('Email admin tidak dipakai untuk akun pengguna. Masuk dengan akun Google lain. Admin membuka /admin/menyasah.html.');
     return;
   }
   if (user && !user.emailVerified) {
@@ -100,7 +100,7 @@ $('btnGoogle').addEventListener('click', async () => {
     };
     if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
       gateError(msgs[code] || `Masuk gagal (${code || 'unknown'}).`);
-      console.error('[siaga] login Google gagal:', err);
+      console.error('[menyasah] login Google gagal:', err);
     }
   } finally {
     btn.disabled = false; btn.textContent = 'Masuk dengan Google';
@@ -153,7 +153,7 @@ async function refreshAll() {
     await Promise.all([loadDrivers(), loadOwned(), loadActiveGroups()]);
     if (ownedGroups.length) await Promise.all([loadOwnerVehicles(), loadOwnerDrivers()]);
   } catch (err) {
-    console.error('[siaga] gagal memuat data:', err);
+    console.error('[menyasah] gagal memuat data:', err);
     toast(`Data gagal dimuat (${err.code || 'unknown'}).`, true);
   }
   renderSetup(); renderGroupPanel();
@@ -215,7 +215,7 @@ async function onGroupChange() {
   box.textContent = st.msg;
   $('btnStart').disabled = true;
   let vehicles = [];
-  try { vehicles = await loadVehicles(gid); } catch (err) { console.error('[siaga] kendaraan gagal dimuat:', err); }
+  try { vehicles = await loadVehicles(gid); } catch (err) { console.error('[menyasah] kendaraan gagal dimuat:', err); }
   $('selVehicle').innerHTML = vehicles.length
     ? vehicles.map((v) => `<option value="${esc(v.id)}">${esc(v.label)} (${esc(v.plate)})</option>`).join('')
     : '<option value="">Belum ada kendaraan. Minta pengelola menambahkan.</option>';
@@ -451,7 +451,7 @@ async function saveTrip() {
     toast('Perjalanan tersimpan di riwayat kelompok.');
     resetToSetup();
   } catch (err) {
-    console.error('[siaga] gagal menyimpan perjalanan:', err);
+    console.error('[menyasah] gagal menyimpan perjalanan:', err);
     const msg = err.code === 'permission-denied'
       ? 'Ditolak server: pastikan SIM Anda terverifikasi, kelompok aktif, dan kendaraan masih aktif.'
       : err.message || 'Gagal menyimpan. Data aman di perangkat, coba lagi.';
@@ -517,7 +517,7 @@ async function loadHistory() {
         <button class="btn sm" type="button" data-share="${esc(t.id)}">Kartu perjalanan</button></div></div>`;
     }).join('') : '<p class="hint">Belum ada perjalanan tersimpan.</p>';
   } catch (err) {
-    console.error('[siaga] riwayat gagal dimuat:', err);
+    console.error('[menyasah] riwayat gagal dimuat:', err);
     box.innerHTML = `<p class="notice bad">Riwayat gagal dimuat (${esc(err.code || 'unknown')}).</p>`;
   }
 }
@@ -576,7 +576,7 @@ async function submitDriver(e) {
     toast(auto ? 'Terdaftar dan otomatis terverifikasi.' : 'Terkirim. Tunggu verifikasi SIM oleh admin.');
     await loadDrivers(); renderSetup(); renderGroupPanel();
   } catch (err) {
-    console.error('[siaga] daftar pengemudi gagal:', err);
+    console.error('[menyasah] daftar pengemudi gagal:', err);
     toast(`Gagal mendaftar (${err.code || 'unknown'}).`, true);
   }
 }
@@ -600,7 +600,7 @@ async function submitGroup(e) {
     toast(auto ? 'Kelompok langsung aktif (verifikasi otomatis).' : 'Kelompok diajukan. Menunggu persetujuan admin.');
     await Promise.all([loadOwned(), loadActiveGroups()]); renderGroupPanel();
   } catch (err) {
-    console.error('[siaga] ajukan kelompok gagal:', err);
+    console.error('[menyasah] ajukan kelompok gagal:', err);
     toast(`Gagal mengajukan (${err.code || 'unknown'}).`, true);
   }
 }
@@ -619,7 +619,7 @@ async function submitVehicle(e) {
     toast('Kendaraan ditambahkan.');
     await loadOwnerVehicles(); renderGroupPanel();
   } catch (err) {
-    console.error('[siaga] tambah kendaraan gagal:', err);
+    console.error('[menyasah] tambah kendaraan gagal:', err);
     toast(`Gagal menambah kendaraan (${err.code || 'unknown'}).`, true);
   }
 }
@@ -1080,10 +1080,10 @@ async function exportCard(share) {
   const cv = $('shareCanvas');
   const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
   if (!blob) { toast('Gambar gagal dibuat.', true); return; }
-  const name = `siaga-damkar-${new Date(shareT.startedAt).toISOString().slice(0, 10)}.jpg`;
+  const name = `menyasah-api-${new Date(shareT.startedAt).toISOString().slice(0, 10)}.jpg`;
   const file = new File([blob], name, { type: 'image/jpeg' });
   if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Siaga Damkar' }); return; }
+    try { await navigator.share({ files: [file], title: 'Menyasah Api' }); return; }
     catch (err) { if (err.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
@@ -1128,7 +1128,7 @@ async function drawShareCard(t, img) {
   };
 
   // header
-  text('SIAGA DAMKAR', 80, 110, `700 30px ${FB}`, '#ffd66b');
+  text('MENYASAH API', 80, 110, `700 30px ${FB}`, '#ffd66b');
   text(String(t.groupName || '').slice(0, 26), 80, 180, `800 66px ${FD}`, '#ffffff');
   text(`${t.vehicleLabel || ''} · ${fmtDate(t.startedAt)}`, 80, 228, `500 30px ${FB}`, 'rgba(255,255,255,.88)');
 
@@ -1199,7 +1199,7 @@ async function drawShareCard(t, img) {
   stat('Maks', String(t.maxKmh), 'km/jam', 580, 1150);
 
   if (t.overMaxCount > 0) text(`Melewati batas ${t.speedMax} km/jam: ${t.overMaxCount}x`, 80, 1300, `700 28px ${FB}`, '#ff8aa0');
-  text('gamonspace.my.id/user/siaga', W - 80, 1310, `600 26px ${FB}`, 'rgba(255,255,255,.7)', 'right');
+  text('gamonspace.my.id/', W - 80, 1310, `600 26px ${FB}`, 'rgba(255,255,255,.7)', 'right');
 }
 
 /* ===== rute rencana untuk kartu ===== */
@@ -1377,7 +1377,7 @@ function fireInit() {
     fires = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderFires();
   }, (err) => {
-    console.error('[siaga] laporan kebakaran gagal dimuat:', err);
+    console.error('[menyasah] laporan kebakaran gagal dimuat:', err);
     $('fireList').innerHTML = `<p class="notice bad">Laporan gagal dimuat (${esc(err.code || 'unknown')}).</p>`;
   });
   setInterval(renderFires, 60000); // sembunyikan yang kedaluwarsa & segarkan "x menit lalu"
@@ -1433,7 +1433,7 @@ async function submitFire(e) {
     $('fireCoord').textContent = 'Belum ada titik dipilih.';
     toast('Laporan terkirim ke semua pengguna.');
   } catch (err) {
-    console.error('[siaga] kirim laporan gagal:', err);
+    console.error('[menyasah] kirim laporan gagal:', err);
     toast(err.code === 'permission-denied'
       ? 'Ditolak: tunggu 2 menit dari laporan sebelumnya, atau periksa jam perangkat Anda.'
       : `Gagal mengirim (${err.code || err.message || 'unknown'}).`, true);
@@ -1469,7 +1469,7 @@ function liveEnsure(wanted) {
       liveUnits = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       drawUnits();
       renderFires();
-    }, (err) => console.error('[siaga] pantauan armada gagal:', err));
+    }, (err) => console.error('[menyasah] pantauan armada gagal:', err));
     if (!liveTimer) liveTimer = setInterval(drawUnits, 10000);
   } else if (!need && liveUnsub) {
     liveUnsub(); liveUnsub = null; liveUnits = [];
@@ -1531,7 +1531,7 @@ async function liveSend(pt, kmh) {
       hd: Number.isFinite(nav.hd) ? Math.round(nav.hd) : -1,
       fireId: String(nav.fireId || '').slice(0, 40), updatedAt: now
     });
-  } catch (err) { console.warn('[siaga] kirim posisi gagal:', err.code || err.message); }
+  } catch (err) { console.warn('[menyasah] kirim posisi gagal:', err.code || err.message); }
 }
 
 async function liveStop() {
@@ -1550,7 +1550,7 @@ async function autoVerifyOn() {
 }
 
 /* ===== pemberitahuan "unit sudah cukup" (hanya informasi) ===== */
-const enoughShown = new Set(JSON.parse(sessionStorage.getItem('siaga_enough') || '[]'));
+const enoughShown = new Set(JSON.parse(sessionStorage.getItem('menyasah_enough') || '[]'));
 let enoughBusy = false;
 async function checkEnough() {
   if (enoughBusy || !me) return;
@@ -1559,7 +1559,7 @@ async function checkEnough() {
   if (!f) return;
   enoughBusy = true;
   enoughShown.add(f.id + ':' + f.createdAt);
-  try { sessionStorage.setItem('siaga_enough', JSON.stringify([...enoughShown])); } catch (e) { /* abaikan */ }
+  try { sessionStorage.setItem('menyasah_enough', JSON.stringify([...enoughShown])); } catch (e) { /* abaikan */ }
   const c = fireCounts(f);
   beep(600, 250);
   if (navigator.vibrate) navigator.vibrate([150, 80, 150]);

@@ -1,5 +1,7 @@
 {
   "redirects": [
+    { "source": "/user/siaga/:path*", "destination": "/menyasah/:path*", "permanent": true },
+    { "source": "/user/menyasah/:path*", "destination": "/menyasah/:path*", "permanent": true },
     {
       "source": "/((?!api/).*)",
       "has": [{ "type": "host", "value": "gamon-space.vercel.app" }],

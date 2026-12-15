@@ -46,8 +46,8 @@ menuItems.push(
         { href: '/admin/adopsi-orders.html', label: 'Pengajuan Adopsi', icon: 'assignment', adopsiOrders: true }
     );
 menuItems.push(
-        { section: 'Siaga Damkar' },
-        { href: '/admin/siaga.html', label: 'Kelola Siaga Damkar', icon: 'fire_truck', siaga: true }
+        { section: 'Menyasah Api' },
+        { href: '/admin/menyasah.html', label: 'Kelola Menyasah Api', icon: 'fire_truck', siaga: true }
     );
     
     const menuMarkup = menuItems.map((item) => {
