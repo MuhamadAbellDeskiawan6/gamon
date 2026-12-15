@@ -71,9 +71,11 @@ onAuthStateChanged(auth, async (user) => {
     me = null;
     $('app').hidden = true; $('gate').hidden = false;
     $('who').hidden = true; $('btnLogout').hidden = true;
+    pubStart();
     return;
   }
   gateError('');
+  pubStop();
   me = user;
   $('gate').hidden = true; $('app').hidden = false;
   $('who').hidden = false; $('who').textContent = user.displayName || user.email;
@@ -1101,7 +1103,7 @@ function projectPath(pts, box) {
   return pts.map((p, i) => ({ x: ox + (xs[i] - minX) * sc, y: oy + (ys[i] - minY) * sc, s: p.s || 0 }));
 }
 async function drawShareCard(t, img) {
-  const cv = $('shareCanvas'), ctx = cv.getContext('2d'), W = 1080, H = 1350;
+  const cv = $('shareCanvas'), ctx = cv.getContext('2d'), W = 1080, H = 1920;
   try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('600 32px "Inter"')]); } catch (e) { /* abaikan */ }
   const FD = '"Bricolage Grotesque","Inter",system-ui,sans-serif', FB = '"Inter",system-ui,sans-serif';
   ctx.clearRect(0, 0, W, H);
@@ -1117,8 +1119,8 @@ async function drawShareCard(t, img) {
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   }
   const ov = ctx.createLinearGradient(0, 0, 0, H);
-  ov.addColorStop(0, 'rgba(5,15,30,.70)'); ov.addColorStop(0.3, 'rgba(5,15,30,.12)');
-  ov.addColorStop(0.55, 'rgba(5,15,30,.18)'); ov.addColorStop(1, 'rgba(5,15,30,.90)');
+  ov.addColorStop(0, 'rgba(5,15,30,.72)'); ov.addColorStop(0.28, 'rgba(5,15,30,.18)');
+  ov.addColorStop(0.6, 'rgba(5,15,30,.25)'); ov.addColorStop(1, 'rgba(5,15,30,.92)');
   ctx.fillStyle = ov; ctx.fillRect(0, 0, W, H);
 
   const text = (s, x, y, font, color, align = 'left') => {
@@ -1127,30 +1129,30 @@ async function drawShareCard(t, img) {
     ctx.fillText(s, x, y); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   };
 
-  // header
-  text('MENYASAH API', 80, 110, `700 30px ${FB}`, '#ffd66b');
-  text(String(t.groupName || '').slice(0, 26), 80, 180, `800 66px ${FD}`, '#ffffff');
-  text(`${t.vehicleLabel || ''} · ${fmtDate(t.startedAt)}`, 80, 228, `500 30px ${FB}`, 'rgba(255,255,255,.88)');
+  // header (di bawah zona atas story)
+  text('MENYASAH API', 90, 300, `700 32px ${FB}`, '#ffd66b');
+  text(String(t.groupName || '').slice(0, 24), 90, 372, `800 70px ${FD}`, '#ffffff');
+  text(`${t.vehicleLabel || ''} · ${fmtDate(t.startedAt)}`, 90, 422, `500 30px ${FB}`, 'rgba(255,255,255,.88)');
+  if (t.destLabel) text(`Tujuan: ${String(t.destLabel).slice(0, 40)}`, 90, 466, `600 28px ${FB}`, 'rgba(255,255,255,.92)');
 
-    // rute: rencana (biru) + jejak aktual (warna kecepatan)
+  // rute: rencana (biru) + jejak aktual (warna kecepatan)
   const clean = (a) => (Array.isArray(a) ? a : []).filter((p) => Number.isFinite(p.la) && Number.isFinite(p.lo));
   const planRaw = clean(t.plan), pathRaw = clean(t.path);
   const sets = [planRaw, pathRaw].filter((a) => a.length >= 2);
-  if (t.destLabel) text(`Tujuan: ${String(t.destLabel).slice(0, 38)}`, 80, 268, `600 26px ${FB}`, 'rgba(255,255,255,.9)');
   if (sets.length) {
-    const proj = projectMulti(sets, { x: 110, y: 300, w: 860, h: 590 });
+    const proj = projectMulti(sets, { x: 130, y: 560, w: 820, h: 640 });
     const planPts = planRaw.length >= 2 ? proj[0] : null;
     const pathPts = pathRaw.length >= 2 ? proj[planPts ? 1 : 0] : null;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const trace = (pts) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); };
 
     if (planPts) {
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 26; trace(planPts);
-      ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 16; trace(planPts);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 28; trace(planPts);
+      ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 18; trace(planPts);
     }
     if (pathPts) {
-      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = planPts ? 12 : 24; trace(pathPts);
-      ctx.lineWidth = planPts ? 7 : 13;
+      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = planPts ? 14 : 26; trace(pathPts);
+      ctx.lineWidth = planPts ? 8 : 15;
       for (let i = 1; i < pathPts.length; i += 1) {
         const s = pathPts[i].s;
         ctx.strokeStyle = s > t.speedMax ? '#ff3b5c' : s > t.speedWarn ? '#ffd66b' : '#3ddc84';
@@ -1158,13 +1160,13 @@ async function drawShareCard(t, img) {
       }
     }
     const dot = (p, color) => {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 19, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 21, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2); ctx.fill();
     };
     const flag = (p) => {
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 58); ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 62); ctx.stroke();
       ctx.fillStyle = '#ff3b5c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y - 58); ctx.lineTo(p.x + 40, p.y - 44); ctx.lineTo(p.x, p.y - 30); ctx.closePath(); ctx.stroke(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - 62); ctx.lineTo(p.x + 44, p.y - 47); ctx.lineTo(p.x, p.y - 32); ctx.closePath(); ctx.stroke(); ctx.fill();
       dot(p, '#ff3b5c');
     };
     const startPt = (pathPts || planPts)[0];
@@ -1175,31 +1177,31 @@ async function drawShareCard(t, img) {
     const leg = [];
     if (planPts) leg.push(['#4da3ff', 'Rute tujuan']);
     if (pathPts) leg.push(['#3ddc84', `≤ ${t.speedWarn}`], ['#ffd66b', `> ${t.speedWarn}`], ['#ff3b5c', `> ${t.speedMax}`]);
-    let lx = 80;
+    let lx = 90;
     leg.forEach(([c, label]) => {
-      ctx.fillStyle = c; ctx.fillRect(lx, 918, 26, 14);
-      text(label, lx + 36, 932, `600 24px ${FB}`, '#fff');
+      ctx.fillStyle = c; ctx.fillRect(lx, 1246, 26, 14);
+      text(label, lx + 36, 1260, `600 24px ${FB}`, '#fff');
       lx += 36 + ctx.measureText(label).width + 30;
     });
   } else {
-    text('Rute tidak tersedia (data GPS terlalu sedikit)', W / 2, 580, `600 30px ${FB}`, 'rgba(255,255,255,.8)', 'center');
+    text('Rute tidak tersedia (data GPS terlalu sedikit)', W / 2, 880, `600 30px ${FB}`, 'rgba(255,255,255,.8)', 'center');
   }
-  
+
   // statistik
   const km = (t.distanceM / 1000).toFixed(t.distanceM < 10000 ? 2 : 1);
   const stat = (label, value, unit, x, y) => {
     text(label.toUpperCase(), x, y, `600 26px ${FB}`, 'rgba(255,255,255,.78)');
-    text(value, x, y + 92, `800 96px ${FD}`, '#ffffff');
+    text(value, x, y + 92, `800 100px ${FD}`, '#ffffff');
     const w = ctx.measureText(value).width;
     text(unit, x + w + 14, y + 92, `600 32px ${FB}`, 'rgba(255,255,255,.85)');
   };
-  stat('Jarak', km, 'km', 80, 1000);
-  stat('Durasi', fmtDur(t.durationS), '', 580, 1000);
-  stat('Rata-rata', String(t.avgKmh), 'km/jam', 80, 1150);
-  stat('Maks', String(t.maxKmh), 'km/jam', 580, 1150);
+  stat('Jarak', km, 'km', 90, 1340);
+  stat('Durasi', fmtDur(t.durationS), '', 580, 1340);
+  stat('Rata-rata', String(t.avgKmh), 'km/jam', 90, 1490);
+  stat('Maks', String(t.maxKmh), 'km/jam', 580, 1490);
 
-  if (t.overMaxCount > 0) text(`Melewati batas ${t.speedMax} km/jam: ${t.overMaxCount}x`, 80, 1300, `700 28px ${FB}`, '#ff8aa0');
-  text('gamonspace.my.id/', W - 80, 1310, `600 26px ${FB}`, 'rgba(255,255,255,.7)', 'right');
+  if (t.overMaxCount > 0) text(`Melewati batas ${t.speedMax} km/jam: ${t.overMaxCount}x`, 90, 1660, `700 28px ${FB}`, '#ff8aa0');
+  text('gamonspace.my.id/menyasah', W / 2, 1700, `600 26px ${FB}`, 'rgba(255,255,255,.7)', 'center');
 }
 
 /* ===== rute rencana untuk kartu ===== */
@@ -1570,3 +1572,63 @@ async function checkEnough() {
   });
   enoughBusy = false;
 }
+
+/* ===== pantauan publik (tanpa login) ===== */
+let pubMap = null, pubUnsub = null, pubTimer = null, pubUnits = [];
+const pubMarkers = new Map();
+
+function pubFresh() { const n = Date.now(); return pubUnits.filter((u) => n - u.updatedAt < LIVE_FRESH_MS); }
+
+function pubStart() {
+  if (me) return;
+  $('pubBox').hidden = false;
+  if (typeof L === 'undefined') { $('pubCount').textContent = 'Peta belum bisa dimuat.'; return; }
+  if (!pubMap) {
+    pubMap = L.map('pubMap').setView(BJM_CENTER, 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(pubMap);
+  }
+  setTimeout(() => pubMap.invalidateSize(), 100);
+  if (pubUnsub) return;
+  pubUnsub = onSnapshot(collection(db, 'siaga_live'), (snap) => {
+    pubUnits = snap.docs.map((d) => d.data());
+    pubDraw();
+  }, (err) => {
+    console.error('[menyasah] pantauan publik gagal:', err);
+    $('pubCount').textContent = `Pantauan belum bisa dimuat (${err.code || 'unknown'}).`;
+  });
+  if (!pubTimer) pubTimer = setInterval(pubDraw, 10000);
+}
+
+function pubStop() {
+  $('pubBox').hidden = true;
+  if (pubUnsub) { pubUnsub(); pubUnsub = null; }
+  clearInterval(pubTimer); pubTimer = null;
+  pubUnits = [];
+  for (const m of pubMarkers.values()) m.remove();
+  pubMarkers.clear();
+}
+
+function pubDraw() {
+  const fresh = pubFresh();
+  const groups = [...new Set(fresh.map((u) => u.groupName))];
+  $('pubCount').textContent = fresh.length
+    ? `${fresh.length} unit aktif sekarang: ${groups.slice(0, 4).join(', ')}${groups.length > 4 ? ', dll.' : ''}`
+    : 'Belum ada unit aktif terpantau.';
+  if (!pubMap) return;
+  const keep = new Set();
+  fresh.forEach((u) => {
+    keep.add(u.uid);
+    const html = `<div class="unit-wrap"><div class="unit-ico">🚒</div><span class="unit-tag">${esc(String(u.vehicleLabel).slice(0, 18))}</span></div>`;
+    const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
+    const m = pubMarkers.get(u.uid);
+    if (m) { m.setLatLng([u.la, u.lo]); m.setIcon(icon); }
+    else pubMarkers.set(u.uid, L.marker([u.la, u.lo], { icon }).addTo(pubMap));
+  });
+  for (const [id, m] of pubMarkers) if (!keep.has(id)) { m.remove(); pubMarkers.delete(id); }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (me) return;
+  if (document.visibilityState === 'visible') pubStart();
+  else if (pubUnsub) { pubUnsub(); pubUnsub = null; clearInterval(pubTimer); pubTimer = null; }
+});

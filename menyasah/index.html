@@ -36,6 +36,14 @@
     <p class="hint">Akun baru dibuat otomatis saat pertama kali masuk.</p>
   </section>
 
+  <!-- PANTAUAN PUBLIK (tanpa login) -->
+  <section id="pubBox" class="card" hidden>
+    <h2>Relawan aktif sekarang</h2>
+    <p class="notice" id="pubCount">Memuat…</p>
+    <div id="pubMap" class="sg-map"></div>
+    <p class="hint">Dapat dilihat tanpa login. Unit tampil selama perjalanannya aktif. Masuk dengan Google untuk memakai fitur lain.</p>
+  </section>
+
   <!-- APLIKASI -->
   <section id="app" hidden>
     <div id="draftBanner" class="notice bad" hidden>
@@ -183,7 +191,7 @@
 
 <div id="shareModal" class="overlay" hidden>
   <div class="sheet">
-    <canvas id="shareCanvas" width="1080" height="1350"></canvas>
+    <canvas id="shareCanvas" width="1080" height="1920"></canvas>
     <div class="actions">
       <button class="btn sm alt" id="btnShCam" type="button">Foto kamera</button>
       <button class="btn sm alt" id="btnShGal" type="button">Dari galeri</button>

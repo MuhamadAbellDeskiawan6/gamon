@@ -87,7 +87,7 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .me-arrow.nohd path{display:none}
 .overlay{position:fixed;inset:0;z-index:200;background:rgba(11,35,66,.72);display:grid;place-items:center;padding:12px;overflow:auto}
 .sheet{width:min(440px,100%);max-height:96vh;overflow:auto;background:#fff;border:2px solid var(--ink);border-radius:18px;padding:12px}
-.sheet canvas{width:100%;height:auto;border-radius:12px;display:block;background:#0b2342}
+.sheet canvas{width:auto;max-width:100%;max-height:62vh;margin:0 auto;border-radius:12px;display:block;background:#0b2342}
 
 /* ===== dialog kustom ===== */
 .dlg-wrap{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:16px;background:rgba(11,35,66,.72);animation:dlgFade .15s ease-out}
