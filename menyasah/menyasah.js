@@ -1444,6 +1444,40 @@ async function submitFire(e) {
   }
 }
 
+/* ===== popup detail unit (dipakai peta publik & peta aplikasi) ===== */
+const compass = (hd) => ['Utara', 'Timur Laut', 'Timur', 'Tenggara', 'Selatan', 'Barat Daya', 'Barat', 'Barat Laut'][Math.round(hd / 45) % 8];
+const agoSec = (ms) => {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 5 ? 'baru saja' : s < 60 ? `${s} detik lalu` : `${Math.floor(s / 60)} menit lalu`;
+};
+function unitPopupHtml(u) {
+  const warn = 60, max = 80; // batas default kelompok (sama dengan aturan Firestore)
+  const k = Number(u.kmh) || 0;
+  const lvl = k > max ? 2 : k > warn ? 1 : 0;
+  const stTxt = lvl === 2 ? 'Melebihi batas kecepatan' : lvl === 1 ? 'Mendekati batas' : k < 3 ? 'Berhenti / sangat pelan' : 'Kecepatan aman';
+  const hd = Number.isFinite(u.hd) && u.hd >= 0 ? `${compass(u.hd)} (${u.hd}°)` : 'Belum diketahui';
+  const f = fires.find((x) => x.id === u.fireId && x.status === 'active' && x.expiresAt > Date.now());
+  const fireTag = u.fireId
+    ? `<div class="fire-tag">🔥 Menuju kebakaran${f ? `: ${esc(f.address)}` : ''}</div>`
+    : '';
+  return `<div class="unit-pop">
+    <h4>${esc(u.vehicleLabel)}</h4>
+    <p class="sub">${esc(u.groupName)}</p>
+    <div class="big ${lvl === 2 ? 'max' : lvl === 1 ? 'warn' : ''}"><b>${Math.round(k)}</b><span>km/jam</span></div>
+    <p class="st">${esc(stTxt)}</p>
+    <dl>
+      <dt>Arah</dt><dd>${esc(hd)}</dd>
+      <dt>Posisi</dt><dd>${Number(u.la).toFixed(4)}, ${Number(u.lo).toFixed(4)}</dd>
+      <dt>Diperbarui</dt><dd>${esc(agoSec(u.updatedAt))}</dd>
+    </dl>
+    ${fireTag}
+  </div>`;
+}
+// perbarui isi popup yang sedang terbuka tanpa menutupnya
+function refreshPopup(marker, u) {
+  if (marker.isPopupOpen && marker.isPopupOpen()) marker.getPopup().setContent(unitPopupHtml(u));
+}
+
 /* ===== pantauan armada real-time ===== */
 let liveUnits = [], liveUnsub = null, liveMarkers = new Map();
 let liveLast = { t: 0, la: 0, lo: 0 }, liveGroup = null;
@@ -1498,14 +1532,17 @@ function drawUnits() {
     const label = `${u.vehicleLabel}`.slice(0, 18);
     const fast = u.kmh > 80;
     const html = `<div class="unit-wrap"><div class="unit-ico${fast ? ' fast' : ''}">🚒</div><span class="unit-tag">${esc(label)}</span></div>`;
+    const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
     let m = liveMarkers.get(u.uid);
     if (!m) {
-      m = L.marker([u.la, u.lo], { icon: L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] }), zIndexOffset: 500 }).addTo(map);
+      m = L.marker([u.la, u.lo], { icon, zIndexOffset: 500 }).addTo(map);
+      m.bindPopup(unitPopupHtml(u), { autoPanPadding: [30, 30], closeButton: true });
       liveMarkers.set(u.uid, m);
     } else {
       m.setLatLng([u.la, u.lo]);
-      m.setIcon(L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] }));
+      m.setIcon(icon);
     }
+    refreshPopup(m, u);
   });
   for (const [id, m] of liveMarkers) if (!keep.has(id)) { m.remove(); liveMarkers.delete(id); }
 }
@@ -1618,11 +1655,19 @@ function pubDraw() {
   const keep = new Set();
   fresh.forEach((u) => {
     keep.add(u.uid);
-    const html = `<div class="unit-wrap"><div class="unit-ico">🚒</div><span class="unit-tag">${esc(String(u.vehicleLabel).slice(0, 18))}</span></div>`;
+    const fast = u.kmh > 80;
+    const html = `<div class="unit-wrap"><div class="unit-ico${fast ? ' fast' : ''}">🚒</div><span class="unit-tag">${esc(String(u.vehicleLabel).slice(0, 18))}</span></div>`;
     const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
-    const m = pubMarkers.get(u.uid);
-    if (m) { m.setLatLng([u.la, u.lo]); m.setIcon(icon); }
-    else pubMarkers.set(u.uid, L.marker([u.la, u.lo], { icon }).addTo(pubMap));
+    let m = pubMarkers.get(u.uid);
+    if (m) {
+      m.setLatLng([u.la, u.lo]);
+      m.setIcon(icon);
+    } else {
+      m = L.marker([u.la, u.lo], { icon }).addTo(pubMap);
+      m.bindPopup(unitPopupHtml(u), { autoPanPadding: [30, 30], closeButton: true });
+      pubMarkers.set(u.uid, m);
+    }
+    refreshPopup(m, u);
   });
   for (const [id, m] of pubMarkers) if (!keep.has(id)) { m.remove(); pubMarkers.delete(id); }
 }
