@@ -261,6 +261,19 @@ async function startTrip() {
   const vehicle = (vehicleCache[gid] || []).find((v) => v.id === vid);
   if (!vehicle) { toast('Pilih kendaraan.', true); return; }
 
+  // peringatan keselamatan sebelum perjalanan dimulai
+  $('btnStart').disabled = true;
+  const agreed = await ask({
+    title: 'Fokus berkendara!',
+    text: 'Jangan main HP saat kendaraan berjalan.\n\n'
+      + '1. Letakkan HP di holder atau dashboard sebelum berangkat.\n'
+      + '2. Atau minta teman di sebelah untuk memegang HP.\n'
+      + '3. Jangan mengetik, membuka obrolan, atau menyentuh layar saat melaju. Berhenti dulu di tempat aman jika perlu.\n\n'
+      + 'Keselamatan Anda dan pengguna jalan lain lebih penting daripada cepat sampai.',
+    ok: 'Mengerti, mulai', cancel: 'Batal', tone: 'warn', icon: '⚠'
+  });
+  if (!agreed) { $('btnStart').disabled = false; return; }
+
   try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch (e) { audioCtx = null; }
   $('btnStart').disabled = true;
   let group = null;

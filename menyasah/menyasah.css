@@ -192,3 +192,6 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .tour-act{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .tour-act .btn{margin:0}
 @media(prefers-reduced-motion:reduce){.tour-spot{transition:none}.tour-card{animation:none}}
+
+/* teks dialog boleh multi-baris (mis. peringatan keselamatan) */
+.dlg p{white-space:pre-line}
