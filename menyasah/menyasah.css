@@ -163,3 +163,17 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .chat-form input{flex:1}
 .chat-form .btn{margin:0}
 .tabbadge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border:2px solid var(--ink);border-radius:999px;background:var(--coral);font-size:.7rem;font-weight:800;line-height:1.35;text-align:center}
+
+/* ===== obrolan: gambar & voice note ===== */
+.chat-ico{padding:10px 12px;margin:0;font-size:1.05rem}
+.chat-media{display:block;width:100%;margin:4px 0;padding:10px 12px;border:2px dashed var(--ink);border-radius:12px;background:#f3f9fd;font:600 .88rem var(--f-b);color:var(--ink);cursor:pointer;text-align:left}
+.chat-media:disabled{opacity:.6;cursor:wait}
+.chat-img{display:block;max-width:100%;max-height:260px;margin:4px 0;border:2px solid var(--ink);border-radius:12px;cursor:zoom-in}
+.chat-audio{display:block;width:100%;max-width:260px;height:40px;margin:4px 0}
+.chat-prev,.chat-rec{margin-top:10px;padding:10px;border:2px solid var(--ink);border-radius:14px;background:#fff}
+.chat-prev img{display:block;max-width:100%;max-height:240px;margin:0 auto 6px;border-radius:10px}
+.chat-rec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ffe4e8}
+.chat-rec .btn{margin:0}
+.rec-dot{width:12px;height:12px;border-radius:50%;background:#e11d48;animation:blink .5s infinite alternate}
+.lightbox{max-width:100%;max-height:92vh;border-radius:14px;border:3px solid #fff;background:#000}
+@media(prefers-reduced-motion:reduce){.rec-dot{animation:none}}

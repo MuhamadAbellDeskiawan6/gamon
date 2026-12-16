@@ -1718,6 +1718,7 @@ function chatBadge() {
 
 function chatTabOpen() {
   chatUnread = 0; chatBadge();
+  renderChat(); // gambar ulang agar penanda "pesan saya" & tombol hapus muncul setelah login
   setTimeout(() => { const el = $('chatList'); if (el) el.scrollTop = el.scrollHeight; }, 30);
 }
 
@@ -1730,18 +1731,39 @@ function chatItem(m, withDel) {
   const role = m.role === 'jalan'
     ? '<span class="badge bad">🚒 Sedang jalan</span>'
     : '<span class="badge ok">👀 Memantau</span>';
-  return `<div class="chat-msg${mine ? ' mine' : ''}">
+  const kind = m.kind === 'image' || m.kind === 'audio' ? m.kind : 'text';
+  const media = kind === 'text' ? '' : mediaHtml(m, kind);
+  return `<div class="chat-msg${mine ? ' mine' : ''}" data-mid="${esc(m.id)}" data-mine="${mine ? 1 : 0}">
     <div class="chat-head"><b>${esc(m.name)}</b>${role}<span>${esc(when)}</span>${withDel && mine ? `<button type="button" class="chat-del" data-chatdel="${esc(m.id)}">hapus</button>` : ''}</div>
-    <div class="chat-text">${esc(m.text)}</div></div>`;
+    ${media}${m.text ? `<div class="chat-text">${esc(m.text)}</div>` : ''}</div>`;
 }
 
 function paintChat(el, withDel) {
   if (!el) return;
   const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   const first = !el.dataset.init;
-  el.innerHTML = chatMsgs.length
-    ? chatMsgs.map((m) => chatItem(m, withDel)).join('')
-    : '<p class="hint">Belum ada pesan. Jadilah yang pertama menyapa.</p>';
+  [...el.children].forEach((c) => { if (!c.dataset.mid) c.remove(); });
+  if (!chatMsgs.length) {
+    el.innerHTML = '<p class="hint">Belum ada pesan. Jadilah yang pertama menyapa.</p>';
+    return;
+  }
+  const have = new Map([...el.children].map((c) => [c.dataset.mid, c]));
+  const keep = new Set();
+  let prev = null;
+  chatMsgs.forEach((m) => {
+    keep.add(m.id);
+    const mine = me && m.uid === me.uid ? '1' : '0';
+    let node = have.get(m.id);
+    if (node && node.dataset.mine !== mine) { node.remove(); node = null; }
+    if (!node) {
+      const t = document.createElement('div');
+      t.innerHTML = chatItem(m, withDel);
+      node = t.firstElementChild;
+      el.insertBefore(node, prev ? prev.nextSibling : el.firstChild);
+    }
+    prev = node;
+  });
+  have.forEach((n, id) => { if (!keep.has(id)) n.remove(); });
   if (near || first) el.scrollTop = el.scrollHeight;
   if (el.clientHeight) el.dataset.init = '1';
 }
@@ -1751,47 +1773,253 @@ function renderChat() {
   paintChat($('chatList'), true);
 }
 
-async function sendChat(e) {
-  e.preventDefault();
-  if (!me) return;
-  const inp = $('chatInput'), btn = $('btnChatSend');
-  const text = inp.value.replace(/\s+/g, ' ').trim();
-  if (!text) return;
-  if (trip && !trip.endedAt && trip.lastKmh > 5) { toast('Jangan mengirim pesan saat kendaraan melaju. Tunggu sampai berhenti.', true); return; }
-  if (Date.now() - chatLastSent < 3000) { toast('Tunggu beberapa detik sebelum mengirim lagi.', true); return; }
+// "Sedang jalan" hanya jika posisi sudah terkirim ke pantauan armada baru-baru ini
+// (sama dengan syarat di firestore.rules: dokumen siaga_live masih segar).
+function isLiveNow() {
+  return Boolean(trip && !trip.endedAt && liveGroup && liveLast.t && Date.now() - liveLast.t < 70000);
+}
+
+async function postChat({ text = '', kind = 'text', data = '', dur = 0 }) {
+  if (!me) return false;
+  if (trip && !trip.endedAt && trip.lastKmh > 5) { toast('Jangan mengirim pesan saat kendaraan melaju. Tunggu sampai berhenti.', true); return false; }
+  if (Date.now() - chatLastSent < 3000) { toast('Tunggu beberapa detik sebelum mengirim lagi.', true); return false; }
   const now = Date.now();
   const batch = writeBatch(db);
-  batch.set(doc(db, 'siaga_chat_rate', me.uid), { at: now });
-  batch.set(doc(collection(db, 'siaga_chat')), {
+  const msg = {
     uid: me.uid,
     name: String(me.displayName || 'Pengguna').slice(0, 60),
-    text: text.slice(0, 300),
-    role: trip && !trip.endedAt ? 'jalan' : 'pantau',
+    text: String(text).slice(0, 300),
+    role: isLiveNow() ? 'jalan' : 'pantau',
     createdAt: now
-  });
+  };
+  batch.set(doc(db, 'siaga_chat_rate', me.uid), { at: now });
+  let mid = '';
+  if (kind !== 'text') {
+    const mref = doc(collection(db, 'siaga_chat_media'));
+    mid = mref.id;
+    batch.set(mref, { uid: me.uid, kind, data, createdAt: now });
+    msg.kind = kind; msg.mediaId = mid;
+    if (kind === 'audio') msg.dur = dur;
+    mediaCache.set(mid, data); // tampil langsung di perangkat pengirim
+  }
+  batch.set(doc(collection(db, 'siaga_chat')), msg);
+  const btn = $('btnChatSend');
   btn.disabled = true;
   try {
-    await withTimeout(batch.commit(), 15000);
+    await withTimeout(batch.commit(), 20000);
     chatLastSent = now;
-    inp.value = '';
     const el = $('chatList'); if (el) el.scrollTop = el.scrollHeight;
+    return true;
   } catch (err) {
+    if (mid) mediaCache.delete(mid);
     console.error('[menyasah] kirim pesan gagal:', err);
     toast(err.code === 'permission-denied'
       ? 'Pesan ditolak: beri jeda beberapa detik antar pesan, atau periksa jam perangkat Anda.'
       : `Gagal mengirim (${err.code || err.message || 'unknown'}).`, true);
+    return false;
   } finally {
     btn.disabled = false;
   }
+}
+
+async function sendChat(e) {
+  e.preventDefault();
+  const inp = $('chatInput');
+  const text = inp.value.replace(/\s+/g, ' ').trim();
+  if (!text) return;
+  if (await postChat({ text })) inp.value = '';
 }
 
 async function chatDelClick(e) {
   const b = e.target.closest('[data-chatdel]');
   if (!b) return;
   if (!(await ask({ title: 'Hapus pesan ini?', text: 'Pesan hilang dari obrolan untuk semua orang.', ok: 'Ya, hapus', cancel: 'Batal', tone: 'bad', icon: '🗑' }))) return;
-  try { await deleteDoc(doc(db, 'siaga_chat', b.dataset.chatdel)); }
-  catch (err) { toast(`Gagal menghapus (${err.code || 'unknown'}).`, true); }
+  const id = b.dataset.chatdel;
+  const m = chatMsgs.find((x) => x.id === id);
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'siaga_chat', id));
+    if (m?.mediaId) batch.delete(doc(db, 'siaga_chat_media', m.mediaId));
+    await batch.commit();
+  } catch (err) {
+    try { await deleteDoc(doc(db, 'siaga_chat', id)); } // cadangan: media sudah tidak ada
+    catch (err2) { toast(`Gagal menghapus (${err2.code || 'unknown'}).`, true); }
+  }
 }
+
+
+/* ===== obrolan: gambar & voice note ===== */
+const mediaCache = new Map();
+const CHAT_MEDIA_MAX = 230000;           // batas di klien; aturan Firestore 300000
+const REC_MAX = 30;                      // detik
+const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|aac|x-m4a|wav)(;codecs=[A-Za-z0-9.,-]+)?;base64,[A-Za-z0-9+/=]+$/;
+const fmtSec = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const blobToDataUrl = (b) => new Promise((res, rej) => {
+  const fr = new FileReader();
+  fr.onload = () => res(String(fr.result));
+  fr.onerror = () => rej(fr.error);
+  fr.readAsDataURL(b);
+});
+
+function mediaHtml(m, kind) {
+  const url = mediaCache.get(m.mediaId);
+  if (!url) {
+    const label = kind === 'image' ? '🖼 Ketuk untuk melihat gambar' : `🎤 Pesan suara ${fmtSec(Number(m.dur) || 0)} · ketuk untuk memuat`;
+    return `<button type="button" class="chat-media" data-chatmedia="${esc(m.mediaId)}" data-kind="${kind}" data-dur="${Number(m.dur) || 0}">${label}</button>`;
+  }
+  return kind === 'image'
+    ? `<img class="chat-img" src="${url}" alt="Gambar kiriman" data-zoom="1">`
+    : `<audio class="chat-audio" controls preload="metadata" src="${url}"></audio>`;
+}
+
+function showImg(src) {
+  const w = document.createElement('div');
+  w.className = 'overlay';
+  w.innerHTML = `<img class="lightbox" src="${src}" alt="Gambar">`;
+  w.addEventListener('click', () => w.remove());
+  document.body.appendChild(w);
+}
+
+async function chatMediaClick(e) {
+  const z = e.target.closest('[data-zoom]');
+  if (z) { showImg(z.getAttribute('src')); return; }
+  const b = e.target.closest('[data-chatmedia]');
+  if (!b || b.disabled) return;
+  const id = b.dataset.chatmedia, kind = b.dataset.kind;
+  b.disabled = true; b.textContent = 'Memuat…';
+  try {
+    let url = mediaCache.get(id);
+    if (!url) {
+      const s = await withTimeout(getDoc(doc(db, 'siaga_chat_media', id)), 15000);
+      if (!s.exists()) throw Object.assign(new Error('Media sudah dihapus.'), { code: 'gone' });
+      const d = s.data();
+      const okFmt = d.kind === kind && typeof d.data === 'string' && (kind === 'image' ? IMG_RE : AUDIO_RE).test(d.data);
+      if (!okFmt) throw Object.assign(new Error('Media tidak valid.'), { code: 'invalid' });
+      url = d.data;
+      mediaCache.set(id, url);
+    }
+    // ganti tombol di semua daftar (publik & tab) yang menampilkan media ini
+    document.querySelectorAll(`[data-chatmedia="${CSS.escape(id)}"]`).forEach((btn) => {
+      const t = document.createElement('div');
+      t.innerHTML = mediaHtml({ mediaId: id, dur: btn.dataset.dur }, kind);
+      btn.replaceWith(t.firstElementChild);
+    });
+  } catch (err) {
+    b.disabled = false;
+    b.textContent = err.code === 'gone' ? 'Media sudah dihapus' : 'Gagal memuat, ketuk untuk coba lagi';
+    if (err.code === 'gone' || err.code === 'invalid') b.disabled = true;
+  }
+}
+
+/* --- gambar --- */
+let pendingImg = '';
+async function compressImage(file) {
+  const img = await loadImg(file);
+  let side = 1000, q = 0.72;
+  for (let i = 0; i < 6; i += 1) {
+    const s = Math.min(1, side / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.width * s));
+    cv.height = Math.max(1, Math.round(img.height * s));
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL('image/jpeg', q);
+    if (url.length <= CHAT_MEDIA_MAX) return url;
+    side *= 0.8; q = Math.max(0.45, q - 0.08);
+  }
+  throw new Error('Gambar terlalu besar. Pilih gambar lain.');
+}
+function prevClose() { pendingImg = ''; $('chatPrev').hidden = true; $('chatPrevImg').removeAttribute('src'); }
+
+/* --- voice note --- */
+let rec = null, recBusy = false;
+function recMime() {
+  if (!window.MediaRecorder) return '';
+  return ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+}
+async function recStart() {
+  if (rec || recBusy || !me) return;
+  if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) { toast('Perangkat ini belum mendukung rekam suara.', true); return; }
+  if (trip && !trip.endedAt && trip.lastKmh > 5) { toast('Jangan merekam saat kendaraan melaju. Tunggu sampai berhenti.', true); return; }
+  recBusy = true; $('btnChatMic').disabled = true;
+  const fail = (msg) => { recBusy = false; $('btnChatMic').disabled = false; toast(msg, true); };
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (err) { fail('Izin mikrofon ditolak. Aktifkan di pengaturan browser.'); return; }
+  const mime = recMime();
+  let mr;
+  try { mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 }); }
+  catch (err) { stream.getTracks().forEach((t) => t.stop()); fail('Perekam suara gagal dimulai.'); return; }
+  // Safari (MP4/AAC) sering mengabaikan bitrate rendah, jadi durasinya dibatasi lebih pendek
+  const maxSec = /webm|ogg/.test(mime) ? REC_MAX : 10;
+  const r = { mr, stream, chunks: [], t0: Date.now(), send: false, timer: null };
+  rec = r;
+  mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) r.chunks.push(ev.data); };
+  mr.onstop = recFinish;
+  mr.start();
+  r.timer = setInterval(() => {
+    const s = (Date.now() - r.t0) / 1000;
+    $('recTime').textContent = `${fmtSec(s)} / ${fmtSec(maxSec)}`;
+    if (s >= maxSec) recStop(true);
+  }, 250);
+  $('recTime').textContent = `0:00 / ${fmtSec(maxSec)}`;
+  $('chatRec').hidden = false;
+}
+function recStop(send) {
+  if (!rec) return;
+  rec.send = send;
+  clearInterval(rec.timer);
+  if (rec.mr.state !== 'inactive') rec.mr.stop();
+}
+async function recFinish() {
+  const r = rec;
+  if (!r) return;
+  clearInterval(r.timer);
+  r.stream.getTracks().forEach((t) => t.stop());
+  rec = null;
+    recBusy = false;
+  $('chatRec').hidden = true;
+  $('btnChatMic').disabled = false;
+  if (!r.send) return;
+  const dur = Math.min(REC_MAX, Math.round((Date.now() - r.t0) / 1000));
+  if (dur < 1 || !r.chunks.length) { toast('Rekaman terlalu singkat.', true); return; }
+  try {
+    const data = await blobToDataUrl(new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' }));
+    if (!AUDIO_RE.test(data)) { toast('Format rekaman tidak didukung perangkat ini.', true); return; }
+    if (data.length > CHAT_MEDIA_MAX) { toast('Rekaman terlalu besar. Rekam lebih singkat.', true); return; }
+    await postChat({ kind: 'audio', data, dur });
+  } catch (err) {
+    toast('Rekaman gagal diproses.', true);
+  }
+}
+
+/* --- pasang event --- */
+$('btnChatImg').addEventListener('click', () => {
+  if (trip && !trip.endedAt && trip.lastKmh > 5) { toast('Jangan memilih gambar saat kendaraan melaju. Tunggu sampai berhenti.', true); return; }
+  $('chatFile').click();
+});
+$('chatFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('File harus berupa gambar.', true); return; }
+  try {
+    pendingImg = await compressImage(file);
+    $('chatPrevImg').src = pendingImg;
+    $('chatPrev').hidden = false;
+  } catch (err) { toast(err.message || 'Gambar gagal dibuka.', true); }
+});
+$('btnPrevCancel').addEventListener('click', prevClose);
+$('btnPrevSend').addEventListener('click', async () => {
+  if (!pendingImg) return;
+  const text = $('chatInput').value.replace(/\s+/g, ' ').trim();
+  if (await postChat({ kind: 'image', data: pendingImg, text })) { $('chatInput').value = ''; prevClose(); }
+});
+$('btnChatMic').addEventListener('click', recStart);
+$('btnRecCancel').addEventListener('click', () => recStop(false));
+$('btnRecSend').addEventListener('click', () => recStop(true));
+$('pubChatList').addEventListener('click', chatMediaClick);
+$('chatList').addEventListener('click', chatMediaClick);
 
 chatEnsure();
 document.addEventListener('visibilitychange', chatEnsure);

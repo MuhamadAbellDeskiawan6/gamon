@@ -167,14 +167,31 @@
         <h2>Obrolan bersama</h2>
         <p class="hint">Ruang obrolan untuk semua pengguna, baik yang sedang berangkat maupun yang memantau. Jangan bagikan data pribadi. Untuk keadaan darurat, hubungi 113.</p>
         <div id="chatList" class="chat-list" aria-live="polite"></div>
+                <div id="chatPrev" class="chat-prev" hidden>
+          <img id="chatPrevImg" alt="Pratinjau gambar">
+          <div class="actions">
+            <button class="btn sm" id="btnPrevSend" type="button">Kirim gambar</button>
+            <button class="btn sm alt" id="btnPrevCancel" type="button">Batal</button>
+          </div>
+          <p class="hint">Teks yang Anda tulis di kolom pesan ikut terkirim sebagai keterangan. Gambar bisa dilihat siapa saja, termasuk yang belum login.</p>
+        </div>
+        <div id="chatRec" class="chat-rec" hidden>
+          <span class="rec-dot"></span><b id="recTime">0:00</b>
+          <span class="hint" style="margin:0">Merekam… maks 30 detik</span>
+          <button class="btn sm alt" id="btnRecCancel" type="button">Batal</button>
+          <button class="btn sm" id="btnRecSend" type="button">Kirim</button>
+        </div>
         <form id="formChat" class="chat-form" autocomplete="off">
-          <input id="chatInput" maxlength="300" placeholder="Tulis pesan…" required>
+          <button class="btn alt chat-ico" id="btnChatImg" type="button" aria-label="Kirim gambar">📷</button>
+          <button class="btn alt chat-ico" id="btnChatMic" type="button" aria-label="Rekam pesan suara">🎤</button>
+          <input id="chatInput" maxlength="300" placeholder="Tulis pesan…">
           <button class="btn" id="btnChatSend" type="submit">Kirim</button>
+          <input id="chatFile" type="file" accept="image/*" hidden>
         </form>
         <p class="hint">Jangan mengetik saat mengemudi. Pesan tidak bisa dikirim saat kendaraan melaju.</p>
       </div>
     </section>
-    
+
     <!-- TAB KELOMPOK -->
     <section data-panel="group" hidden>
       <div class="card">
