@@ -72,15 +72,18 @@ onAuthStateChanged(auth, async (user) => {
     $('app').hidden = true; $('gate').hidden = false;
     $('who').hidden = true; $('btnLogout').hidden = true;
     pubStart();
+    tourAuto();
     return;
   }
   gateError('');
   pubStop();
+  tourStop(true);
   me = user;
   $('gate').hidden = true; $('app').hidden = false;
   $('who').hidden = false; $('who').textContent = user.displayName || user.email;
   $('btnLogout').hidden = false;
   if (!booted) { booted = true; await boot(); }
+  tourAuto();
 });
 
 $('btnGoogle').addEventListener('click', async () => {
@@ -2023,3 +2026,130 @@ $('chatList').addEventListener('click', chatMediaClick);
 
 chatEnsure();
 document.addEventListener('visibilitychange', chatEnsure);
+
+/* ===== panduan singkat (product tour) ===== */
+const TOUR_KEY = 'siaga_tour_v1';
+const TOUR_PUB = [
+  { el: '#pubMap', title: 'Pantauan langsung', text: 'Peta ini menampilkan unit pemadam yang sedang berjalan sekarang. Ketuk ikon 🚒 untuk melihat kecepatan dan arahnya.' },
+  { el: '#pubChatList', title: 'Obrolan langsung', text: 'Baca obrolan para relawan di sini. Foto dan pesan suara tampil setelah diketuk.' },
+  { el: '#btnGoogle', title: 'Ingin ikut serta?', text: 'Masuk dengan Google untuk mengirim pesan, melapor kebakaran, atau memulai perjalanan sebagai pengemudi.' }
+];
+const TOUR_APP = [
+  { el: '[data-tab="group"]', title: 'Mulai dari sini', text: 'Daftar sebagai pengemudi dan isi data SIM. Admin memverifikasi, lalu Anda bisa memulai perjalanan. Ketua BPK juga mendaftarkan kelompok dan armada di tab ini.' },
+  { tab: 'trip', el: '#setup', title: 'Mulai perjalanan', text: 'Pilih kelompok dan kendaraan, tentukan tujuan bila perlu, lalu tekan Mulai Perjalanan. Kecepatan dipantau lewat GPS, jadi biarkan layar tetap menyala.' },
+  { tab: 'trip', el: '#mapWrap', title: 'Peta unit aktif', text: 'Unit yang sedang jalan muncul sebagai 🚒. Ketuk untuk melihat kecepatan dan arahnya. Ketuk peta untuk menaruh pin tujuan.' },
+  { el: '[data-tab="fire"]', title: 'Lapor kebakaran', text: 'Kirim titik lokasi kebakaran ke semua pengguna. Jangan kirim laporan palsu. Untuk keadaan darurat, hubungi 113 lebih dulu.' },
+  { el: '[data-tab="chat"]', title: 'Obrolan bersama', text: 'Ngobrol dengan relawan lain lewat teks, foto, atau pesan suara. Pesan tidak bisa dikirim saat kendaraan melaju.' }
+];
+let tour = null; // { mode, i, steps }
+
+const tourKeyOf = (mode) => (mode === 'app' ? `${TOUR_KEY}_app_${me ? me.uid : ''}` : `${TOUR_KEY}_pub`);
+function tourSeen(mode) { try { return localStorage.getItem(tourKeyOf(mode)) === '1'; } catch (e) { return true; } }
+function tourMark(mode) { try { localStorage.setItem(tourKeyOf(mode), '1'); } catch (e) { /* abaikan */ } }
+const tourVisible = (sel) => { const el = document.querySelector(sel); return el && el.getClientRects().length ? el : null; };
+
+function tourAuto() {
+  const mode = me ? 'app' : 'pub';
+  if (tour || tourSeen(mode)) return;
+  if (mode === 'app' && trip && !trip.endedAt) return;
+  setTimeout(() => {
+    if (!tour && !tourSeen(mode) && (mode === 'app') === Boolean(me) && !(trip && !trip.endedAt)) startTour(mode);
+  }, 900);
+}
+
+function startTour(mode) {
+  if (tour) return;
+  if (mode === 'app' && trip && !trip.endedAt) { toast('Panduan tidak bisa dibuka saat perjalanan berjalan.', true); return; }
+  tour = { mode, i: -1, steps: mode === 'app' ? TOUR_APP : TOUR_PUB };
+  const root = document.createElement('div');
+  root.id = 'tour'; root.className = 'tour';
+  root.innerHTML = `<div class="tour-spot" id="tourSpot"></div>
+    <div class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+      <div class="tour-top"><span id="tourCount"></span><button type="button" class="tour-skip" id="tourSkip">Lewati</button></div>
+      <h3 id="tourTitle"></h3><p id="tourText"></p>
+      <div class="tour-dots" id="tourDots"></div>
+      <div class="tour-act"><button type="button" class="btn sm alt" id="tourPrev">Kembali</button><button type="button" class="btn sm" id="tourNext">Lanjut</button></div>
+    </div>`;
+  document.body.appendChild(root);
+  $('tourSkip').addEventListener('click', () => tourStop(true));
+  $('tourPrev').addEventListener('click', () => tourGo(-1));
+  $('tourNext').addEventListener('click', tourNext);
+  document.addEventListener('keydown', tourKeys, true);
+  window.addEventListener('resize', tourPlace);
+  window.addEventListener('scroll', tourPlace, true);
+  tourGo(1);
+}
+
+function tourNext() {
+  if (!tour) return;
+  if (tour.i >= tour.steps.length - 1) tourStop(true); else tourGo(1);
+}
+
+function tourGo(dir) {
+  if (!tour) return;
+  let i = tour.i + dir;
+  while (i >= 0 && i < tour.steps.length) {
+    const s = tour.steps[i];
+    if (s.tab) showTab(s.tab);
+    if (tourVisible(s.el)) break;
+    i += dir; // elemen tidak terlihat: lewati langkah ini
+  }
+  if (i >= tour.steps.length) { tourStop(true); return; }
+  if (i < 0) return;
+  tour.i = i;
+  const s = tour.steps[i];
+  $('tourCount').textContent = `${i + 1} / ${tour.steps.length}`;
+  $('tourTitle').textContent = s.title;
+  $('tourText').textContent = s.text;
+  $('tourDots').innerHTML = tour.steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('tourPrev').hidden = i === 0;
+  $('tourNext').textContent = i >= tour.steps.length - 1 ? 'Selesai' : 'Lanjut';
+  tourVisible(s.el).scrollIntoView({ block: 'center', inline: 'nearest' });
+  tourPlace();
+  setTimeout(tourPlace, 150);
+  $('tourNext').focus({ preventScroll: true });
+}
+
+function tourPlace() {
+  if (!tour || tour.i < 0) return;
+  const s = tour.steps[tour.i];
+  const el = s && tourVisible(s.el);
+  const spot = $('tourSpot'), card = $('tourCard');
+  if (!el || !spot || !card) return;
+  const r = el.getBoundingClientRect();
+  const pad = 6, vw = window.innerWidth, vh = window.innerHeight;
+  if (!spot.dataset.ready) spot.style.transition = 'none'; // posisi pertama tanpa animasi
+  spot.style.left = `${r.left - pad}px`; spot.style.top = `${r.top - pad}px`;
+  spot.style.width = `${r.width + pad * 2}px`; spot.style.height = `${r.height + pad * 2}px`;
+  if (!spot.dataset.ready) { void spot.offsetWidth; spot.style.transition = ''; spot.dataset.ready = '1'; }
+  const cw = Math.min(340, vw - 24);
+  card.style.width = `${cw}px`;
+  const ch = card.offsetHeight;
+  let top;
+  if (r.bottom + pad + 14 + ch <= vh - 8) top = r.bottom + pad + 14;      // di bawah elemen
+  else if (r.top - pad - 14 - ch >= 8) top = r.top - pad - 14 - ch;        // di atas elemen
+  else top = vh - ch - 12;                                                 // elemen tinggi: kartu di dasar layar
+  card.style.top = `${Math.max(8, top)}px`;
+  card.style.left = `${Math.min(Math.max(12, r.left), vw - cw - 12)}px`;
+}
+
+function tourKeys(e) {
+  if (!tour || document.querySelector('.dlg-wrap')) return;
+  if (e.key === 'Escape') { e.preventDefault(); tourStop(true); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourNext(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourGo(-1); }
+}
+
+function tourStop(mark) {
+  if (!tour) return;
+  const t = tour;
+  tour = null;
+  if (mark) tourMark(t.mode);
+  const root = $('tour'); if (root) root.remove();
+  document.removeEventListener('keydown', tourKeys, true);
+  window.removeEventListener('resize', tourPlace);
+  window.removeEventListener('scroll', tourPlace, true);
+  if (t.mode === 'app' && me) { showTab('trip'); window.scrollTo({ top: 0 }); }
+}
+
+$('btnTour').addEventListener('click', () => { if (!tour) startTour(me ? 'app' : 'pub'); });

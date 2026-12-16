@@ -177,3 +177,18 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .rec-dot{width:12px;height:12px;border-radius:50%;background:#e11d48;animation:blink .5s infinite alternate}
 .lightbox{max-width:100%;max-height:92vh;border-radius:14px;border:3px solid #fff;background:#000}
 @media(prefers-reduced-motion:reduce){.rec-dot{animation:none}}
+
+/* ===== panduan singkat ===== */
+.tour{position:fixed;inset:0;z-index:350}
+.tour-spot{position:fixed;border:3px solid var(--sun);border-radius:16px;box-shadow:0 0 0 9999px rgba(11,35,66,.74);pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s}
+.tour-card{position:fixed;left:0;top:0;padding:16px 16px 14px;border:3px solid var(--ink);border-radius:20px;background:#fff;box-shadow:5px 5px 0 var(--ink);animation:dlgPop .2s ease-out}
+.tour-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font:700 .75rem var(--f-b);letter-spacing:.06em;color:var(--mute)}
+.tour-skip{border:0;background:none;padding:0;font:600 .8rem var(--f-b);color:var(--mute);text-decoration:underline;cursor:pointer}
+.tour-card h3{font-size:1.25rem;margin:0 0 4px}
+.tour-card p{margin:0;color:var(--mute);font-size:.92rem;line-height:1.5}
+.tour-dots{display:flex;gap:6px;margin-top:12px}
+.tour-dots i{width:8px;height:8px;border-radius:50%;border:2px solid var(--ink);background:#fff}
+.tour-dots i.on{background:var(--coral)}
+.tour-act{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.tour-act .btn{margin:0}
+@media(prefers-reduced-motion:reduce){.tour-spot{transition:none}.tour-card{animation:none}}
