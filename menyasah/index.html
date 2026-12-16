@@ -41,7 +41,11 @@
     <h2>Relawan aktif sekarang</h2>
     <p class="notice" id="pubCount">Memuat…</p>
     <div id="pubMap" class="sg-map"></div>
-    <p class="hint">Dapat dilihat tanpa login. Unit tampil selama perjalanannya aktif. Masuk dengan Google untuk memakai fitur lain.</p>
+    <p class="hint">Dapat dilihat tanpa login. Unit tampil selama perjalanannya aktif. Ketuk ikon 🚒 untuk melihat detail kecepatannya.</p>
+
+    <h3 style="margin-top:18px">Obrolan langsung</h3>
+    <div id="pubChatList" class="chat-list" aria-live="polite"></div>
+    <p class="hint">Obrolan ini bisa dibaca tanpa login. Masuk dengan Google untuk ikut mengirim pesan dan memakai fitur lain.</p>
   </section>
 
   <!-- APLIKASI -->
@@ -56,6 +60,7 @@
       <button class="tab on" data-tab="trip" type="button">Perjalanan</button>
       <button class="tab" data-tab="history" type="button">Riwayat</button>
       <button class="tab" data-tab="fire" type="button">Lapor Kebakaran</button>
+            <button class="tab" data-tab="chat" type="button">Obrolan<span id="chatBadge" class="tabbadge" hidden></span></button>
       <button class="tab" data-tab="group" type="button">Kelompok &amp; SIM</button>
     </nav>
 
@@ -155,6 +160,21 @@
       </div>
       <div class="card"><h2>Laporan aktif</h2><div id="fireList"><p class="hint">Memuat…</p></div></div>
     </section>
+
+        <!-- TAB OBROLAN -->
+    <section data-panel="chat" hidden>
+      <div class="card">
+        <h2>Obrolan bersama</h2>
+        <p class="hint">Ruang obrolan untuk semua pengguna, baik yang sedang berangkat maupun yang memantau. Jangan bagikan data pribadi. Untuk keadaan darurat, hubungi 113.</p>
+        <div id="chatList" class="chat-list" aria-live="polite"></div>
+        <form id="formChat" class="chat-form" autocomplete="off">
+          <input id="chatInput" maxlength="300" placeholder="Tulis pesan…" required>
+          <button class="btn" id="btnChatSend" type="submit">Kirim</button>
+        </form>
+        <p class="hint">Jangan mengetik saat mengemudi. Pesan tidak bisa dikirim saat kendaraan melaju.</p>
+      </div>
+    </section>
+    
     <!-- TAB KELOMPOK -->
     <section data-panel="group" hidden>
       <div class="card">

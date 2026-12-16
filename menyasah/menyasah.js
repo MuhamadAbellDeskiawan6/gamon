@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, updateDoc, deleteDoc, onSnapshot, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, writeBatch, updateDoc, deleteDoc, onSnapshot, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ',
@@ -133,6 +133,8 @@ async function boot() {
   $('formGroup').addEventListener('submit', submitGroup);
   $('ownerBox').addEventListener('submit', submitVehicle);
   $('ownerBox').addEventListener('click', toggleVehicle);
+    $('formChat').addEventListener('submit', sendChat);
+  $('chatList').addEventListener('click', chatDelClick);
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('beforeunload', (e) => { if (trip && !trip.endedAt) { e.preventDefault(); e.returnValue = ''; } });
   navInit();
@@ -146,8 +148,10 @@ async function boot() {
 function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  chatOpen = name === 'chat';
   if (name === 'history') loadHistory();
   if (name === 'fire') fireTabOpen();
+  if (name === 'chat') chatTabOpen();
   if (name === 'trip' && map) setTimeout(() => map.invalidateSize(), 50);
 }
 async function refreshAll() {
@@ -1677,3 +1681,117 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') pubStart();
   else if (pubUnsub) { pubUnsub(); pubUnsub = null; clearInterval(pubTimer); pubTimer = null; }
 });
+
+/* ===== obrolan bersama (baca publik, kirim setelah login) ===== */
+let chatMsgs = [], chatUnsub = null, chatFirst = true, chatOpen = false, chatUnread = 0, chatLastSent = 0;
+
+function chatEnsure() {
+  const need = document.visibilityState === 'visible';
+  if (need && !chatUnsub) {
+    chatFirst = true;
+    chatUnsub = onSnapshot(query(collection(db, 'siaga_chat'), orderBy('createdAt', 'desc'), limit(60)), (snap) => {
+      if (!chatFirst && me && !chatOpen) {
+        snap.docChanges().forEach((ch) => {
+          if (ch.type === 'added' && ch.doc.data().uid !== me.uid) chatUnread += 1;
+        });
+        chatBadge();
+      }
+      chatFirst = false;
+      chatMsgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
+      renderChat();
+    }, (err) => {
+      console.error('[menyasah] obrolan gagal dimuat:', err);
+      const html = `<p class="notice bad">Obrolan belum bisa dimuat (${esc(err.code || 'unknown')}).</p>`;
+      ['pubChatList', 'chatList'].forEach((id) => { if ($(id)) $(id).innerHTML = html; });
+    });
+  } else if (!need && chatUnsub) {
+    chatUnsub(); chatUnsub = null;
+  }
+}
+
+function chatBadge() {
+  const b = $('chatBadge');
+  if (!b) return;
+  b.hidden = chatUnread < 1;
+  b.textContent = chatUnread > 9 ? '9+' : String(chatUnread);
+}
+
+function chatTabOpen() {
+  chatUnread = 0; chatBadge();
+  setTimeout(() => { const el = $('chatList'); if (el) el.scrollTop = el.scrollHeight; }, 30);
+}
+
+function chatItem(m, withDel) {
+  const mine = Boolean(me && m.uid === me.uid);
+  const d = new Date(m.createdAt);
+  const when = d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    : fmtDate(m.createdAt);
+  const role = m.role === 'jalan'
+    ? '<span class="badge bad">🚒 Sedang jalan</span>'
+    : '<span class="badge ok">👀 Memantau</span>';
+  return `<div class="chat-msg${mine ? ' mine' : ''}">
+    <div class="chat-head"><b>${esc(m.name)}</b>${role}<span>${esc(when)}</span>${withDel && mine ? `<button type="button" class="chat-del" data-chatdel="${esc(m.id)}">hapus</button>` : ''}</div>
+    <div class="chat-text">${esc(m.text)}</div></div>`;
+}
+
+function paintChat(el, withDel) {
+  if (!el) return;
+  const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  const first = !el.dataset.init;
+  el.innerHTML = chatMsgs.length
+    ? chatMsgs.map((m) => chatItem(m, withDel)).join('')
+    : '<p class="hint">Belum ada pesan. Jadilah yang pertama menyapa.</p>';
+  if (near || first) el.scrollTop = el.scrollHeight;
+  if (el.clientHeight) el.dataset.init = '1';
+}
+
+function renderChat() {
+  paintChat($('pubChatList'), false);
+  paintChat($('chatList'), true);
+}
+
+async function sendChat(e) {
+  e.preventDefault();
+  if (!me) return;
+  const inp = $('chatInput'), btn = $('btnChatSend');
+  const text = inp.value.replace(/\s+/g, ' ').trim();
+  if (!text) return;
+  if (trip && !trip.endedAt && trip.lastKmh > 5) { toast('Jangan mengirim pesan saat kendaraan melaju. Tunggu sampai berhenti.', true); return; }
+  if (Date.now() - chatLastSent < 3000) { toast('Tunggu beberapa detik sebelum mengirim lagi.', true); return; }
+  const now = Date.now();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'siaga_chat_rate', me.uid), { at: now });
+  batch.set(doc(collection(db, 'siaga_chat')), {
+    uid: me.uid,
+    name: String(me.displayName || 'Pengguna').slice(0, 60),
+    text: text.slice(0, 300),
+    role: trip && !trip.endedAt ? 'jalan' : 'pantau',
+    createdAt: now
+  });
+  btn.disabled = true;
+  try {
+    await withTimeout(batch.commit(), 15000);
+    chatLastSent = now;
+    inp.value = '';
+    const el = $('chatList'); if (el) el.scrollTop = el.scrollHeight;
+  } catch (err) {
+    console.error('[menyasah] kirim pesan gagal:', err);
+    toast(err.code === 'permission-denied'
+      ? 'Pesan ditolak: beri jeda beberapa detik antar pesan, atau periksa jam perangkat Anda.'
+      : `Gagal mengirim (${err.code || err.message || 'unknown'}).`, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function chatDelClick(e) {
+  const b = e.target.closest('[data-chatdel]');
+  if (!b) return;
+  if (!(await ask({ title: 'Hapus pesan ini?', text: 'Pesan hilang dari obrolan untuk semua orang.', ok: 'Ya, hapus', cancel: 'Batal', tone: 'bad', icon: '🗑' }))) return;
+  try { await deleteDoc(doc(db, 'siaga_chat', b.dataset.chatdel)); }
+  catch (err) { toast(`Gagal menghapus (${err.code || 'unknown'}).`, true); }
+}
+
+chatEnsure();
+document.addEventListener('visibilitychange', chatEnsure);
