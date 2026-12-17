@@ -208,3 +208,24 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .chat-media .material-symbols-outlined{font-size:20px;margin:-2px 6px 0 0}
 
 .tour-card p img{width:28px;height:28px;display:inline-block;vertical-align:middle;margin:-6px 2px -2px}
+
+/* tab satu baris, bisa digeser ke samping (terutama di HP) */
+.tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:0 6px 6px 0;margin-bottom:10px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;white-space:nowrap;scroll-snap-align:start}
+
+.tabs-wrap{position:relative}
+.tabs-wrap .tabs{padding-left:2px;padding-right:6px}
+.tabs-wrap::before,.tabs-wrap::after{content:"";position:absolute;top:0;bottom:6px;width:46px;z-index:4;pointer-events:none;opacity:0;transition:opacity .15s}
+.tabs-wrap::before{left:0;background:linear-gradient(90deg,var(--sky) 25%,rgba(212,233,245,0))}
+.tabs-wrap::after{right:0;background:linear-gradient(270deg,var(--sky) 25%,rgba(212,233,245,0))}
+.tabs-wrap.has-left::before{opacity:1}
+.tabs-wrap.has-right::after{opacity:1}
+.tab-arrow{position:absolute;top:0;height:calc(100% - 14px);z-index:5;width:34px;padding:0;border:0;background:none;color:var(--ink);font:800 2.6rem/1 var(--f-d);cursor:pointer;display:grid;place-items:center;text-shadow:0 0 6px #fff,0 0 3px #fff,0 0 10px #fff}
+.tab-arrow.left{left:0}
+.tab-arrow.right{right:0}
+.tab-arrow:active{color:var(--coral)}
+.tab-arrow[hidden]{display:none}
+.tabs-track{height:5px;margin-top:4px;border-radius:999px;background:rgba(11,35,66,.15);overflow:hidden}
+.tabs-track span{display:block;height:100%;width:30%;border-radius:999px;background:var(--ink);transform:translateX(0)}
+.tabs-track[hidden]{display:none}

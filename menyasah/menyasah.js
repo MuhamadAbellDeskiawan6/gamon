@@ -142,6 +142,7 @@ async function boot() {
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('beforeunload', (e) => { if (trip && !trip.endedAt) { e.preventDefault(); e.returnValue = ''; } });
   navInit();
+   tabsArrowsInit();
   shareInit();
   fireInit();
   liveEnsure(true);
@@ -151,6 +152,8 @@ async function boot() {
 }
 function showTab(name) {
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+        document.querySelector('.tab.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    setTimeout(() => window.tabsArrowsUpdate?.(), 350);
   document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   chatOpen = name === 'chat';
   if (name === 'history') loadHistory();
@@ -2178,3 +2181,34 @@ function tourStop(mark) {
 }
 
 $('btnTour').addEventListener('click', () => { if (!tour) startTour(me ? 'app' : 'pub'); });
+
+/* ===== panah penanda tab bisa digeser ===== */
+function tabsArrowsInit() {
+  const tabs = $('tabs'), l = $('tabsLeft'), r = $('tabsRight');
+  if (!tabs || !l || !r) return;
+  const wrap = tabs.parentElement;
+    const track = $('tabsTrack'), thumb = $('tabsThumb');
+  const update = () => {
+    const max = tabs.scrollWidth - tabs.clientWidth;
+    const hasL = tabs.scrollLeft > 4;
+    const hasR = max > 4 && tabs.scrollLeft < max - 4;
+    l.hidden = !hasL;
+    r.hidden = !hasR;
+    wrap.classList.toggle('has-left', hasL);
+    wrap.classList.toggle('has-right', hasR);
+    if (track && thumb) {
+      track.hidden = max <= 4;
+      if (max > 4) {
+        const w = Math.max(20, (tabs.clientWidth / tabs.scrollWidth) * 100);
+        thumb.style.width = `${w}%`;
+        thumb.style.transform = `translateX(${(tabs.scrollLeft / max) * (100 / w * (100 - w))}%)`;
+      }
+    }
+  };
+  l.addEventListener('click', () => tabs.scrollBy({ left: -160, behavior: 'smooth' }));
+  r.addEventListener('click', () => tabs.scrollBy({ left: 160, behavior: 'smooth' }));
+  tabs.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  window.tabsArrowsUpdate = update;
+  setTimeout(update, 50);
+}

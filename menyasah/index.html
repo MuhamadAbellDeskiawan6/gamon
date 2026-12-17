@@ -58,6 +58,8 @@
       <div class="actions"><button class="btn sm" id="btnDraftReview" type="button">Tinjau &amp; simpan</button><button class="btn sm alt" id="btnDraftDrop" type="button">Buang</button></div>
     </div>
 
+    <div class="tabs-wrap">
+    <button class="tab-arrow left" id="tabsLeft" type="button" aria-label="Geser tab ke kiri" hidden>‹</button>
     <nav class="tabs" id="tabs">
       <button class="tab on" data-tab="trip" type="button">Perjalanan</button>
       <button class="tab" data-tab="history" type="button">Riwayat</button>
@@ -65,6 +67,9 @@
             <button class="tab" data-tab="chat" type="button">Obrolan<span id="chatBadge" class="tabbadge" hidden></span></button>
       <button class="tab" data-tab="group" type="button">Kelompok &amp; SIM</button>
     </nav>
+    <button class="tab-arrow right" id="tabsRight" type="button" aria-label="Geser tab ke kanan" hidden>›</button>
+    <div class="tabs-track" id="tabsTrack" aria-hidden="true" hidden><span id="tabsThumb"></span></div>
+    </div>
 
     <!-- TAB PERJALANAN -->
     <section data-panel="trip">
