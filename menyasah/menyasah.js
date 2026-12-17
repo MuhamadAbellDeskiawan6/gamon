@@ -251,6 +251,7 @@ async function lockScreen() {
 function onVisibility() {
   if (document.visibilityState === 'visible' && trip && !trip.endedAt) {
     lockScreen();
+    driverAlertFlash();
     toast('Layar sempat tidak aktif. GPS bisa terputus; durasi putus dicatat di laporan.', true);
   }
 }
@@ -888,6 +889,7 @@ function navOnStart() {
   if (!map) return;
   $('mapWrap').hidden = false;
   $('mapWrap').classList.add('live'); document.body.classList.add('is-live');
+  driverMode(true);
   nav.follow = true; nav.off = 0; nav.lastReroute = Date.now();
   nav.stepIdx = 1; nav.idx = 0; nav.prev = null; nav.hd = null;
   $('btnRecenter').hidden = true; $('btnLocate').hidden = true;
@@ -967,6 +969,7 @@ async function reroute(pt) {
 
 function navOnStop() {
   document.body.classList.remove('is-live');
+  driverMode(false);
   $('mapWrap').classList.remove('live');
   $('navBanner').hidden = true;
   nav.follow = false;
@@ -2211,4 +2214,31 @@ function tabsArrowsInit() {
   window.addEventListener('resize', update);
   window.tabsArrowsUpdate = update;
   setTimeout(update, 50);
+}
+
+/* ===== mode pengemudi (peta layar penuh) ===== */
+let hudRO = null, drvFlashT = null;
+function driverMode(on) {
+  document.body.classList.toggle('driver-mode', on);
+  const pill = $('driverAlert');
+  if (pill) { pill.hidden = !on; pill.classList.remove('warn'); }
+  clearTimeout(drvFlashT);
+  if (hudRO) { hudRO.disconnect(); hudRO = null; }
+  document.documentElement.style.removeProperty('--hud-h');
+  if (on) {
+    window.scrollTo(0, 0);
+    // tinggi panel bawah dipakai untuk menaikkan atribusi peta dan tombol "Pusatkan"
+    if (window.ResizeObserver) {
+      hudRO = new ResizeObserver(() => document.documentElement.style.setProperty('--hud-h', `${$('live').offsetHeight + 16}px`));
+      hudRO.observe($('live'));
+    }
+  }
+  if (map) setTimeout(() => map.invalidateSize(), 60);
+}
+function driverAlertFlash() {
+  const pill = $('driverAlert');
+  if (!pill || pill.hidden) return;
+  pill.classList.add('warn');
+  clearTimeout(drvFlashT);
+  drvFlashT = setTimeout(() => pill.classList.remove('warn'), 10000);
 }

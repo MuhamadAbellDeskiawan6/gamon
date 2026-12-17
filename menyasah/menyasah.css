@@ -229,3 +229,51 @@ body.is-live .speedbox{padding:14px 10px 10px}
 .tabs-track{height:5px;margin-top:4px;border-radius:999px;background:rgba(11,35,66,.15);overflow:hidden}
 .tabs-track span{display:block;height:100%;width:30%;border-radius:999px;background:var(--ink);transform:translateX(0)}
 .tabs-track[hidden]{display:none}
+
+/* ===== mode pengemudi: peta layar penuh ===== */
+body.driver-mode{overflow:hidden;overscroll-behavior:none;padding-bottom:0}
+body.driver-mode .topbar,
+body.driver-mode .title,
+body.driver-mode .lead,
+body.driver-mode .tabs-wrap,
+body.driver-mode #fireAlerts,
+body.driver-mode #draftBanner,
+body.driver-mode #locInfo,
+body.driver-mode #unitCount{display:none!important}
+
+body.driver-mode #mapWrap{position:fixed;inset:0;z-index:100;margin:0;background:var(--sky)}
+body.driver-mode #mapWrap .map-holder{height:100%}
+body.driver-mode #mapWrap #map{height:100%;min-height:0;border:0;border-radius:0;box-shadow:none}
+body.driver-mode .leaflet-control-zoom{display:none}
+body.driver-mode .leaflet-bottom{bottom:var(--hud-h,240px)}
+body.driver-mode #btnRecenter{bottom:calc(var(--hud-h,240px) + 34px)}
+
+/* banner belokan di bawah pil peringatan */
+body.driver-mode #navBanner{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 46px);left:8px;right:8px;z-index:500;margin:0;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+
+/* panel kecepatan ringkas di bawah */
+body.driver-mode #live{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:150;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:10px;border:3px solid var(--ink);border-radius:20px;background:rgba(255,255,255,.96);box-shadow:4px 4px 0 var(--ink)}
+body.driver-mode .speedbox{min-width:112px;padding:6px 12px;border-width:2px;border-radius:14px;box-shadow:none}
+body.driver-mode .speed{font-size:3.4rem}
+body.driver-mode .unit{font-size:.7rem}
+body.driver-mode .state{margin:0;text-align:left;font-size:.92rem;line-height:1.3}
+body.driver-mode .stats{grid-column:1 / -1;grid-template-columns:repeat(4,1fr);gap:6px;margin:0}
+body.driver-mode .stat{padding:6px 8px;border-radius:10px}
+body.driver-mode .stat small{font-size:.65rem}
+body.driver-mode .stat b{font-size:.92rem}
+body.driver-mode #limitInfo{display:none}
+body.driver-mode #btnStop{grid-column:1 / -1;margin:0;padding:12px}
+
+/* HP dipasang landscape: panel di kiri, peta tetap luas */
+@media(max-height:520px) and (orientation:landscape){
+  body.driver-mode #live{right:auto;width:min(330px,46vw)}
+  body.driver-mode .speed{font-size:2.8rem}
+  body.driver-mode .stats{display:none}
+}
+
+/* pil peringatan di pojok kanan atas */
+.driver-alert{position:fixed;top:max(8px,env(safe-area-inset-top));right:8px;z-index:160;display:flex;align-items:center;gap:6px;max-width:calc(100% - 16px);padding:6px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);box-shadow:2px 2px 0 var(--ink);font:700 .78rem var(--f-b);animation:drvPulse 2s ease-out infinite}
+.driver-alert .material-symbols-outlined{font-size:18px}
+.driver-alert.warn{background:var(--coral);animation:blink .5s infinite alternate}
+@keyframes drvPulse{0%{box-shadow:2px 2px 0 var(--ink),0 0 0 0 rgba(255,214,107,.85)}100%{box-shadow:2px 2px 0 var(--ink),0 0 0 10px rgba(255,214,107,0)}}
+@media(prefers-reduced-motion:reduce){.driver-alert{animation:none}}
