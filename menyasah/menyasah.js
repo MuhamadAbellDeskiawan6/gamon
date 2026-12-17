@@ -22,6 +22,7 @@ const DRAFT_KEY = 'siaga_draft_v1';
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r5 = (n) => Math.round(n * 1e5) / 1e5;
+const ico = (name) => `<span class="material-symbols-outlined" aria-hidden="true">${esc(name)}</span>`;
 const todayWita = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const fmtDate = (ms) => new Date(ms).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 const fmtDur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return h ? `${h}j ${m}m` : `${m}m ${s % 60}d`; };
@@ -1287,12 +1288,14 @@ function overAlert(kmh, stale) {
 }
 
 /* ===== dialog kustom (pengganti confirm/alert bawaan browser) ===== */
+// simbol lama dipetakan ke nama ikon, jadi semua pemanggil ask() tidak perlu diubah
+const ICON_ALIAS = { '!': 'priority_high', '■': 'stop', '?': 'help', '✓': 'check', '⚠': 'warning', '🗑': 'delete', '🔥': 'local_fire_department' };
 function ask({ title, text = '', ok = 'Ya', cancel = 'Batal', tone = 'warn', icon = '?', single = false }) {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'dlg-wrap';
     wrap.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" data-tone="${esc(tone)}">
-      <div class="dlg-ico" aria-hidden="true">${esc(icon)}</div>
+      <div class="dlg-ico" aria-hidden="true">${ico(ICON_ALIAS[icon] || icon)}</div>
       <h3 id="dlgT">${esc(title)}</h3>
       ${text ? `<p>${esc(text)}</p>` : ''}
       <div class="dlg-act">
@@ -1409,7 +1412,7 @@ function renderFires() {
   const now = Date.now();
   const list = fires.filter((f) => f.status === 'active' && f.expiresAt > now).sort((a, b) => b.createdAt - a.createdAt);
   const busy = Boolean(trip && !trip.endedAt);
-  const card = (f) => `<div class="fire"><h3>🔥 ${esc(f.address)}</h3>
+  const card = (f) => `<div class="fire"><h3>${ico('local_fire_department')} ${esc(f.address)}</h3>
     <small>${esc(ago(f.createdAt))} · pelapor: ${esc(f.reporterName)}</small>
     <small><b>${esc(fireUnits(f))}</b></small>
     ${f.note ? `<small>${esc(f.note)}</small>` : ''}
@@ -1464,6 +1467,13 @@ async function submitFire(e) {
   }
 }
 
+/* ===== ikon marker unit (aset sendiri) ===== */
+// Alamat dihitung dari lokasi menyasah.js, jadi tetap benar walau URL halaman tanpa garis miring akhir.
+const TRUCK_IMG = new URL('img/pemadam.svg', import.meta.url).href;
+function unitIconHtml(label, fast) {
+  return `<div class="unit-wrap"><div class="unit-ico${fast ? ' fast' : ''}"><img src="${TRUCK_IMG}" alt="" draggable="false"></div><span class="unit-tag">${esc(label)}</span></div>`;
+}
+
 /* ===== popup detail unit (dipakai peta publik & peta aplikasi) ===== */
 const compass = (hd) => ['Utara', 'Timur Laut', 'Timur', 'Tenggara', 'Selatan', 'Barat Daya', 'Barat', 'Barat Laut'][Math.round(hd / 45) % 8];
 const agoSec = (ms) => {
@@ -1478,7 +1488,7 @@ function unitPopupHtml(u) {
   const hd = Number.isFinite(u.hd) && u.hd >= 0 ? `${compass(u.hd)} (${u.hd}°)` : 'Belum diketahui';
   const f = fires.find((x) => x.id === u.fireId && x.status === 'active' && x.expiresAt > Date.now());
   const fireTag = u.fireId
-    ? `<div class="fire-tag">🔥 Menuju kebakaran${f ? `: ${esc(f.address)}` : ''}</div>`
+    ? `<div class="fire-tag">${ico('local_fire_department')} Menuju kebakaran${f ? `: ${esc(f.address)}` : ''}</div>`
     : '';
   return `<div class="unit-pop">
     <h4>${esc(u.vehicleLabel)}</h4>
@@ -1551,7 +1561,7 @@ function drawUnits() {
     keep.add(u.uid);
     const label = `${u.vehicleLabel}`.slice(0, 18);
     const fast = u.kmh > 80;
-    const html = `<div class="unit-wrap"><div class="unit-ico${fast ? ' fast' : ''}">🚒</div><span class="unit-tag">${esc(label)}</span></div>`;
+    const html = unitIconHtml(label, fast);
     const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
     let m = liveMarkers.get(u.uid);
     if (!m) {
@@ -1676,7 +1686,7 @@ function pubDraw() {
   fresh.forEach((u) => {
     keep.add(u.uid);
     const fast = u.kmh > 80;
-    const html = `<div class="unit-wrap"><div class="unit-ico${fast ? ' fast' : ''}">🚒</div><span class="unit-tag">${esc(String(u.vehicleLabel).slice(0, 18))}</span></div>`;
+    const html = unitIconHtml(String(u.vehicleLabel).slice(0, 18), fast);
     const icon = L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17] });
     let m = pubMarkers.get(u.uid);
     if (m) {
@@ -1745,8 +1755,8 @@ function chatItem(m, withDel) {
     ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     : fmtDate(m.createdAt);
   const role = m.role === 'jalan'
-    ? '<span class="badge bad">🚒 Sedang jalan</span>'
-    : '<span class="badge ok">👀 Memantau</span>';
+    ? `<span class="badge bad">${ico('fire_truck')} Sedang jalan</span>`
+    : `<span class="badge ok">${ico('visibility')} Memantau</span>`;
   const kind = m.kind === 'image' || m.kind === 'audio' ? m.kind : 'text';
   const media = kind === 'text' ? '' : mediaHtml(m, kind);
   return `<div class="chat-msg${mine ? ' mine' : ''}" data-mid="${esc(m.id)}" data-mine="${mine ? 1 : 0}">
@@ -1881,7 +1891,7 @@ const blobToDataUrl = (b) => new Promise((res, rej) => {
 function mediaHtml(m, kind) {
   const url = mediaCache.get(m.mediaId);
   if (!url) {
-    const label = kind === 'image' ? '🖼 Ketuk untuk melihat gambar' : `🎤 Pesan suara ${fmtSec(Number(m.dur) || 0)} · ketuk untuk memuat`;
+    const label = kind === 'image' ? `${ico('image')} Ketuk untuk melihat gambar` : `${ico('mic')} Pesan suara ${fmtSec(Number(m.dur) || 0)} · ketuk untuk memuat`;
     return `<button type="button" class="chat-media" data-chatmedia="${esc(m.mediaId)}" data-kind="${kind}" data-dur="${Number(m.dur) || 0}">${label}</button>`;
   }
   return kind === 'image'
@@ -2043,18 +2053,20 @@ document.addEventListener('visibilitychange', chatEnsure);
 /* ===== panduan singkat (product tour) ===== */
 const TOUR_KEY = 'siaga_tour_v1';
 const TOUR_PUB = [
-  { el: '#pubMap', title: 'Pantauan langsung', text: 'Peta ini menampilkan unit pemadam yang sedang berjalan sekarang. Ketuk ikon 🚒 untuk melihat kecepatan dan arahnya.' },
+  { el: '#pubMap', title: 'Pantauan langsung', text: 'Peta ini menampilkan unit pemadam yang sedang berjalan sekarang. Ketuk ikon {truk} untuk melihat kecepatan dan arahnya.' },
   { el: '#pubChatList', title: 'Obrolan langsung', text: 'Baca obrolan para relawan di sini. Foto dan pesan suara tampil setelah diketuk.' },
   { el: '#btnGoogle', title: 'Ingin ikut serta?', text: 'Masuk dengan Google untuk mengirim pesan, melapor kebakaran, atau memulai perjalanan sebagai pengemudi.' }
 ];
 const TOUR_APP = [
   { el: '[data-tab="group"]', title: 'Mulai dari sini', text: 'Daftar sebagai pengemudi dan isi data SIM. Admin memverifikasi, lalu Anda bisa memulai perjalanan. Ketua BPK juga mendaftarkan kelompok dan armada di tab ini.' },
   { tab: 'trip', el: '#setup', title: 'Mulai perjalanan', text: 'Pilih kelompok dan kendaraan, tentukan tujuan bila perlu, lalu tekan Mulai Perjalanan. Kecepatan dipantau lewat GPS, jadi biarkan layar tetap menyala.' },
-  { tab: 'trip', el: '#mapWrap', title: 'Peta unit aktif', text: 'Unit yang sedang jalan muncul sebagai 🚒. Ketuk untuk melihat kecepatan dan arahnya. Ketuk peta untuk menaruh pin tujuan.' },
+  { tab: 'trip', el: '#mapWrap', title: 'Peta unit aktif', text: 'Unit yang sedang jalan muncul sebagai {truk}. Ketuk untuk melihat kecepatan dan arahnya. Ketuk peta untuk menaruh pin tujuan.' },
   { el: '[data-tab="fire"]', title: 'Lapor kebakaran', text: 'Kirim titik lokasi kebakaran ke semua pengguna. Jangan kirim laporan palsu. Untuk keadaan darurat, hubungi 113 lebih dulu.' },
   { el: '[data-tab="chat"]', title: 'Obrolan bersama', text: 'Ngobrol dengan relawan lain lewat teks, foto, atau pesan suara. Pesan tidak bisa dikirim saat kendaraan melaju.' }
 ];
 let tour = null; // { mode, i, steps }
+// {truk} di dalam teks panduan diganti gambar mobil pemadam yang sama dengan di peta
+const tourRich = (t) => esc(t).replace(/\{truk\}/g, `<img src="${TRUCK_IMG}" alt="mobil pemadam">`);
 
 const tourKeyOf = (mode) => (mode === 'app' ? `${TOUR_KEY}_app_${me ? me.uid : ''}` : `${TOUR_KEY}_pub`);
 function tourSeen(mode) { try { return localStorage.getItem(tourKeyOf(mode)) === '1'; } catch (e) { return true; } }
@@ -2113,7 +2125,7 @@ function tourGo(dir) {
   const s = tour.steps[i];
   $('tourCount').textContent = `${i + 1} / ${tour.steps.length}`;
   $('tourTitle').textContent = s.title;
-  $('tourText').textContent = s.text;
+  $('tourText').innerHTML = tourRich(s.text);
   $('tourDots').innerHTML = tour.steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
   $('tourPrev').hidden = i === 0;
   $('tourNext').textContent = i >= tour.steps.length - 1 ? 'Selesai' : 'Lanjut';

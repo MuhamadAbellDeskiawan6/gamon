@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet"/>
 <link rel="stylesheet" href="menyasah.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 </head>
@@ -42,7 +43,7 @@
     <h2>Relawan aktif sekarang</h2>
     <p class="notice" id="pubCount">Memuat…</p>
     <div id="pubMap" class="sg-map"></div>
-    <p class="hint">Dapat dilihat tanpa login. Unit tampil selama perjalanannya aktif. Ketuk ikon 🚒 untuk melihat detail kecepatannya.</p>
+    <p class="hint">Dapat dilihat tanpa login. Unit tampil selama perjalanannya aktif. Ketuk ikon <img src="img/pemadam.svg" alt="mobil pemadam" width="24" height="24" style="vertical-align:middle;margin:-4px 2px"> untuk melihat detail kecepatannya.</p>
 
     <h3 style="margin-top:18px">Obrolan langsung</h3>
     <div id="pubChatList" class="chat-list" aria-live="polite"></div>
@@ -183,8 +184,8 @@
           <button class="btn sm" id="btnRecSend" type="button">Kirim</button>
         </div>
         <form id="formChat" class="chat-form" autocomplete="off">
-          <button class="btn alt chat-ico" id="btnChatImg" type="button" aria-label="Kirim gambar">📷</button>
-          <button class="btn alt chat-ico" id="btnChatMic" type="button" aria-label="Rekam pesan suara">🎤</button>
+          <button class="btn alt chat-ico" id="btnChatImg" type="button" aria-label="Kirim gambar"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span></button>
+          <button class="btn alt chat-ico" id="btnChatMic" type="button" aria-label="Rekam pesan suara"><span class="material-symbols-outlined" aria-hidden="true">mic</span></button>
           <input id="chatInput" maxlength="300" placeholder="Tulis pesan…">
           <button class="btn" id="btnChatSend" type="submit">Kirim</button>
           <input id="chatFile" type="file" accept="image/*" hidden>
@@ -247,7 +248,7 @@
 </div>
 <div id="overAlert" class="over" role="alert" aria-live="assertive" hidden>
   <span class="over-tag">PERINGATAN</span>
-  <div class="over-ico" aria-hidden="true">⚠</div>
+  <div class="over-ico" aria-hidden="true"><span class="material-symbols-outlined">warning</span></div>
   <div class="over-spd" id="overSpd">0</div>
   <div class="over-unit">km/jam</div>
   <div class="over-title">MELEBIHI BATAS!<br>PELANKAN SEKARANG</div>
