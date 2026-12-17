@@ -72,6 +72,7 @@ onAuthStateChanged(auth, async (user) => {
     me = null;
     $('app').hidden = true; $('gate').hidden = false;
     $('who').hidden = true; $('btnLogout').hidden = true;
+    acctSet(null);
     pubStart();
     tourAuto();
     return;
@@ -80,6 +81,7 @@ onAuthStateChanged(auth, async (user) => {
   pubStop();
   tourStop(true);
   me = user;
+  acctSet(user);
   $('gate').hidden = true; $('app').hidden = false;
   $('who').hidden = false; $('who').textContent = user.displayName || user.email;
   $('btnLogout').hidden = false;
@@ -2183,7 +2185,7 @@ function tourStop(mark) {
   if (t.mode === 'app' && me) { showTab('trip'); window.scrollTo({ top: 0 }); }
 }
 
-$('btnTour').addEventListener('click', () => { if (!tour) startTour(me ? 'app' : 'pub'); });
+document.querySelectorAll('[data-tour-btn]').forEach((b) => b.addEventListener('click', () => { acctClose(); if (!tour) startTour(me ? 'app' : 'pub'); }));
 
 /* ===== panah penanda tab bisa digeser ===== */
 function tabsArrowsInit() {
@@ -2242,3 +2244,41 @@ function driverAlertFlash() {
   clearTimeout(drvFlashT);
   drvFlashT = setTimeout(() => pill.classList.remove('warn'), 10000);
 }
+
+/* ===== menu akun (avatar) ===== */
+function acctSet(user) {
+  const acct = $('acct'), pub = $('btnTourPub');
+  if (!acct || !pub) return;
+  acct.hidden = !user;
+  pub.hidden = Boolean(user);
+  acctClose();
+  if (!user) return;
+  const name = String(user.displayName || user.email || 'Pengguna');
+  $('acctMail').textContent = user.email || '';
+  $('acctInitial').textContent = name.trim().charAt(0).toUpperCase() || '?';
+  const img = $('acctImg');
+  if (user.photoURL) {
+    img.onerror = () => { img.hidden = true; };
+    img.src = user.photoURL;
+    img.hidden = false;
+  } else {
+    img.hidden = true;
+  }
+}
+function acctClose(refocus) {
+  const card = $('acctCard'), btn = $('btnAcct');
+  if (!card || card.hidden) return;
+  card.hidden = true;
+  btn.setAttribute('aria-expanded', 'false');
+  if (refocus) btn.focus();
+}
+function acctToggle() {
+  const card = $('acctCard'), btn = $('btnAcct');
+  if (!card.hidden) { acctClose(); return; }
+  card.hidden = false; // animasi mobil pemadam diputar ulang tiap kartu dibuka
+  btn.setAttribute('aria-expanded', 'true');
+}
+$('btnAcct').addEventListener('click', (e) => { e.stopPropagation(); acctToggle(); });
+$('acctCard').addEventListener('click', (e) => { if (e.target.closest('.acct-item')) acctClose(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#acct')) acctClose(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('acctCard').hidden && !document.querySelector('.dlg-wrap')) acctClose(true); });

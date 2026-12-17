@@ -18,9 +18,23 @@
   <div class="wrap bar">
     <a class="brand" href="../index.html">Gamon Space</a>
     <div class="bar-right">
-            <button id="btnTour" class="btn sm alt" type="button">Panduan</button>
-      <span id="who" class="who" hidden></span>
-      <button id="btnLogout" class="btn sm alt" type="button" hidden>Keluar</button>
+      <button id="btnTourPub" class="btn sm alt" type="button" data-tour-btn>Panduan</button>
+      <div class="acct" id="acct" hidden>
+        <button id="btnAcct" class="avatar-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acctCard" aria-label="Menu akun">
+          <img id="acctImg" alt="" referrerpolicy="no-referrer" hidden><span id="acctInitial">?</span>
+          <span class="av-flame material-symbols-outlined" aria-hidden="true">local_fire_department</span>
+        </button>
+        <div id="acctCard" class="acct-card" role="menu" hidden>
+          <div class="acct-road" aria-hidden="true">
+            <span class="acct-fire material-symbols-outlined">local_fire_department</span>
+            <span class="acct-puff material-symbols-outlined">cloud</span>
+            <span class="acct-truck"></span>
+          </div>
+          <div class="acct-head"><b id="who" class="acct-name"></b><small id="acctMail" class="acct-mail"></small></div>
+          <button id="btnTour" class="acct-item" type="button" role="menuitem" data-tour-btn><span class="material-symbols-outlined" aria-hidden="true">help</span>Panduan</button>
+          <button id="btnLogout" class="acct-item danger" type="button" role="menuitem"><span class="material-symbols-outlined" aria-hidden="true">logout</span>Keluar</button>
+        </div>
+      </div>
     </div>
   </div>
 </header>
