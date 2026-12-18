@@ -324,3 +324,13 @@ body.driver-mode #btnStop{grid-column:1 / -1;margin:0;padding:12px}
   .av-flame,.acct-card,.acct-item{animation:none}
   .acct-road{display:none}
 }
+
+/* ===== bagian teks SEO ===== */
+.seo h2{font-size:1.35rem}
+.seo h3{font-size:1.05rem;margin-top:14px}
+.seo p,.seo li{color:var(--mute);font-size:.92rem}
+.seo ul{margin:6px 0 0;padding-left:20px}
+.seo details{margin-top:8px;border:2px solid var(--ink);border-radius:12px;background:#fff}
+.seo summary{padding:10px 12px;font-weight:600;font-size:.92rem;cursor:pointer}
+.seo details p{margin:0;padding:0 12px 12px}
+body.driver-mode .seo{display:none!important}

@@ -1,5 +1,6 @@
 {
   "redirects": [
+        { "source": "/menyasah/index.html", "destination": "/menyasah/", "permanent": true },
     { "source": "/user/siaga/:path*", "destination": "/menyasah/:path*", "permanent": true },
     { "source": "/user/menyasah/:path*", "destination": "/menyasah/:path*", "permanent": true },
     {

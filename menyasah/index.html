@@ -3,8 +3,21 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-<title>Menyasah Api | Gamon Space</title>
-<meta name="description" content="Menyasah Api memantau kecepatan armada pemadam (BPK) di Banjarmasin lewat GPS, memverifikasi SIM pengemudi, dan menyimpan riwayat perjalanan."/>
+<title>Menyasah Api: Pantau Pemadam Kebakaran Banjarmasin (BPK)</title>
+<meta name="description" content="Pantau posisi dan kecepatan armada pemadam kebakaran serta relawan BPK di Banjarmasin secara langsung. Lapor kebakaran, verifikasi SIM pengemudi, gratis."/>
+<meta name="keywords" content="menyasah api, bpk banjarmasin, balakar, relawan kebakaran banjarmasin, pemadam kebakaran banjarmasin, kebakaran banjarmasin, pantau armada pemadam"/>
+<meta name="robots" content="index, follow, max-image-preview:large"/>
+<link rel="canonical" href="https://gamonspace.my.id/menyasah/"/>
+<meta property="og:site_name" content="Gamon Space"/>
+<meta property="og:title" content="Menyasah Api: Pantau Pemadam Kebakaran Banjarmasin"/>
+<meta property="og:description" content="Lihat armada pemadam dan relawan BPK yang sedang berjalan di Banjarmasin, lengkap dengan kecepatan dan obrolan langsung."/>
+<meta property="og:type" content="website"/>
+<meta property="og:locale" content="id_ID"/>
+<meta property="og:url" content="https://gamonspace.my.id/menyasah/"/>
+<meta property="og:image" content="https://gamonspace.my.id/image/logo/gamonspace.png"/>
+<meta name="twitter:card" content="summary"/>
+<meta name="geo.region" content="ID-KS"/>
+<meta name="geo.placename" content="Banjarmasin, Kalimantan Selatan"/>
 <link rel="icon" type="image/png" href="../image/logo/gamonspace.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -12,6 +25,45 @@
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet"/>
 <link rel="stylesheet" href="menyasah.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://gamonspace.my.id/menyasah/#app",
+      "name": "Menyasah Api",
+      "url": "https://gamonspace.my.id/menyasah/",
+      "description": "Alat bantu gratis untuk memantau posisi dan kecepatan armada pemadam kebakaran serta relawan BPK di Banjarmasin lewat GPS, memverifikasi SIM pengemudi, dan menyimpan riwayat perjalanan.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Web (browser di HP atau laptop)",
+      "inLanguage": "id-ID",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
+      "areaServed": { "@type": "City", "name": "Banjarmasin" },
+      "keywords": "menyasah api, bpk banjarmasin, balakar, relawan kebakaran banjarmasin, pemadam kebakaran banjarmasin",
+      "publisher": { "@id": "https://gamonspace.my.id/#org" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Gamon Space", "item": "https://gamonspace.my.id/" },
+        { "@type": "ListItem", "position": 2, "name": "Menyasah Api", "item": "https://gamonspace.my.id/menyasah/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Apa itu Menyasah Api?", "acceptedAnswer": { "@type": "Answer", "text": "Menyasah Api adalah alat bantu web gratis untuk kelompok BPK dan relawan kebakaran di Banjarmasin. Fiturnya memantau kecepatan armada lewat GPS, memverifikasi SIM pengemudi, dan menyimpan riwayat perjalanan." } },
+        { "@type": "Question", "name": "Bisakah saya melihat posisi pemadam kebakaran yang sedang berjalan?", "acceptedAnswer": { "@type": "Answer", "text": "Bisa. Peta di halaman ini menampilkan unit yang perjalanannya sedang aktif tanpa perlu login. Ketuk ikon mobil pemadam untuk melihat kecepatan dan arahnya." } },
+        { "@type": "Question", "name": "Bagaimana cara melapor kebakaran di Banjarmasin?", "acceptedAnswer": { "@type": "Answer", "text": "Untuk keadaan darurat, hubungi 113 lebih dulu. Pengguna yang masuk dengan Google dapat mengirim titik lokasi kebakaran lewat tab Lapor Kebakaran sebagai informasi tambahan bagi armada BPK." } },
+        { "@type": "Question", "name": "Apakah Menyasah Api layanan resmi pemadam kebakaran?", "acceptedAnswer": { "@type": "Answer", "text": "Bukan. Menyasah Api dikembangkan oleh Gamon Space sebagai alat bantu kelompok relawan dan bukan pengganti layanan darurat resmi." } },
+        { "@type": "Question", "name": "Bagaimana Menyasah Api membantu mencegah kecelakaan armada?", "acceptedAnswer": { "@type": "Answer", "text": "Pengemudi mendapat peringatan suara, getar, dan layar saat melewati batas kecepatan. Hanya pengemudi dengan SIM terverifikasi yang bisa memulai perjalanan, dan riwayat tersimpan untuk bahan evaluasi kelompok." } }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body data-page="menyasah">
 <header class="topbar">
@@ -41,7 +93,7 @@
 
 <main class="wrap">
   <h1 class="title">Menyasah Api</h1>
-  <p class="lead">Pantau kecepatan armada BPK, pastikan pengemudi ber-SIM, dan simpan riwayat perjalanan.</p>
+  <p class="lead">Pantau pemadam kebakaran dan relawan BPK di Banjarmasin secara langsung, pastikan pengemudi ber-SIM, dan jaga keselamatan di jalan.</p>
 
   <!-- MASUK -->
     <section id="gate" class="card" hidden>
@@ -244,6 +296,26 @@
 
       <div id="ownerBox"></div>
     </section>
+  </section>
+    <noscript><p class="notice bad">Menyasah Api memerlukan JavaScript. Aktifkan JavaScript di browser Anda untuk melihat peta dan obrolan.</p></noscript>
+
+  <section id="tentang" class="card seo" aria-labelledby="tentangH">
+    <h2 id="tentangH">Tentang Menyasah Api, pantauan pemadam kebakaran Banjarmasin</h2>
+    <p>Menyasah Api membantu kelompok BPK dan relawan kebakaran di Banjarmasin menjaga keselamatan di jalan saat bergegas menuju lokasi kebakaran. Armada yang sedang berjalan tampil di peta beserta kecepatannya, pengemudi wajib ber-SIM terverifikasi, dan setiap perjalanan tersimpan sebagai bahan evaluasi.</p>
+    <h3>Fitur utama</h3>
+    <ul>
+      <li>Peta unit pemadam dan relawan yang sedang aktif, bisa dilihat tanpa login.</li>
+      <li>Peringatan suara, getar, dan layar saat kecepatan melewati batas.</li>
+      <li>Laporan kebakaran untuk seluruh pengguna, plus obrolan langsung relawan.</li>
+      <li>Riwayat perjalanan dan kartu perjalanan untuk kelompok BPK.</li>
+    </ul>
+    <h3>Pertanyaan umum</h3>
+    <details><summary>Apa itu Menyasah Api?</summary><p>Menyasah Api adalah alat bantu web gratis untuk kelompok BPK dan relawan kebakaran di Banjarmasin. Fiturnya memantau kecepatan armada lewat GPS, memverifikasi SIM pengemudi, dan menyimpan riwayat perjalanan.</p></details>
+    <details><summary>Bisakah saya melihat posisi pemadam kebakaran yang sedang berjalan?</summary><p>Bisa. Peta di halaman ini menampilkan unit yang perjalanannya sedang aktif tanpa perlu login. Ketuk ikon mobil pemadam untuk melihat kecepatan dan arahnya.</p></details>
+    <details><summary>Bagaimana cara melapor kebakaran di Banjarmasin?</summary><p>Untuk keadaan darurat, hubungi 113 lebih dulu. Pengguna yang masuk dengan Google dapat mengirim titik lokasi kebakaran lewat tab Lapor Kebakaran sebagai informasi tambahan bagi armada BPK.</p></details>
+    <details><summary>Apakah Menyasah Api layanan resmi pemadam kebakaran?</summary><p>Bukan. Menyasah Api dikembangkan oleh Gamon Space sebagai alat bantu kelompok relawan dan bukan pengganti layanan darurat resmi.</p></details>
+    <details><summary>Bagaimana Menyasah Api membantu mencegah kecelakaan armada?</summary><p>Pengemudi mendapat peringatan suara, getar, dan layar saat melewati batas kecepatan. Hanya pengemudi dengan SIM terverifikasi yang bisa memulai perjalanan, dan riwayat tersimpan untuk bahan evaluasi kelompok.</p></details>
+    <p class="hint">Dikembangkan oleh <a href="../index.html">Gamon Space</a>, Banjarmasin, Kalimantan Selatan.</p>
   </section>
 </main>
 
