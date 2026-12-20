@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Curhat Acak | Gamon Space</title>
+<meta name="description" content="Curhat Acak Gamon Space: pilih masalah galaumu, lalu ngobrol anonim dengan orang yang sedang senasib."/>
+<link rel="icon" type="image/svg+xml" href="../../image/logo/gamonspace.svg"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--sky:#d4e9f5;--ink:#0b2342;--coral:#ff5c7a;--sun:#ffd66b;--white:#fff;--mute:#47607c;--f-d:"Bricolage Grotesque","Inter",system-ui,sans-serif;--f-b:"Inter",system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font-family:var(--f-b);background:var(--sky);color:var(--ink);line-height:1.55;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0)}
+h1,h2{font-family:var(--f-d);font-weight:800;letter-spacing:-.025em;line-height:1.1;margin:0}
+p{margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:2px solid var(--ink);background:var(--sky)}
+.top a.brand{font:800 1.1rem var(--f-d);text-decoration:none}
+.top a.back{font-weight:600;font-size:.9rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);color:var(--ink);font:600 1rem var(--f-b);text-decoration:none;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:4px 4px 0 var(--ink)}
+.btn.alt{background:var(--white)}
+.btn.sun{background:var(--sun)}
+.btn.sm{padding:7px 12px;font-size:.85rem;box-shadow:3px 3px 0 var(--ink)}
+.page{flex:1;min-height:0;display:flex;flex-direction:column}
+.center{width:min(560px,calc(100% - 32px));margin:24px auto;display:grid;gap:16px}
+.card{padding:22px;border:2px solid var(--ink);border-radius:20px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
+.card h1,.card h2{font-size:1.7rem;margin-bottom:8px}
+.card p{color:var(--mute)}
+.eyebrow{display:inline-block;padding:4px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font:600 .8rem var(--f-b);margin-bottom:12px;box-shadow:2px 2px 0 var(--ink)}
+label{display:block;margin:18px 0 6px;font-weight:700}
+select{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;background:var(--white);font:500 1rem var(--f-b);color:var(--ink)}
+.rules{margin:16px 0 0;padding-left:20px;color:var(--mute);font-size:.9rem}
+.rules li{margin-bottom:4px}
+.note{padding:14px 16px;border:2px solid var(--ink);border-radius:14px;background:#fff0bf;font-size:.9rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.spinner{width:54px;height:54px;margin:8px auto 18px;border:5px solid var(--sun);border-top-color:var(--coral);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tc{text-align:center}
+/* chat */
+.chat{flex:1;min-height:0;display:flex;flex-direction:column;width:min(720px,100%);margin:0 auto;border-left:2px solid var(--ink);border-right:2px solid var(--ink);background:var(--white)}
+.chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:2px solid var(--ink);background:var(--sun)}
+.chat-head strong{display:block;font:800 1.05rem var(--f-d)}
+.chat-head small{display:block;color:var(--ink);opacity:.8;font-size:.78rem}
+.chat-actions{display:flex;gap:8px;flex:none}
+.msgs{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#f4faff}
+.sys{align-self:center;max-width:90%;padding:6px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--white);font-size:.78rem;text-align:center}
+.bub{max-width:80%;padding:9px 13px;border:2px solid var(--ink);border-radius:16px;word-break:break-word;white-space:pre-wrap;box-shadow:3px 3px 0 var(--ink)}
+.bub.me{align-self:flex-end;background:var(--coral);border-bottom-right-radius:4px}
+.bub.them{align-self:flex-start;background:var(--white);border-bottom-left-radius:4px}
+.compose{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));border-top:2px solid var(--ink);background:var(--sky)}
+.compose input{flex:1;min-width:0;padding:11px 12px;border:2px solid var(--ink);border-radius:12px;font:500 1rem var(--f-b)}
+.compose input:disabled{background:#e6edf3}
+dialog{border:2px solid var(--ink);border-radius:18px;padding:20px;box-shadow:6px 6px 0 var(--ink);width:min(380px,calc(100% - 32px))}
+dialog::backdrop{background:rgba(11,35,66,.5)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);z-index:99;max-width:90%;padding:10px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--white);font-size:.9rem}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../../">Gamon Space</a>
+  <div style="display:flex;align-items:center;gap:12px">
+    <a class="back" href="../../#produk">Semua produk</a>
+    <button class="btn alt sm" id="btn-logout" type="button" hidden>Keluar</button>
+  </div>
+</header>
+
+<main class="page">
+
+  <!-- 0. Memuat / belum masuk -->
+  <section id="v-gate" class="center">
+    <div class="card" id="gate-card"><p>Memuat…</p></div>
+  </section>
+
+  <!-- 0b. Masuk dengan Google -->
+  <section id="v-login" class="center" hidden>
+    <div class="card">
+      <span class="eyebrow">Curhat Acak</span>
+      <h1>Masuk dulu</h1>
+      <p>Masuk dengan akun Google kamu. Tidak perlu membuat password, akun baru dibuat otomatis saat pertama kali masuk. Nama aslimu tidak ditampilkan ke lawan bicara.</p>
+      <p id="login-msg" role="alert" style="color:#c62839;min-height:1.2em;margin-top:10px"></p>
+      <div class="row"><button class="btn" id="btn-google" type="button">Masuk dengan Google</button></div>
+    </div>
+  </section>
+
+  <!-- 1. Pilih masalah galau -->
+  <section id="v-pick" class="center" hidden>
+    <div class="card">
+      <span class="eyebrow">Curhat Acak</span>
+      <h1>Lagi galau soal apa?</h1>
+      <p>Pilih masalahmu. Kami carikan orang lain yang sedang mengalami hal serupa, lalu kalian ngobrol secara anonim.</p>
+      <label for="topic">Masalah galaumu</label>
+      <select id="topic"><option value="">— Pilih salah satu —</option></select>
+      <ul class="rules">
+        <li>Kamu memakai nama samaran. Jangan bagikan nomor HP, alamat, atau data pribadi.</li>
+        <li>Obrolan ini bukan konseling profesional.</li>
+        <li>Pesan kasar atau tidak pantas bisa dilaporkan.</li>
+      </ul>
+      <div class="row"><button class="btn" id="btn-start" type="button">Cari teman curhat</button></div>
+    </div>
+    <div class="note"><strong>Perlu bantuan segera?</strong> Hubungi layanan Sejiwa Kementerian Kesehatan RI di <strong>119 ext. 8</strong> (gratis, 24 jam) bila kamu atau temanmu membutuhkan bantuan.</div>
+  </section>
+
+  <!-- 2. Menunggu pasangan -->
+  <section id="v-wait" class="center" hidden>
+    <div class="card tc">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2>Mencari teman senasib…</h2>
+      <p id="wait-info">Topik: -</p>
+      <p id="wait-hint" style="margin-top:10px;font-size:.9rem">Biarkan halaman ini tetap terbuka.</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn sun" id="btn-any" type="button" hidden>Cocokkan dengan topik apa saja</button>
+        <button class="btn alt" id="btn-cancel" type="button">Batal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Ruang chat -->
+  <section id="v-chat" class="chat" hidden>
+    <div class="chat-head">
+      <div><strong id="peer-name">Teman anonim</strong><small id="peer-topic"></small></div>
+      <div class="chat-actions">
+        <button class="btn alt sm" id="btn-report" type="button">Laporkan</button>
+        <button class="btn sm" id="btn-end" type="button">Akhiri</button>
+      </div>
+    </div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="compose">
+      <input id="msg-input" type="text" maxlength="500" placeholder="Tulis pesan…" autocomplete="off"/>
+      <button class="btn sm" id="btn-send" type="button">Kirim</button>
+    </div>
+  </section>
+
+  <!-- 4. Selesai -->
+  <section id="v-ended" class="center" hidden>
+    <div class="card tc">
+      <h2>Obrolan selesai</h2>
+      <p>Terima kasih sudah berbagi cerita. Obrolan ini tidak bisa dibuka lagi dari sisimu.</p>
+      <div class="row" style="justify-content:center"><button class="btn" id="btn-again" type="button">Curhat lagi</button></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg-report">
+  <h2 style="font-size:1.3rem">Laporkan lawan bicara</h2>
+  <label for="report-reason" style="margin-top:12px">Alasan</label>
+  <select id="report-reason">
+    <option value="kasar">Kata-kata kasar / melecehkan</option>
+    <option value="spam">Spam / promosi</option>
+    <option value="minta_kontak">Memaksa meminta kontak pribadi</option>
+    <option value="tidak_pantas">Konten tidak pantas</option>
+    <option value="lainnya">Lainnya</option>
+  </select>
+  <div class="row"><button class="btn" id="report-send" type="button">Kirim laporan</button><button class="btn alt" id="report-cancel" type="button">Batal</button></div>
+</dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, collection, setDoc, deleteDoc, updateDoc, addDoc, getDocs,
+  query, where, orderBy, limit, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== WAJIB DIISI ======
+   Salin objek firebaseConfig yang SAMA dari user/marketplace/assets/app.js
+   (project Firebase yang sama supaya login Marketplace ikut berlaku di sini). */
+const firebaseConfig = {
+  apiKey: 'AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ',
+  authDomain: 'gamon-tawing.firebaseapp.com',
+  projectId: 'gamon-tawing',
+  storageBucket: 'gamon-tawing.firebasestorage.app',
+  messagingSenderId: '370162915989',
+  appId: '1:370162915989:web:76779062da83aa0c5c999c',
+  measurementId: 'G-DDRQKDZXV7'
+};
+
+/* Id topik HARUS sama persis dengan daftar di rcTopic() pada firestore.rules */
+const TOPICS = [
+  { id: "putus",        label: "Baru putus, masih sakit" },
+  { id: "ldr",          label: "Capek LDR" },
+  { id: "ghosting",     label: "Di-ghosting" },
+  { id: "digantung",    label: "Digantung, tidak ada kejelasan" },
+  { id: "bertepuk",     label: "Cinta bertepuk sebelah tangan" },
+  { id: "diselingkuhi", label: "Diselingkuhi" },
+  { id: "move_on",      label: "Susah move on" },
+  { id: "kangen",       label: "Kangen mantan" },
+  { id: "tak_direstui", label: "Hubungan tidak direstui" },
+  { id: "kesepian",     label: "Merasa kesepian" },
+  { id: "overthinking", label: "Overthinking soal hubungan" },
+  { id: "toxic",        label: "Terjebak hubungan toxic" }
+];
+const topicLabel = id => (TOPICS.find(t => t.id === id) || {}).label || id;
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+const views = ["gate", "login", "pick", "wait", "chat", "ended"];
+function show(name) { views.forEach(v => { $("v-" + v).hidden = v !== name; }); }
+function toast(t) {
+  const n = document.createElement("div");
+  n.className = "toast"; n.textContent = t; document.body.appendChild(n);
+  setTimeout(() => n.remove(), 3200);
+}
+
+/* isi dropdown */
+TOPICS.forEach(t => {
+  const o = document.createElement("option");
+  o.value = t.id; o.textContent = t.label; $("topic").appendChild(o);
+});
+
+/* ---------- state ---------- */
+let me = null, myTopic = "", anyMode = false, searching = false, scanning = false;
+let unsubQueue = null, unsubRoom = null, unsubMsgs = null;
+let heartbeat = null, scanTimer = null, anyTimer = null;
+let roomRef = null, roomData = null, otherId = "", roomEnded = false;
+
+const ADJ = ["Kopi", "Senja", "Hujan", "Bulan", "Mendung", "Pelangi", "Sunyi", "Teduh", "Rindu", "Embun"];
+const NOUN = ["Pahit", "Manis", "Biru", "Lembut", "Tenang", "Hangat", "Kelabu", "Cerah", "Sendu", "Santai"];
+function randNick() {
+  const a = ADJ[Math.floor(Math.random() * ADJ.length)];
+  const b = NOUN[Math.floor(Math.random() * NOUN.length)];
+  return a + " " + b + " " + (10 + Math.floor(Math.random() * 90));
+}
+
+/* ---------- masuk dengan Google (di halaman ini, tanpa pindah halaman) ---------- */
+onAuthStateChanged(auth, user => {
+  me = user;
+  $("btn-logout").hidden = !user;
+  if (!user) {
+    if (!roomRef && !searching) show("login");
+    return;
+  }
+  if (!user.emailVerified) {
+    $("login-msg").textContent = "Email akun Google ini belum terverifikasi. Coba akun Google lain.";
+    signOut(auth);
+    return;
+  }
+  $("login-msg").textContent = "";
+  if (!roomRef && !searching) show("pick");
+});
+
+$("btn-google").onclick = async () => {
+  const btn = $("btn-google");
+  const msg = $("login-msg");
+  msg.textContent = "";
+  btn.disabled = true;
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithPopup(auth, provider);   // onAuthStateChanged menampilkan halaman pilih topik
+  } catch (e) {
+    const code = String((e && e.code) || "");
+    if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+      msg.textContent =
+        code === "auth/popup-blocked" ? "Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi." :
+        code === "auth/unauthorized-domain" ? "Domain ini belum diizinkan di Firebase (Authentication > Settings > Authorized domains)." :
+        code === "auth/network-request-failed" ? "Koneksi gagal. Coba lagi dalam beberapa saat." :
+        "Masuk dengan Google gagal. Coba lagi.";
+    }
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("btn-logout").onclick = async () => {
+  if (searching) await stopSearch(true);
+  if (roomRef) {
+    if (unsubRoom) unsubRoom();
+    if (unsubMsgs) unsubMsgs();
+    unsubRoom = unsubMsgs = null; roomRef = null; roomData = null; otherId = "";
+  }
+  await signOut(auth);
+};
+
+/* ---------- cari pasangan ---------- */
+$("btn-start").onclick = async () => {
+  myTopic = $("topic").value;
+  if (!myTopic) { toast("Pilih masalah galaumu dulu."); return; }
+  anyMode = false;
+  await startSearch();
+};
+
+async function startSearch() {
+  const qref = doc(db, "randomchat_queue", me.uid);
+  $("btn-start").disabled = true;
+  try {
+    try { await deleteDoc(qref); } catch (e) {}               // buang sisa antrean lama
+    await setDoc(qref, { uid: me.uid, nick: randNick(), topic: myTopic, status: "waiting", at: Date.now() });
+  } catch (e) {
+    console.error(e); toast("Gagal masuk antrean. Coba lagi."); $("btn-start").disabled = false; return;
+  }
+  $("btn-start").disabled = false;
+  searching = true;
+  $("wait-info").textContent = "Topik: " + topicLabel(myTopic);
+  $("wait-hint").textContent = "Biarkan halaman ini tetap terbuka.";
+  $("btn-any").hidden = true;
+  show("wait");
+
+  unsubQueue = onSnapshot(qref, s => {
+    const d = s.data();
+    if (d && d.status === "matched" && d.roomId) enterRoom(d.roomId);
+  });
+  heartbeat = setInterval(() => updateDoc(qref, { at: Date.now() }).catch(() => {}), 15000);
+  scanTimer = setInterval(scan, 3000);
+  scan();
+  anyTimer = setTimeout(() => { if (searching) $("btn-any").hidden = false; }, 30000);
+}
+
+$("btn-any").onclick = () => {
+  anyMode = true; $("btn-any").hidden = true;
+  $("wait-hint").textContent = "Mencari dari semua topik…";
+  scan();
+};
+$("btn-cancel").onclick = async () => { await stopSearch(true); show("pick"); };
+
+async function stopSearch(deleteQueue) {
+  searching = false;
+  clearInterval(heartbeat); clearInterval(scanTimer); clearTimeout(anyTimer);
+  if (unsubQueue) { unsubQueue(); unsubQueue = null; }
+  if (deleteQueue && me) { try { await deleteDoc(doc(db, "randomchat_queue", me.uid)); } catch (e) {} }
+}
+
+async function scan() {
+  if (!searching || scanning) return;
+  scanning = true;
+  try {
+    const cons = [where("status", "==", "waiting")];
+    if (!anyMode) cons.push(where("topic", "==", myTopic));
+    const snap = await getDocs(query(collection(db, "randomchat_queue"), ...cons));
+    const now = Date.now();
+    const list = snap.docs.map(d => d.data())
+      .filter(x => x.uid !== me.uid && now - x.at < 45000)               // abaikan antrean basi
+      .sort((a, b) => ((b.topic === myTopic) - (a.topic === myTopic)) || (a.at - b.at));
+    for (const cand of list) {
+      if (!searching) break;
+      if (await tryMatch(cand)) break;
+    }
+  } catch (e) { console.warn("scan", e); }
+  scanning = false;
+}
+
+async function tryMatch(cand) {
+  const mine = doc(db, "randomchat_queue", me.uid);
+  const theirs = doc(db, "randomchat_queue", cand.uid);
+  const rRef = doc(collection(db, "randomchat_rooms"));
+  try {
+    await runTransaction(db, async tx => {
+      const [a, b] = await Promise.all([tx.get(mine), tx.get(theirs)]);
+      if (!a.exists() || a.data().status !== "waiting") throw new Error("me");
+      if (!b.exists() || b.data().status !== "waiting") throw new Error("them");
+      const A = a.data(), B = b.data();
+      tx.set(rRef, {
+        members: [me.uid, cand.uid],
+        nicks: { [me.uid]: A.nick, [cand.uid]: B.nick },
+        topics: { [me.uid]: A.topic, [cand.uid]: B.topic },
+        status: "active", createdBy: me.uid, createdAt: Date.now()
+      });
+      tx.update(mine, { status: "matched", roomId: rRef.id });
+      tx.update(theirs, { status: "matched", roomId: rRef.id });
+    });
+    return true;
+  } catch (e) { return false; }   // sudah diambil orang lain / bentrok: coba kandidat berikutnya
+}
+
+/* ---------- ruang chat ---------- */
+async function enterRoom(roomId) {
+  if (roomRef) return;
+  await stopSearch(true);
+  roomRef = doc(db, "randomchat_rooms", roomId);
+  roomEnded = false;
+  $("msgs").textContent = "";
+  addSys("Kalian dipasangkan. Ingat: jangan bagikan data pribadi.");
+  show("chat");
+
+  unsubRoom = onSnapshot(roomRef, s => {
+    const r = s.data(); if (!r) return;
+    roomData = r;
+    otherId = r.members.find(x => x !== me.uid);
+    $("peer-name").textContent = r.nicks[otherId] || "Teman anonim";
+    $("peer-topic").textContent = "Galau: " + topicLabel(r.topics[otherId]) + " · Kamu: " + topicLabel(r.topics[me.uid]);
+    if (r.status === "ended" && !roomEnded) {
+      roomEnded = true;
+      addSys(r.endedBy === me.uid ? "Kamu mengakhiri obrolan." : "Lawan bicara mengakhiri obrolan.");
+      lockInput();
+    }
+  }, e => console.warn(e));
+
+  unsubMsgs = onSnapshot(query(collection(roomRef, "messages"), orderBy("createdAt"), limit(300)), snap => {
+    const box = $("msgs");
+    box.querySelectorAll(".bub").forEach(n => n.remove());
+    snap.docs.forEach(d => {
+      const m = d.data();
+      const n = document.createElement("div");
+      n.className = "bub " + (m.senderId === me.uid ? "me" : "them");
+      n.textContent = m.text;
+      box.appendChild(n);
+    });
+    box.scrollTop = box.scrollHeight;
+  }, e => console.warn(e));
+}
+
+function addSys(t) {
+  const n = document.createElement("div");
+  n.className = "sys"; n.textContent = t;
+  $("msgs").appendChild(n); $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+function lockInput() {
+  $("msg-input").disabled = true; $("btn-send").disabled = true; $("btn-end").textContent = "Keluar";
+}
+
+async function sendMsg() {
+  const input = $("msg-input");
+  const text = input.value.trim();
+  if (!text || roomEnded || !roomRef) return;
+  input.value = "";
+  try {
+    await addDoc(collection(roomRef, "messages"), { senderId: me.uid, text: text.slice(0, 500), createdAt: Date.now() });
+  } catch (e) { console.warn(e); input.value = text; toast("Pesan gagal terkirim."); }
+}
+$("btn-send").onclick = sendMsg;
+$("msg-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sendMsg(); } });
+
+$("btn-end").onclick = async () => {
+  if (!roomEnded && !confirm("Akhiri obrolan ini?")) return;
+  if (!roomEnded) { try { await updateDoc(roomRef, { status: "ended", endedBy: me.uid, endedAt: Date.now() }); } catch (e) {} }
+  leaveRoom();
+};
+function leaveRoom() {
+  if (unsubRoom) unsubRoom(); if (unsubMsgs) unsubMsgs();
+  unsubRoom = unsubMsgs = null; roomRef = null; roomData = null; otherId = "";
+  $("msg-input").disabled = false; $("btn-send").disabled = false; $("btn-end").textContent = "Akhiri";
+  show("ended");
+}
+$("btn-again").onclick = () => show("pick");
+
+/* ---------- laporan ---------- */
+$("btn-report").onclick = () => $("dlg-report").showModal();
+$("report-cancel").onclick = () => $("dlg-report").close();
+$("report-send").onclick = async () => {
+  try {
+    await addDoc(collection(db, "randomchat_reports"), {
+      reporterId: me.uid, roomId: roomRef.id, reason: $("report-reason").value, createdAt: Date.now()
+    });
+    $("dlg-report").close(); toast("Laporan terkirim. Terima kasih.");
+  } catch (e) { console.warn(e); toast("Gagal mengirim laporan."); }
+};
+
+/* tutup tab saat mencari: coba bersihkan antrean (yang basi juga diabaikan otomatis) */
+window.addEventListener("pagehide", () => {
+  if (searching && me) deleteDoc(doc(db, "randomchat_queue", me.uid)).catch(() => {});
+});
+</script>
+</body>
+</html>
