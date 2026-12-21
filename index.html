@@ -4,12 +4,12 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>Gamon Space: Solusi untuk Setiap Babak Kehidupan | Banjarmasin</title>
-<meta name="description" content="Gamon Space adalah ekosistem layanan dan produk dari Banjarmasin: AI Curhat, Foto LDR, Marketplace Mantan, Rental Mantan, Balikan Mantan, Adopsi Mantan, Split Bill Couple, dan Menyasah Api untuk pantauan pemadam kebakaran."/>
+<meta name="description" content="Gamon Space adalah layanan yang dikembangkan dengan biaya minim dan sederhana untuk menyelesaikan permasalahan dan kebutuhan, khususnya di Banjarmasin."/>
 <meta name="robots" content="index, follow, max-image-preview:large"/>
 <link rel="canonical" href="https://gamonspace.my.id/"/>
 <meta property="og:site_name" content="Gamon Space"/>
-<meta property="og:title" content="Gamon Space | Beyond Relationships. Into Life."/>
-<meta property="og:description" content="Solusi nyata untuk setiap babak kehidupan, dikembangkan dan berbasis di Banjarmasin, Kalimantan Selatan."/>
+<meta property="og:title" content="Gamon Space | Satu ruang, banyak solusi."/>
+<meta property="og:description" content="Layanan digital yang sederhana dan berbiaya minim untuk menjawab berbagai kebutuhan di Banjarmasin."/>
 <meta property="og:type" content="website"/>
 <meta property="og:locale" content="id_ID"/>
 <meta property="og:url" content="https://gamonspace.my.id/"/>
@@ -36,8 +36,8 @@
       "name": "Gamon Space",
       "url": "https://gamonspace.my.id/",
       "logo": { "@type": "ImageObject", "url": "https://gamonspace.my.id/image/logo/gamonspace.png" },
-      "slogan": "Beyond Relationships. Into Life.",
-      "description": "Ekosistem layanan, teknologi, dan produk untuk setiap babak kehidupan, berbasis di Banjarmasin, Kalimantan Selatan.",
+      "slogan": "Satu ruang, banyak solusi.",
+      "description": "Layanan digital yang dikembangkan dengan biaya minim dan sederhana untuk menyelesaikan permasalahan dan kebutuhan, khususnya di Banjarmasin.",
       "areaServed": { "@type": "City", "name": "Banjarmasin" },
       "address": {
         "@type": "PostalAddress",
@@ -81,6 +81,7 @@ a{color:inherit}
 .btn.alt{background:var(--white)}
 .btn.sun{background:var(--sun)}
 
+/* Header */
 .topbar{position:sticky;top:0;z-index:50;background:var(--sky);border-bottom:2px solid var(--ink);padding-top:env(safe-area-inset-top,0px)}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
 .brand{display:inline-flex;align-items:center;gap:10px;font:800 1.15rem var(--f-d);text-decoration:none;letter-spacing:-.02em}
@@ -108,6 +109,7 @@ a{color:inherit}
 .mobile-menu-toggle span{display:block;height:3px;border-radius:2px;background:var(--ink)}
 .mobile-menu-panel{display:none}
 
+/* Hero */
 .hero{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center;padding:52px 0 64px}
 .eyebrow{display:inline-block;padding:5px 14px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);color:var(--ink);font:600 .85rem var(--f-b);margin-bottom:18px;box-shadow:3px 3px 0 var(--ink)}
 .hero h1{font-size:clamp(2.6rem,8vw,5.2rem)}
@@ -121,6 +123,7 @@ a{color:inherit}
 .sticker img{display:block;width:100%;height:auto;animation:beat 2.4s ease-in-out infinite}
 @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 
+/* Section */
 .band{padding:60px 0;border-top:2px solid var(--ink)}
 .band.white{background:var(--white)}
 .band.sunny{background:#fff0bf}
@@ -132,7 +135,7 @@ a{color:inherit}
 .head.center{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;margin-bottom:30px}
 .head.center .eyebrow{margin-bottom:14px}
 
-.values{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .values.location-values{grid-template-columns:repeat(2,minmax(0,1fr))}
 .card{padding:24px;border:2px solid var(--ink);border-radius:20px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
 .card h3{font-size:1.4rem;margin-bottom:8px}
@@ -140,6 +143,8 @@ a{color:inherit}
 .icon{display:grid;place-items:center;width:52px;height:52px;margin-bottom:16px;border:2px solid var(--ink);border-radius:14px;background:var(--sun);font-size:28px}
 .values .card:nth-child(2) .icon{background:var(--coral)}
 .values .card:nth-child(3) .icon{background:var(--sky)}
+.values .card:nth-child(4) .icon{background:#bfe8c7}
+.values .card h3{font-size:1.2rem}
 
 .vm{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
 .vm ol{margin:10px 0 0;padding-left:22px;color:var(--mute)}
@@ -148,7 +153,27 @@ a{color:inherit}
 .vision-points li{display:flex;align-items:flex-start;gap:10px;color:var(--mute);font-size:.95rem}
 .vision-points li::before{content:"";flex:none;width:9px;height:9px;margin-top:.45em;border-radius:50%;background:var(--coral)}
 
+/* Produk: satu format kartu untuk semua produk */
+.carousel{position:relative}
+.products{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 10px 14px 2px;margin:0 -10px 0 -2px}
+.products::-webkit-scrollbar{display:none}
+.product{flex:0 0 calc((100% - 36px)/3);scroll-snap-align:start}
+.car-dots{display:flex;justify-content:center;gap:8px;margin-top:6px}
+.car-dot{width:12px;height:12px;padding:0;border:2px solid var(--ink);border-radius:50%;background:var(--white);cursor:pointer;transition:width .2s,background .2s}
+.car-dot[aria-current="true"]{width:30px;border-radius:999px;background:var(--coral)}
+.product{display:flex;flex-direction:column;align-items:flex-start;padding:22px;text-decoration:none;transition:transform .12s,box-shadow .12s}
+.product:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--ink)}
+.product .icon{margin-bottom:14px}
+.product:nth-child(3n+1) .icon{background:var(--sun)}
+.product:nth-child(3n+2) .icon{background:var(--coral)}
+.product:nth-child(3n) .icon{background:var(--sky)}
+.product h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:1.25rem;margin-bottom:6px}
+.product p{font-size:.95rem;flex:1}
+.cat{margin-bottom:6px;font:700 .72rem var(--f-b);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.product .go{display:inline-flex;align-items:center;gap:4px;margin-top:16px;font-weight:700;font-size:.92rem}
+.product .go .material-symbols-outlined{font-size:20px}
 
+/* Detail produk */
 .feature{display:grid;grid-template-columns:.9fr 1.1fr;gap:32px;align-items:start}
 .feature h2{font-size:clamp(1.9rem,4.8vw,3rem);margin-bottom:16px}
 .feature .lede{color:var(--mute);font-size:1.05rem;max-width:46ch}
@@ -162,21 +187,6 @@ a{color:inherit}
 .step:nth-child(even)::before{background:var(--sun)}
 .step h3{font-size:1.2rem;margin-bottom:6px;color:var(--ink)}
 .step p{color:var(--mute);font-size:.94rem}
-
-/* Peta produk */
-.map{width:100%;border-collapse:separate;border-spacing:0;border:2px solid var(--ink);border-radius:20px;overflow:hidden;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
-.map th,.map td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:2px solid var(--ink);font-size:.96rem}
-.map th{background:var(--sun);font:800 .98rem var(--f-d)}
-.map tr:last-child td{border-bottom:0}
-.map td:first-child{font-weight:700;white-space:nowrap}
-.map td a{text-underline-offset:3px}
-.scroll-x{overflow-x:auto;padding:0 6px 8px 0}
-.scroll-x .map{min-width:640px}
-
-.tools{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
-.tool{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.tool .btn{margin-top:14px}
-
 
 /* Pembuat */
 .maker{display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px;width:min(440px,100%);margin:0 auto;padding:30px 24px 28px;border:2px solid var(--ink);border-radius:24px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
@@ -199,11 +209,13 @@ a{color:inherit}
 .about-card .limit-list{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:.93rem}
 .about-card .limit-list li{margin-bottom:4px}
 .about-card .btn{margin-top:16px}
-.note{margin-top:28px;padding:18px 22px;border:2px solid var(--ink);border-radius:16px;background:#fff0bf;font-size:.95rem}
+.note{margin-top:28px;padding:18px 22px;border:2px solid var(--ink);border-radius:16px;background:var(--white);font-size:.95rem}
+
 footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--ink);color:var(--mute);font-size:.9rem}
 .foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 .footer-brand{display:flex;align-items:center;gap:10px}
 .footer-brand img{width:34px;height:34px;padding:3px;border:2px solid var(--ink);border-radius:10px;background:var(--white);object-fit:contain;flex:none}
+.foot-links{display:flex;flex-wrap:wrap;gap:14px}
 
 .scroll-nav{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px));z-index:60;display:flex;flex-direction:column;gap:10px}
 .scroll-btn{display:grid;place-items:center;width:44px;height:44px;padding:0;border:2px solid var(--ink);border-radius:12px;background:var(--white);color:var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer;transition:transform .12s,box-shadow .12s,opacity .2s,visibility .2s}
@@ -229,14 +241,20 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
 }
 @media(max-width:900px){
  .nav-actions{display:none}
- .hero,.feature,.tools,.values,.vm,.about-grid{grid-template-columns:1fr}
+ .hero,.feature,.vm,.about-grid{grid-template-columns:1fr}
+ .values{grid-template-columns:repeat(2,minmax(0,1fr))}
  .values.location-values{grid-template-columns:1fr}
- 
+ .product{flex-basis:calc((100% - 18px)/2)}
  .hero{padding:36px 0 48px;gap:26px}
  .sticker{order:-1;width:140px;padding:14px;border-radius:20px;box-shadow:5px 5px 0 var(--ink);justify-self:start}
  .band{padding:44px 0}
  .card{padding:22px}
  .about-card{padding:20px}
+}
+@media(max-width:600px){
+ .values{grid-template-columns:1fr}
+ .product{flex-basis:84%}
+ .products{gap:14px}
 }
 @media(max-width:520px){
  .cta .btn{width:100%}
@@ -251,48 +269,8 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
 }
 @media(max-width:720px){
  .mobile-menu-panel{max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain}
- .scroll-x{overflow:visible;padding:0}
- .scroll-x .map{min-width:0}
- .map thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap}
- .map tbody,.map tr,.map td{display:block;width:100%}
- .map tr{padding:12px 16px;border-bottom:2px solid var(--ink)}
- .map tr:last-child{border-bottom:0}
- .map th,.map td{padding:2px 0;border-bottom:0;font-size:.92rem}
- .map td:first-child{font-size:1rem;white-space:normal}
- .map td:nth-child(2){color:var(--mute)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
-/* Carousel adopsi */
-#adopsi .feature{align-items:center}
-.pet-carousel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:100%;max-width:500px;min-width:0;justify-self:center}
-.pet-window{height:620px;overflow:hidden;padding:0 7px 0 2px;-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent)}
-.pet-track{animation:pet-up 48s linear infinite;will-change:transform}
-.pet-window.down .pet-track{animation-name:pet-down}
-.pet-window:hover .pet-track,.pet-window:focus-within .pet-track{animation-play-state:paused}
-@keyframes pet-up{from{transform:translateY(0)}to{transform:translateY(-50%)}}
-@keyframes pet-down{from{transform:translateY(-50%)}to{transform:translateY(0)}}
-.pet-card{display:block;margin-bottom:16px;border:2px solid var(--ink);border-radius:18px;background:var(--white);box-shadow:5px 5px 0 var(--ink);overflow:hidden;text-decoration:none}
-.pet-photo{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-bottom:2px solid var(--ink);background:var(--sun);font-size:72px;overflow:hidden}
-.pet-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.pet-badge{position:absolute;top:8px;left:8px;z-index:1;padding:2px 9px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font:600 .72rem var(--f-b)}
-.pet-card.is-dummy .pet-badge{background:var(--white)}
-.pet-info{padding:10px 12px 12px}
-.pet-info strong,.pet-info span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.pet-info strong{font:800 1.05rem var(--f-d)}
-.pet-info span{color:var(--mute);font-size:.82rem}
-@media(max-width:520px){
- .pet-carousel{gap:8px}
- .pet-window{height:480px;padding:0 6px 0 0}
- .pet-card{margin-bottom:12px;border-radius:14px;box-shadow:4px 4px 0 var(--ink)}
- .pet-photo{font-size:52px}
- .pet-info{padding:8px 10px 10px}
- .pet-info strong{font-size:.95rem}
- .pet-info span{font-size:.75rem}
-}
-@media(prefers-reduced-motion:reduce){
- .pet-window{overflow-y:auto;-webkit-mask-image:none;mask-image:none}
- .pet-copy{display:none}
-}
 </style>
 </head>
 <body>
@@ -304,23 +282,20 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
     </a>
 
     <nav class="nav-links" aria-label="Navigasi utama">
-      <a href="#visi">Visi</a>
+      <a href="#visi">Tentang</a>
       <details class="products-dropdown">
         <summary>Produk</summary>
         <div class="products-menu">
           <a href="#produk">Semua produk</a>
           <a href="ai.html">AI Curhat</a>
+          <a href="randomcurhat/">Curhat Random</a>
           <a href="foto-ldr.html">Foto LDR</a>
-          <a href="user/marketplace/">Marketplace Mantan</a>
-          <a href="user/adopsi/">Adopsi Mantan</a>
-          <a href="user/rental/">Rental Mantan</a>
-          <a href="user/balikan/">Balikan Mantan</a>
-          <a href="user/jasa/">Jasa Mantan (Beta)</a>
-          <a href="menyasah/">Menyasah Api</a>
           <a href="user/splitbill/">Split Bill Couple</a>
+          <a href="user/marketplace/">Marketplace Mantan</a>
+          <a href="mementol.html">Mementol</a>
+          <a href="menyasah/">Menyasah Api</a>
         </div>
       </details>
-      <a href="#lokasi">Lokasi</a>
     </nav>
 
     <div class="header-actions-wrap">
@@ -330,23 +305,20 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
 
       <div class="mobile-menu-panel" data-mobile-menu-panel>
         <nav class="mobile-nav-links" aria-label="Navigasi utama mobile">
-          <a href="#visi">Visi</a>
+          <a href="#visi">Tentang</a>
           <details class="mobile-products-dropdown">
             <summary>Produk</summary>
             <div class="products-menu mobile-products-menu">
               <a href="#produk">Semua produk</a>
               <a href="ai.html">AI Curhat</a>
+              <a href="randomcurhat/">Curhat Random</a>
               <a href="foto-ldr.html">Foto LDR</a>
-              <a href="user/marketplace/">Marketplace Mantan</a>
-              <a href="user/adopsi/">Adopsi Mantan</a>
-              <a href="user/rental/">Rental Mantan</a>
-              <a href="user/balikan/">Balikan Mantan</a>
-              <a href="user/jasa/">Jasa Mantan (Beta)</a>
-              <a href="menyasah/">Menyasah Api</a>
               <a href="user/splitbill/">Split Bill Couple</a>
+              <a href="user/marketplace/">Marketplace Mantan</a>
+              <a href="mementol.html">Mementol</a>
+              <a href="menyasah/">Menyasah Api</a>
             </div>
           </details>
-          <a href="#lokasi">Lokasi</a>
         </nav>
         <div class="mobile-menu-actions">
           <a class="btn sun" href="foto-ldr.html">Coba Foto LDR</a>
@@ -365,14 +337,13 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
 <main>
   <section class="wrap hero">
     <div>
-      <span class="eyebrow">Banjarmasin, Kalimantan Selatan</span>
+      <span class="eyebrow">Ekosistem digital Banjarmasin</span>
       <h1>Gamon <br/><span class="hl">Space</span></h1>
-      <p class="tagline">Beyond Relationships. Into Life.</p>
-      <p class="lead">Layanan digital dari Banjarmasin untuk menjaga hubungan, menghadapi perubahan, dan memenuhi kebutuhan sehari-hari.</p>
+      <p class="tagline">Satu ruang, banyak solusi.</p>
+      <p class="lead">Gamon Space adalah layanan yang dikembangkan dengan biaya minim dan sederhana untuk menyelesaikan permasalahan dan kebutuhan, khususnya di Banjarmasin.</p>
       <div class="hero-pills" aria-label="Informasi layanan">
-        <span class="pill">Banjarmasin, Kalsel</span>
-        <span class="pill">Marketplace gratis ongkir area Banjarmasin</span>
-        <span class="pill">Pembayaran QRIS/DOKU</span>
+        <span class="pill">Satu tempat untuk banyak kebutuhan</span>
+        <span class="pill">Sederhana dan berbiaya minim</span>
       </div>
       <div class="cta">
         <a class="btn sun" href="#produk">Jelajahi produk</a>
@@ -387,51 +358,54 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
     <div class="wrap">
       <div class="head">
         <div>
-          <span class="eyebrow">Visi dan misi</span>
-          <h2>Bukan hanya soal menemukan seseorang</h2>
+          <span class="eyebrow">Tentang Gamon Space</span>
+          <h2>Sederhana, untuk kebutuhan nyata</h2>
         </div>
-        <p>Berangkat dari kebutuhan manusia, Gamon Space menghadirkan cara praktis untuk menjaga hubungan dan menjalani perubahan.</p>
       </div>
       <div class="values">
         <div class="card">
           <span class="material-symbols-outlined icon" aria-hidden="true">favorite</span>
           <h3>Hubungan</h3>
-          <p>Dekat atau berjauhan, hubungan tetap perlu dirawat.</p>
+          <p>Layanan untuk merawat, menjaga, dan menghadapi urusan hubungan dengan orang terdekat.</p>
         </div>
         <div class="card">
-          <span class="material-symbols-outlined icon" aria-hidden="true">family_restroom</span>
-          <h3>Kebersamaan</h3>
-          <p>Momen penting bersama orang-orang terdekat layak dirayakan dan diabadikan.</p>
+          <span class="material-symbols-outlined icon" aria-hidden="true">storefront</span>
+          <h3>Kebutuhan sehari-hari</h3>
+          <p>Layanan yang memudahkan urusan harian agar lebih praktis, hemat, dan tidak ribet.</p>
         </div>
         <div class="card">
-          <span class="material-symbols-outlined icon" aria-hidden="true">route</span>
-          <h3>Kehidupan</h3>
-          <p>Menghadapi perubahan dan melanjutkan hidup dengan bantuan yang nyata dan mudah diakses.</p>
+          <span class="material-symbols-outlined icon" aria-hidden="true">local_fire_department</span>
+          <h3>Keselamatan</h3>
+          <p>Layanan yang membantu menjaga keselamatan dan mempercepat pertolongan saat dibutuhkan.</p>
+        </div>
+        <div class="card">
+          <span class="material-symbols-outlined icon" aria-hidden="true">groups</span>
+          <h3>Komunitas</h3>
+          <p>Layanan yang mempertemukan warga untuk saling bantu, berbagi, dan tumbuh bersama.</p>
         </div>
       </div>
       <div class="vm">
         <div class="card">
           <h3>Visi</h3>
-          <p>Menjadi ekosistem digital yang membantu manusia menemukan solusi di setiap babak kehidupan.</p>
+          <p>Menjadi ekosistem digital yang membantu manusia.</p>
           <ul class="vision-points">
-            <li>Teknologi yang mudah digunakan.</li>
-            <li>Layanan yang berangkat dari kebutuhan nyata.</li>
-            <li>Bertumbuh bersama komunitas lokal.</li>
+            <li>Sederhana dan mudah digunakan.</li>
+            <li>Berbiaya minim sehingga mudah dijangkau.</li>
+            <li>Berangkat dari kebutuhan nyata.</li>
           </ul>
         </div>
         <div class="card">
           <h3>Misi</h3>
           <ol>
-            <li>Mengubah masalah sehari-hari menjadi layanan praktis.</li>
-            <li>Membuka akses solusi yang mudah dan aman.</li>
-            <li>Menghubungkan pengguna dengan layanan yang tepat.</li>
-            <li>Berkembang dari Banjarmasin untuk lebih banyak orang.</li>
+            <li>Mengembangkan layanan yang sederhana dan berbiaya minim.</li>
+            <li>Menjawab permasalahan dan kebutuhan nyata, khususnya di Banjarmasin.</li>
+            <li>Menghadirkan beragam layanan untuk berbagai kebutuhan hidup.</li>
+            <li>Menjaga layanan tetap mudah diakses dan aman digunakan.</li>
           </ol>
         </div>
       </div>
     </div>
   </section>
-
 
   <section id="produk" class="band sunny">
     <div class="wrap">
@@ -440,63 +414,64 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
           <span class="eyebrow">Produk Gamon Space</span>
           <h2>Setiap produk membantu satu masalah hidup</h2>
         </div>
-        <p>Pilih layanan yang sesuai dengan kebutuhanmu.</p>
+        <p>Setiap layanan dibuat sederhana untuk satu kebutuhan. Pilih yang sesuai denganmu.</p>
       </div>
-      <div class="scroll-x">
-        <table class="map">
-          <thead><tr><th scope="col">Produk</th><th scope="col">Masalah kehidupan yang dibantu</th></tr></thead>
-          <tbody>
-  <tr><td><a href="ai.html">AI Curhat</a></td><td>Kesulitan emosional dan komunikasi</td></tr>
-  <tr><td><a href="foto-ldr.html">Foto LDR</a></td><td>Menjaga kedekatan meski berjauhan</td></tr>
-  <tr><td><a href="user/marketplace/">Marketplace Mantan</a></td><td>Mengelola barang yang tidak terpakai</td></tr>
-  <tr><td><a href="user/adopsi/">Adopsi Mantan</a></td><td>Memberi rumah baru kepada hewan yang membutuhkan</td></tr>
-  <tr><td><a href="user/rental/">Rental Mantan</a></td><td>Memakai barang sementara tanpa harus membeli</td></tr>
-  <tr><td><a href="user/balikan/">Balikan Mantan</a></td><td>Jika dua profil saling memasukkan nomor, nama dan nomor WhatsApp dibuka kepada keduanya. Nomor tidak diverifikasi; hubungi langsung sebelum percaya.</td></tr>
-  <tr><td><a href="user/jasa/">Jasa Mantan (Beta)</a></td><td>Menjaga perhatian dan kedekatan lewat bantuan sehari-hari</td></tr>
-    <tr><td><a href="menyasah/">Menyasah Api</a></td><td>Memantau kecepatan armada pemadam (BPK) dan memastikan pengemudinya ber-SIM demi keselamatan pengguna jalan</td></tr>
-  <tr><td><a href="user/splitbill/">Split Bill Couple</a></td><td>Membagi pengeluaran bersama pasangan secara adil dan transparan</td></tr>
-</tbody>
-        </table>
-      </div>
-      <div class="tools">
-        <div class="card tool">
-          <span class="material-symbols-outlined icon" aria-hidden="true">kebab_dining</span>
-          <h3>Mementol - Banjarmasin</h3>
-          <p>Mementol dengan cepat dan hindari debat soal siapa makan berapa.</p>
-          <a class="btn sun" href="mementol.html">Buka Mementol</a>
-        </div>
-        <div class="card tool">
-          <span class="material-symbols-outlined icon" style="background:var(--coral)" aria-hidden="true">smart_toy</span>
+      <div class="carousel">
+      <div class="products" id="products" tabindex="0" aria-label="Daftar produk, geser untuk melihat lainnya">
+        <a class="card product" href="ai.html">
+          <span class="material-symbols-outlined icon" aria-hidden="true">smart_toy</span>
+          <span class="cat">Hubungan &amp; perasaan</span>
           <h3>AI Curhat</h3>
           <p>Ceritakan perasaanmu lewat teks atau suara. Dukungan awal dari AI yang mendengarkan tanpa menghakimi.</p>
-          <a class="btn" href="ai.html">Mulai curhat</a>
-        </div>
+          <span class="go">Mulai curhat <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+        <a class="card product" href="randomcurhat/">
+          <span class="material-symbols-outlined icon" aria-hidden="true">forum</span>
+          <span class="cat">Hubungan &amp; perasaan</span>
+          <h3>Curhat Random</h3>
+          <p>Pilih masalah galaumu, lalu ngobrol anonim dengan orang yang sedang senasib.</p>
+          <span class="go">Cari teman curhat <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+        <a class="card product" href="foto-ldr.html">
+          <span class="material-symbols-outlined icon" aria-hidden="true">photo_camera</span>
+          <span class="cat">Hubungan &amp; perasaan</span>
+          <h3>Foto LDR</h3>
+          <p>Foto bareng pasangan dalam satu frame, meski berjauhan.</p>
+          <span class="go">Buat sesi <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+        <a class="card product" href="user/splitbill/">
+          <span class="material-symbols-outlined icon" aria-hidden="true">receipt_long</span>
+          <span class="cat">Hubungan &amp; perasaan</span>
+          <h3>Split Bill Couple</h3>
+          <p>Bagi pengeluaran bersama pasangan secara adil dan transparan.</p>
+          <span class="go">Buka Split Bill <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+        <a class="card product" href="user/marketplace/">
+          <span class="material-symbols-outlined icon" aria-hidden="true">storefront</span>
+          <span class="cat">Kebutuhan sehari-hari</span>
+          <h3>Marketplace Mantan</h3>
+          <p>Jual beli barang bekas dengan kondisi yang jelas dan gratis ongkir area Banjarmasin.</p>
+          <span class="go">Lihat katalog <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+        <a class="card product" href="mementol.html">
+          <span class="material-symbols-outlined icon" aria-hidden="true">kebab_dining</span>
+          <span class="cat">Kebutuhan sehari-hari</span>
+          <h3>Mementol</h3>
+          <p>Hitung patungan makan bareng dengan cepat dan hindari debat soal siapa makan berapa.</p>
+          <span class="go">Buka Mementol <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+        <a class="card product" href="menyasah/">
+          <span class="material-symbols-outlined icon" aria-hidden="true">local_fire_department</span>
+          <span class="cat">Keselamatan</span>
+          <h3>Menyasah Api</h3>
+          <p>Pantau kecepatan armada pemadam (BPK) dan pastikan pengemudinya ber-SIM demi keselamatan di jalan.</p>
+          <span class="go">Buka Menyasah Api <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+        </a>
+      </div>
+      <div class="car-dots" id="car-dots" role="tablist" aria-label="Posisi produk"></div>
       </div>
       <div class="note">
         <strong>Perlu bantuan segera?</strong> AI Curhat bukan pengganti konseling profesional. Hubungi layanan Sejiwa Kementerian Kesehatan RI di <strong>119 ext. 8</strong> (gratis, 24 jam) bila kamu atau temanmu membutuhkan bantuan.
-      </div>
-    </div>
-  </section>
-
-  <section id="lokasi" class="band white">
-    <div class="wrap">
-      <div class="head">
-        <div>
-          <span class="eyebrow">Lokasi Gamon Space</span>
-          <h2>Berbasis di Banjarmasin</h2>
-        </div>
-      </div>
-      <div class="values location-values">
-        <div class="card">
-          <span class="material-symbols-outlined icon" aria-hidden="true">location_on</span>
-          <h3>Dari Banjarmasin</h3>
-          <p>Gamon Space dikembangkan di Banjarmasin, Kalimantan Selatan.</p>
-        </div>
-        <div class="card">
-          <span class="material-symbols-outlined icon" aria-hidden="true">public</span>
-          <h3>Layanan lokal</h3>
-          <p>Jasa Mantan dan Marketplace Mantan melayani Banjarmasin. Rental Mantan tersedia di Kalimantan Selatan, sementara Foto LDR dan AI Curhat dapat diakses dari mana saja.</p>
-        </div>
       </div>
     </div>
   </section>
@@ -547,49 +522,8 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
       </ol>
     </div>
   </section>
-    <section id="adopsi" class="band soft">
-    <div class="wrap">
-      <div class="feature">
-        <div>
-          <span class="eyebrow">Adopsi Mantan</span>
-          <h2>Adopsi hewan tanpa membeli.</h2>
-          <p class="lede">Temukan hewan yang siap direhoming di Kalimantan Selatan, ajukan adopsi gratis, dan ikuti proses serah terima yang aman.</p>
-          <div class="cta"><a class="btn" href="user/adopsi/">Lihat hewan</a><a class="btn alt" href="user/adopsi/daftar.html">Daftar adopter</a></div>
-        </div>
-        <div class="pet-carousel" data-pet-carousel aria-label="Hewan untuk diadopsi">
-          <div class="pet-window up"><div class="pet-track"></div></div>
-          <div class="pet-window down"><div class="pet-track"></div></div>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section id="rental" class="band white">
-    <div class="wrap">
-      <div class="feature">
-        <div>
-          <span class="eyebrow">Rental Mantan</span>
-          <h2>Sewa dulu, tidak perlu beli.</h2>
-          <p class="lede">Sewa perlengkapan kamera, outdoor, atau acara. Bayar saat serah terima dengan identitas asli sebagai jaminan.</p>
-          <ul class="checks">
-            <li><span class="material-symbols-outlined" aria-hidden="true">check</span>Jaminan berupa identitas asli, dikembalikan saat barang kembali</li>
-            <li><span class="material-symbols-outlined" aria-hidden="true">check</span>Ambil di lokasi atau diantar ke alamatmu, gratis ongkir</li>
-            <li><span class="material-symbols-outlined" aria-hidden="true">check</span>Setiap sewa selesai menambah poin ke akunmu</li>
-          </ul>
-          <div class="cta">
-            <a class="btn" href="user/rental/">Lihat katalog sewa</a>
-            <a class="btn alt" href="user/rental/daftar.html">Daftar penyewa</a>
-          </div>
-        </div>
-        <ol class="steps">
-          <li class="step"><h3>Pilih barang</h3><p>Lihat katalog, cek harga per hari dan ketersediaan tanggal.</p></li>
-          <li class="step"><h3>Ajukan sewa</h3><p>Pilih tanggal, lama sewa, dan jenis identitas sebagai jaminan.</p></li>
-          <li class="step"><h3>Admin konfirmasi</h3><p>Pesananmu dikonfirmasi admin, maksimal 24 jam.</p></li>
-          <li class="step"><h3>Serah terima</h3><p>Bayar tunai dan serahkan identitas asli. Keduanya dikembalikan sesuai aturan saat barang kembali.</p></li>
-        </ol>
-      </div>
-    </div>
-  </section>
-  <section id="menyasah" class="band dark">
+
+  <section id="menyasah" class="band white">
     <div class="wrap feature">
       <div>
         <span class="eyebrow">Menyasah Api</span>
@@ -618,7 +552,7 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
           <span class="eyebrow">Di balik Gamon Space</span>
           <h2>Dibuat sendiri, dari yang serba gratis</h2>
         </div>
-        <p>Dibangun dari Banjarmasin dengan teknologi yang mudah dijangkau.</p>
+        <p>Dikembangkan di Banjarmasin, Kalimantan Selatan, dengan teknologi yang mudah dijangkau.</p>
       </div>
       <div class="about-grid">
         <div class="maker">
@@ -663,15 +597,16 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
 <footer>
   <div class="wrap foot">
     <div class="footer-brand"><img src="image/logo/gamonspace-transparan.png" alt="Gamon Space" width="34" height="34"/><span>© 2026 Gamon Space · Banjarmasin, Kalimantan Selatan</span></div>
-    <nav aria-label="Layanan Gamon Space" style="display:flex;flex-wrap:wrap;gap:14px">
+    <nav class="foot-links" aria-label="Layanan Gamon Space">
+      <a href="ai.html">AI Curhat</a>
+      <a href="randomcurhat/">Curhat Random</a>
+      <a href="foto-ldr.html">Foto LDR</a>
+      <a href="user/splitbill/">Split Bill Couple</a>
       <a href="user/marketplace/">Marketplace Mantan</a>
-      <a href="user/adopsi/">Adopsi Mantan</a>
-      <a href="user/rental/">Rental Mantan</a>
-      <a href="user/balikan/">Balikan Mantan</a>
-      <a href="user/jasa/">Jasa Mantan</a>
+      <a href="mementol.html">Mementol</a>
       <a href="menyasah/">Menyasah Api</a>
     </nav>
-    <div>Beyond Relationships. Into Life.</div>
+    <div>Satu ruang, banyak solusi.</div>
   </div>
 </footer>
 
@@ -699,6 +634,44 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
     window.addEventListener('resize',function(){if(window.innerWidth>1000)setMenu(false);});
   }
 
+  /* Carousel produk: geser otomatis, bisa digeser manual, penanda titik */
+  var track=document.getElementById('products');
+  var dotsBox=document.getElementById('car-dots');
+  if(track&&dotsBox){
+    var cards=track.querySelectorAll('.product');
+    var dots=[],timer=null,paused=false,idx=0;
+    var reduce0=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function step(){var c=cards[0];return c?c.getBoundingClientRect().width+(parseFloat(getComputedStyle(track).columnGap)||18):300;}
+    function pages(){var vis=Math.max(1,Math.round(track.clientWidth/step()));return Math.max(1,cards.length-vis+1);}
+    function build(){
+      var n=pages();
+      dotsBox.textContent='';dots=[];
+      for(var i=0;i<n;i++){(function(i){
+        var d=document.createElement('button');
+        d.type='button';d.className='car-dot';d.setAttribute('aria-label','Ke produk '+(i+1));
+        d.addEventListener('click',function(){goTo(i);restart();});
+        dotsBox.appendChild(d);dots.push(d);
+      })(i);}
+      mark();
+    }
+    function mark(){
+      var max=track.scrollWidth-track.clientWidth;
+      idx=track.scrollLeft>=max-4?dots.length-1:Math.min(dots.length-1,Math.round(track.scrollLeft/step()));
+      dots.forEach(function(d,i){d.setAttribute('aria-current',i===idx?'true':'false');});
+    }
+    function goTo(i){track.scrollTo({left:i*step(),behavior:reduce0?'auto':'smooth'});}
+    function tick(){if(paused||document.hidden)return;goTo(idx>=dots.length-1?0:idx+1);}
+    function restart(){clearInterval(timer);if(!reduce0)timer=setInterval(tick,3500);}
+    function pause(v){paused=v;}
+    track.addEventListener('scroll',mark,{passive:true});
+    ['mouseenter','focusin','touchstart','pointerdown'].forEach(function(e){track.addEventListener(e,function(){pause(true);},{passive:true});});
+    ['mouseleave','focusout'].forEach(function(e){track.addEventListener(e,function(){pause(false);});});
+    ['touchend','touchcancel'].forEach(function(e){track.addEventListener(e,function(){setTimeout(function(){pause(false);},2500);},{passive:true});});
+    window.addEventListener('resize',function(){build();});
+    window.addEventListener('load',build);
+    build();restart();
+  }
+
   /* Tombol scroll atas / bawah */
   var up=document.querySelector('[data-scroll-up]');
   var down=document.querySelector('[data-scroll-down]');
@@ -717,120 +690,6 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:2p
   window.addEventListener('resize',update);
   window.addEventListener('load',update);
   update();
-})();
-</script><script>
-/* Carousel hewan adopsi */
-(function(){
-  var root=document.querySelector('[data-pet-carousel]');
-  if(!root)return;
-  var tracks=root.querySelectorAll('.pet-track');
-  var MIN=8,MAX=16;
-  var dummies=[
-    {name:'Mochi',info:'Kucing domestik',icon:'🐱'},
-    {name:'Bruno',info:'Anjing kampung',icon:'🐶'},
-    {name:'Kiko',info:'Kelinci',icon:'🐰'},
-    {name:'Luna',info:'Kucing persia mix',icon:'🐈'},
-    {name:'Pipo',info:'Hamster',icon:'🐹'},
-    {name:'Coco',info:'Burung lovebird',icon:'🐦'},
-    {name:'Oyen',info:'Kucing oranye',icon:'😺'},
-    {name:'Milo',info:'Anjing mix',icon:'🐕'}
-  ];
-
-  function el(tag,cls,text){
-    var n=document.createElement(tag);
-    if(cls)n.className=cls;
-    if(text)n.textContent=text;
-    return n;
-  }
-
-  function card(pet,isCopy){
-    var a=el('a','pet-card'+(pet.dummy?' is-dummy':'')+(isCopy?' pet-copy':''));
-    a.href=pet.url||'user/adopsi/';
-    if(isCopy){a.tabIndex=-1;a.setAttribute('aria-hidden','true');}
-    var photo=el('div','pet-photo',pet.icon||'🐾');
-    if(pet.image){
-      var img=el('img');
-      img.alt=pet.name;
-      img.onerror=function(){img.remove();};
-      img.src=pet.image;
-      photo.appendChild(img);
-    }
-    photo.appendChild(el('span','pet-badge',pet.dummy?'Contoh':'Tersedia'));
-    var info=el('div','pet-info');
-    info.appendChild(el('strong','',pet.name));
-    info.appendChild(el('span','',pet.info));
-    a.appendChild(photo);
-    a.appendChild(info);
-    return a;
-  }
-
-  function render(real){
-    var list=real.slice(0,MAX);
-    for(var i=0;list.length<MIN;i++){
-      list.push(Object.assign({dummy:true},dummies[i%dummies.length]));
-    }
-    tracks.forEach(function(track,col){
-      var items=list.filter(function(_,i){return i%2===col;});
-      /* tiap kolom minimal 4 kartu supaya putarannya tidak terputus */
-      for(var i=0;items.length<4;i++)items.push(items[i]);
-      track.textContent='';
-      [false,true].forEach(function(isCopy){
-        items.forEach(function(p){track.appendChild(card(p,isCopy));});
-      });
-      track.style.animationDuration=(items.length*(col?14:12))+'s';
-    });
-  }
-
-  /* Ambil hewan asli dari halaman Adopsi Mantan (domain yang sama) */
-  function readCards(doc){
-    var grid=doc.querySelector('[data-adopsi-grid]');
-    if(!grid)return [];
-    return Array.prototype.map.call(grid.children,function(c){
-      var link=c.matches('a[href]')?c:c.querySelector('a[href]');
-      var img=c.querySelector('img');
-      var title=c.querySelector('h2,h3,h4,strong');
-      if(!title||(!img&&!link))return null;
-      if(/sudah diadopsi|teradopsi|tidak tersedia/i.test(c.textContent))return null;
-      var detail=Array.prototype.filter.call(c.querySelectorAll('p,small'),function(n){return n.textContent.trim();})[0];
-      return {
-        name:title.textContent.trim(),
-        info:detail?detail.textContent.trim():'Siap diadopsi',
-        image:img?img.src:'',
-        url:link?link.href:''
-      };
-    }).filter(Boolean);
-  }
-
-  function loadReal(){
-    var frame=document.createElement('iframe');
-    frame.src='user/adopsi/';
-    frame.title='Pemuat data adopsi';
-    frame.tabIndex=-1;
-    frame.setAttribute('aria-hidden','true');
-    frame.style.cssText='position:fixed;left:-9999px;top:0;width:1000px;height:800px;border:0;visibility:hidden';
-    var tries=0,last=0;
-    var timer=setInterval(function(){
-      var found=[];
-      try{found=readCards(frame.contentDocument);}catch(e){}
-      tries++;
-      /* selesai jika jumlah kartu sudah stabil, atau setelah 15 detik */
-      if((found.length&&found.length===last)||tries>=30){
-        clearInterval(timer);
-        if(found.length)render(found);
-        frame.remove();
-      }
-      last=found.length;
-    },500);
-    document.body.appendChild(frame);
-  }
-
-  render([]);
-  if('IntersectionObserver' in window){
-    var io=new IntersectionObserver(function(entries){
-      if(entries.some(function(e){return e.isIntersecting;})){io.disconnect();loadReal();}
-    },{rootMargin:'600px'});
-    io.observe(root);
-  }else loadReal();
 })();
 </script>
 </body>

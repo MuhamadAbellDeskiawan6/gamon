@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-<title>Curhat Acak | Gamon Space</title>
-<meta name="description" content="Curhat Acak Gamon Space: pilih masalah galaumu, lalu ngobrol anonim dengan orang yang sedang senasib."/>
-<link rel="icon" type="image/svg+xml" href="../../image/logo/gamonspace.svg"/>
+<title>Curhat Random | Gamon Space</title>
+<meta name="description" content="Curhat Random Gamon Space: pilih masalah galaumu, lalu ngobrol anonim dengan orang yang sedang senasib."/>
+<link rel="icon" type="image/svg+xml" href="../image/logo/gamonspace.svg"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -57,16 +57,45 @@ select{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;ba
 .compose{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));border-top:2px solid var(--ink);background:var(--sky)}
 .compose input{flex:1;min-width:0;padding:11px 12px;border:2px solid var(--ink);border-radius:12px;font:500 1rem var(--f-b)}
 .compose input:disabled{background:#e6edf3}
-dialog{border:2px solid var(--ink);border-radius:18px;padding:20px;box-shadow:6px 6px 0 var(--ink);width:min(380px,calc(100% - 32px))}
-dialog::backdrop{background:rgba(11,35,66,.5)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);z-index:99;max-width:90%;padding:10px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--white);font-size:.9rem}
+.toast.ok{background:#176035}
+.toast.err{background:#c62839}
+.uid-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(11,35,66,.55);opacity:0;transition:opacity .18s}
+.uid-overlay.is-open{opacity:1}
+.uid-dialog{width:min(420px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;background:var(--white);border:2px solid var(--ink);border-radius:20px;box-shadow:6px 6px 0 var(--ink);transform:translateY(14px) scale(.98);transition:transform .18s;outline:none}
+.uid-overlay.is-open .uid-dialog{transform:none}
+.uid-icon{display:grid;place-items:center;width:52px;height:52px;margin-bottom:12px;border:2px solid var(--ink);border-radius:14px;background:var(--sky);font-size:26px}
+.uid-dialog[data-tone="danger"] .uid-icon{background:#ffd3da}
+.uid-dialog[data-tone="warning"] .uid-icon{background:var(--sun)}
+.uid-dialog[data-tone="success"] .uid-icon{background:#bfe8c7}
+.uid-dialog[data-tone="error"] .uid-icon{background:#ffd3da}
+.uid-title{margin:0 0 6px;font:800 1.2rem var(--f-d);line-height:1.25}
+.uid-msg{margin:0;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere}
+.uid-field{display:block;margin-top:14px;font-weight:700}
+.uid-field select{margin-top:6px}
+.uid-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
+@media(max-width:520px){
+ .uid-overlay{align-items:end;padding:0}
+ .uid-dialog{width:100%;max-height:90dvh;border-radius:20px 20px 0 0;border-bottom:0;box-shadow:none}
+ .uid-actions{flex-direction:column-reverse}
+ .uid-actions .btn{width:100%}
+}
+.uid-bar{height:8px;margin-top:14px;border:2px solid var(--ink);border-radius:999px;background:var(--sky);overflow:hidden}
+.uid-bar span{display:block;height:100%;width:100%;background:var(--coral)}
+.bub-t{display:block}
+.bub-meta{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:3px;font-size:.7rem;color:var(--mute)}
+.bub.me .bub-meta{color:var(--ink)}
+.tick{font-weight:700;letter-spacing:-2px}
+.tick.pending{letter-spacing:0;opacity:.6}
+.tick.read{color:#0a58ca}
+@media(prefers-reduced-motion:reduce){.uid-overlay,.uid-dialog{transition:none}.uid-bar span{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="../../">Gamon Space</a>
+  <a class="brand" href="../">Gamon Space</a>
   <div style="display:flex;align-items:center;gap:12px">
-    <a class="back" href="../../#produk">Semua produk</a>
+    <a class="back" href="../#produk">Semua produk</a>
     <button class="btn alt sm" id="btn-logout" type="button" hidden>Keluar</button>
   </div>
 </header>
@@ -81,7 +110,7 @@ dialog::backdrop{background:rgba(11,35,66,.5)}
   <!-- 0b. Masuk dengan Google -->
   <section id="v-login" class="center" hidden>
     <div class="card">
-      <span class="eyebrow">Curhat Acak</span>
+      <span class="eyebrow">Curhat Random</span>
       <h1>Masuk dulu</h1>
       <p>Masuk dengan akun Google kamu. Tidak perlu membuat password, akun baru dibuat otomatis saat pertama kali masuk. Nama aslimu tidak ditampilkan ke lawan bicara.</p>
       <p id="login-msg" role="alert" style="color:#c62839;min-height:1.2em;margin-top:10px"></p>
@@ -92,7 +121,7 @@ dialog::backdrop{background:rgba(11,35,66,.5)}
   <!-- 1. Pilih masalah galau -->
   <section id="v-pick" class="center" hidden>
     <div class="card">
-      <span class="eyebrow">Curhat Acak</span>
+      <span class="eyebrow">Curhat Random</span>
       <h1>Lagi galau soal apa?</h1>
       <p>Pilih masalahmu. Kami carikan orang lain yang sedang mengalami hal serupa, lalu kalian ngobrol secara anonim.</p>
       <label for="topic">Masalah galaumu</label>
@@ -147,19 +176,6 @@ dialog::backdrop{background:rgba(11,35,66,.5)}
   </section>
 </main>
 
-<dialog id="dlg-report">
-  <h2 style="font-size:1.3rem">Laporkan lawan bicara</h2>
-  <label for="report-reason" style="margin-top:12px">Alasan</label>
-  <select id="report-reason">
-    <option value="kasar">Kata-kata kasar / melecehkan</option>
-    <option value="spam">Spam / promosi</option>
-    <option value="minta_kontak">Memaksa meminta kontak pribadi</option>
-    <option value="tidak_pantas">Konten tidak pantas</option>
-    <option value="lainnya">Lainnya</option>
-  </select>
-  <div class="row"><button class="btn" id="report-send" type="button">Kirim laporan</button><button class="btn alt" id="report-cancel" type="button">Batal</button></div>
-</dialog>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -203,11 +219,122 @@ const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const views = ["gate", "login", "pick", "wait", "chat", "ended"];
 function show(name) { views.forEach(v => { $("v-" + v).hidden = v !== name; }); }
-function toast(t) {
+function toast(t, tone) {
   const n = document.createElement("div");
-  n.className = "toast"; n.textContent = t; document.body.appendChild(n);
+  n.className = "toast" + (tone ? " " + tone : "");
+  n.setAttribute("role", "status");
+  n.textContent = t;
+  document.body.appendChild(n);
   setTimeout(() => n.remove(), 3200);
 }
+
+/* Popup sendiri (pengganti confirm/alert bawaan browser).
+   uiConfirm() -> true / false.  uiAlert() -> true.  Dengan select -> nilai pilihan / null. */
+function uiDialog(o = {}) {
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    const mk = (cls, txt) => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; return b; };
+    const ov = document.createElement("div");
+    ov.className = "uid-overlay";
+    const dlg = document.createElement("div");
+    dlg.className = "uid-dialog";
+    dlg.dataset.tone = o.tone || "info";
+    dlg.setAttribute("role", o.hideCancel ? "alertdialog" : "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    dlg.tabIndex = -1;
+
+    const ico = document.createElement("div");
+    ico.className = "uid-icon";
+    ico.textContent = o.icon || ({ danger: "⚠️", warning: "⚠️", success: "✅", error: "❌" }[o.tone] || "💬");
+    const h = document.createElement("h3");
+    h.className = "uid-title";
+    h.textContent = o.title || "Konfirmasi";
+    dlg.append(ico, h);
+    if (o.message) {
+      const p = document.createElement("p");
+      p.className = "uid-msg";
+      p.textContent = o.message;            // textContent: aman dari injeksi HTML
+      dlg.appendChild(p);
+    }
+    let bar = null;
+    if (o.autoClose > 0) {
+      bar = document.createElement("div");
+      bar.className = "uid-bar";
+      bar.appendChild(document.createElement("span"));
+      dlg.appendChild(bar);
+      bar = bar.firstChild;
+    }
+    let sel = null;
+    if (o.select) {
+      const lb = document.createElement("label");
+      lb.className = "uid-field";
+      lb.textContent = o.select.label || "";
+      sel = document.createElement("select");
+      o.select.options.forEach(x => {
+        const op = document.createElement("option");
+        op.value = x.value; op.textContent = x.label; sel.appendChild(op);
+      });
+      lb.appendChild(sel);
+      dlg.appendChild(lb);
+    }
+    const act = document.createElement("div");
+    act.className = "uid-actions";
+    const cancel = o.hideCancel ? null : mk("btn alt", o.cancelText || "Batal");
+    const ok = mk(o.tone === "danger" ? "btn" : "btn sun", o.confirmText || "OK");
+    if (cancel) act.appendChild(cancel);
+    act.appendChild(ok);
+    dlg.appendChild(act);
+    ov.appendChild(dlg);
+
+    const cancelVal = sel ? null : (o.hideCancel ? true : false);
+    let done = false, timer = null;
+    const close = v => {
+      if (done) return;
+      done = true;
+      clearInterval(timer);
+      document.removeEventListener("keydown", onKey, true);
+      ov.classList.remove("is-open");
+      setTimeout(() => ov.remove(), 180);
+      if (prev && prev.focus) prev.focus({ preventScroll: true });
+      resolve(v);
+    };
+    function onKey(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(cancelVal); }
+      else if (e.key === "Tab") {
+        const f = [...dlg.querySelectorAll("button,select")];
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    }
+    ok.onclick = () => close(sel ? sel.value : true);
+    if (cancel) cancel.onclick = () => close(cancelVal);
+    ov.addEventListener("mousedown", e => { if (e.target === ov) close(cancelVal); });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => {
+      ov.classList.add("is-open");
+      (sel || (o.tone === "danger" && cancel) || ok).focus({ preventScroll: true });
+      if (o.autoClose > 0) {                       // tutup otomatis dengan hitung mundur
+        let left = Math.ceil(o.autoClose);
+        const label = ok.textContent;
+        const tick = () => { ok.textContent = label + " (" + left + ")"; };
+        tick();
+        if (bar) {
+          bar.style.transition = "width " + left + "s linear";
+          requestAnimationFrame(() => { bar.style.width = "0%"; });
+        }
+        timer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) close(sel ? sel.value : true); else tick();
+        }, 1000);
+      }
+    });
+  });
+}
+const uiConfirm = o => uiDialog(o);
+const uiAlert = o => uiDialog({ hideCancel: true, confirmText: "Mengerti", ...o });
 
 /* isi dropdown */
 TOPICS.forEach(t => {
@@ -219,7 +346,8 @@ TOPICS.forEach(t => {
 let me = null, myTopic = "", anyMode = false, searching = false, scanning = false;
 let unsubQueue = null, unsubRoom = null, unsubMsgs = null;
 let heartbeat = null, scanTimer = null, anyTimer = null;
-let roomRef = null, roomData = null, otherId = "", roomEnded = false;
+let roomRef = null, roomData = null, otherId = "", roomEnded = false, announced = false;
+let msgs = [], peerReadAt = 0, lastReadWritten = 0;
 
 const ADJ = ["Kopi", "Senja", "Hujan", "Bulan", "Mendung", "Pelangi", "Sunyi", "Teduh", "Rindu", "Embun"];
 const NOUN = ["Pahit", "Manis", "Biru", "Lembut", "Tenang", "Hangat", "Kelabu", "Cerah", "Sendu", "Santai"];
@@ -238,8 +366,8 @@ onAuthStateChanged(auth, user => {
     return;
   }
   if (!user.emailVerified) {
-    $("login-msg").textContent = "Email akun Google ini belum terverifikasi. Coba akun Google lain.";
     signOut(auth);
+    uiAlert({ tone: "warning", title: "Email belum terverifikasi", message: "Email akun Google ini belum terverifikasi. Coba masuk dengan akun Google lain." });
     return;
   }
   $("login-msg").textContent = "";
@@ -248,21 +376,24 @@ onAuthStateChanged(auth, user => {
 
 $("btn-google").onclick = async () => {
   const btn = $("btn-google");
-  const msg = $("login-msg");
-  msg.textContent = "";
+  $("login-msg").textContent = "";
   btn.disabled = true;
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
     await signInWithPopup(auth, provider);   // onAuthStateChanged menampilkan halaman pilih topik
+    toast("Berhasil masuk. Selamat datang!", "ok");
   } catch (e) {
     const code = String((e && e.code) || "");
     if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
-      msg.textContent =
-        code === "auth/popup-blocked" ? "Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi." :
-        code === "auth/unauthorized-domain" ? "Domain ini belum diizinkan di Firebase (Authentication > Settings > Authorized domains)." :
-        code === "auth/network-request-failed" ? "Koneksi gagal. Coba lagi dalam beberapa saat." :
-        "Masuk dengan Google gagal. Coba lagi.";
+      uiAlert({
+        tone: "error", title: "Gagal masuk",
+        message:
+          code === "auth/popup-blocked" ? "Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi." :
+          code === "auth/unauthorized-domain" ? "Domain ini belum diizinkan di Firebase (Authentication > Settings > Authorized domains)." :
+          code === "auth/network-request-failed" ? "Koneksi gagal. Coba lagi dalam beberapa saat." :
+          "Masuk dengan Google gagal. Coba lagi."
+      });
     }
   } finally {
     btn.disabled = false;
@@ -270,19 +401,37 @@ $("btn-google").onclick = async () => {
 };
 
 $("btn-logout").onclick = async () => {
+  const busy = searching || roomRef;
+  const ok = await uiConfirm({
+    tone: "warning", icon: "👋", title: "Keluar dari akun?",
+    message: busy ? "Pencarian atau obrolan yang sedang berjalan akan dihentikan." : "Kamu akan keluar dari akun Google di Curhat Random.",
+    confirmText: "Ya, keluar", cancelText: "Batal"
+  });
+  if (!ok) return;
   if (searching) await stopSearch(true);
   if (roomRef) {
+    if (!roomEnded) { try { await updateDoc(roomRef, { status: "ended", endedBy: me.uid, endedAt: Date.now() }); } catch (e) {} }
     if (unsubRoom) unsubRoom();
     if (unsubMsgs) unsubMsgs();
     unsubRoom = unsubMsgs = null; roomRef = null; roomData = null; otherId = "";
   }
   await signOut(auth);
+  toast("Kamu sudah keluar.", "ok");
 };
 
 /* ---------- cari pasangan ---------- */
 $("btn-start").onclick = async () => {
   myTopic = $("topic").value;
-  if (!myTopic) { toast("Pilih masalah galaumu dulu."); return; }
+  if (!myTopic) {
+    uiAlert({ tone: "warning", icon: "📝", title: "Pilih masalah dulu", message: "Pilih masalah galaumu dari daftar supaya kami bisa mencarikan teman yang senasib." });
+    return;
+  }
+  const ok = await uiConfirm({
+    icon: "💬", title: "Cari teman curhat?",
+    message: "Topik: " + topicLabel(myTopic) + "\n\nKamu memakai nama samaran. Jangan bagikan data pribadi.",
+    confirmText: "Ya, cari sekarang", cancelText: "Ganti topik"
+  });
+  if (!ok) return;
   anyMode = false;
   await startSearch();
 };
@@ -294,7 +443,9 @@ async function startSearch() {
     try { await deleteDoc(qref); } catch (e) {}               // buang sisa antrean lama
     await setDoc(qref, { uid: me.uid, nick: randNick(), topic: myTopic, status: "waiting", at: Date.now() });
   } catch (e) {
-    console.error(e); toast("Gagal masuk antrean. Coba lagi."); $("btn-start").disabled = false; return;
+    console.error(e);
+    uiAlert({ tone: "error", title: "Gagal masuk antrean", message: "Periksa koneksi internetmu lalu coba lagi." });
+    $("btn-start").disabled = false; return;
   }
   $("btn-start").disabled = false;
   searching = true;
@@ -313,12 +464,28 @@ async function startSearch() {
   anyTimer = setTimeout(() => { if (searching) $("btn-any").hidden = false; }, 30000);
 }
 
-$("btn-any").onclick = () => {
+$("btn-any").onclick = async () => {
+  const ok = await uiConfirm({
+    icon: "🔀", title: "Cocokkan dengan topik apa saja?",
+    message: "Kamu mungkin dipasangkan dengan orang yang sedang galau soal hal lain. Topik yang sama tetap diprioritaskan.",
+    confirmText: "Ya, semua topik", cancelText: "Tunggu dulu"
+  });
+  if (!ok || !searching) return;
   anyMode = true; $("btn-any").hidden = true;
   $("wait-hint").textContent = "Mencari dari semua topik…";
+  toast("Mencari dari semua topik.");
   scan();
 };
-$("btn-cancel").onclick = async () => { await stopSearch(true); show("pick"); };
+$("btn-cancel").onclick = async () => {
+  const ok = await uiConfirm({
+    tone: "warning", icon: "✋", title: "Batalkan pencarian?", message: "Kamu akan keluar dari antrean.",
+    confirmText: "Ya, batalkan", cancelText: "Lanjut mencari"
+  });
+  if (!ok || !searching) return;   // bisa saja sudah ketemu pasangan saat popup terbuka
+  await stopSearch(true);
+  show("pick");
+  toast("Pencarian dibatalkan.");
+};
 
 async function stopSearch(deleteQueue) {
   searching = false;
@@ -375,8 +542,11 @@ async function enterRoom(roomId) {
   await stopSearch(true);
   roomRef = doc(db, "randomchat_rooms", roomId);
   roomEnded = false;
+  announced = false;
+  msgs = []; peerReadAt = 0; lastReadWritten = 0;
   $("msgs").textContent = "";
   addSys("Kalian dipasangkan. Ingat: jangan bagikan data pribadi.");
+  addSys("🕓 mengirim · ✓ terkirim · ✓✓ dibaca");
   show("chat");
 
   unsubRoom = onSnapshot(roomRef, s => {
@@ -385,24 +555,30 @@ async function enterRoom(roomId) {
     otherId = r.members.find(x => x !== me.uid);
     $("peer-name").textContent = r.nicks[otherId] || "Teman anonim";
     $("peer-topic").textContent = "Galau: " + topicLabel(r.topics[otherId]) + " · Kamu: " + topicLabel(r.topics[me.uid]);
+    peerReadAt = Number((r.reads || {})[otherId]) || 0;
+    renderMsgs();
+    if (!announced && r.status === "active") {
+      announced = true;
+      uiAlert({
+        tone: "success", icon: "🎉", title: "Teman ditemukan!",
+        message: "Kamu terhubung dengan " + (r.nicks[otherId] || "teman anonim") + ".\nGalau soal: " + topicLabel(r.topics[otherId]) + "\n\nIngat: jangan bagikan data pribadi.",
+        confirmText: "Mulai ngobrol",
+        autoClose: 5
+      });
+    }
     if (r.status === "ended" && !roomEnded) {
       roomEnded = true;
-      addSys(r.endedBy === me.uid ? "Kamu mengakhiri obrolan." : "Lawan bicara mengakhiri obrolan.");
+      const byMe = r.endedBy === me.uid;
+      addSys(byMe ? "Kamu mengakhiri obrolan." : "Lawan bicara mengakhiri obrolan.");
       lockInput();
+      if (!byMe) uiAlert({ tone: "warning", icon: "👋", title: "Obrolan diakhiri", message: "Lawan bicara mengakhiri obrolan. Terima kasih sudah berbagi cerita.", confirmText: "Oke" });
     }
   }, e => console.warn(e));
 
-  unsubMsgs = onSnapshot(query(collection(roomRef, "messages"), orderBy("createdAt"), limit(300)), snap => {
-    const box = $("msgs");
-    box.querySelectorAll(".bub").forEach(n => n.remove());
-    snap.docs.forEach(d => {
-      const m = d.data();
-      const n = document.createElement("div");
-      n.className = "bub " + (m.senderId === me.uid ? "me" : "them");
-      n.textContent = m.text;
-      box.appendChild(n);
-    });
-    box.scrollTop = box.scrollHeight;
+  unsubMsgs = onSnapshot(query(collection(roomRef, "messages"), orderBy("createdAt"), limit(300)), { includeMetadataChanges: true }, snap => {
+    msgs = snap.docs.map(d => ({ ...d.data(), pending: d.metadata.hasPendingWrites }));
+    renderMsgs();
+    markRead();
   }, e => console.warn(e));
 }
 
@@ -411,6 +587,49 @@ function addSys(t) {
   n.className = "sys"; n.textContent = t;
   $("msgs").appendChild(n); $("msgs").scrollTop = $("msgs").scrollHeight;
 }
+function renderMsgs() {
+  const box = $("msgs");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.querySelectorAll(".bub").forEach(n => n.remove());
+  msgs.forEach(m => {
+    const mine = m.senderId === me.uid;
+    const n = document.createElement("div");
+    n.className = "bub " + (mine ? "me" : "them");
+    const t = document.createElement("span");
+    t.className = "bub-t";
+    t.textContent = m.text;
+    const meta = document.createElement("span");
+    meta.className = "bub-meta";
+    const time = document.createElement("span");
+    time.textContent = new Date(Number(m.createdAt) || Date.now()).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    meta.appendChild(time);
+    if (mine) {
+      const tick = document.createElement("span");
+      const read = !m.pending && peerReadAt >= Number(m.createdAt);
+      tick.className = "tick" + (m.pending ? " pending" : read ? " read" : "");
+      tick.textContent = m.pending ? "🕓" : read ? "✓✓" : "✓";
+      const label = m.pending ? "Mengirim" : read ? "Dibaca" : "Terkirim";
+      tick.title = label; tick.setAttribute("aria-label", label);
+      meta.appendChild(tick);
+    }
+    n.append(t, meta);
+    box.appendChild(n);
+  });
+  const last = msgs[msgs.length - 1];
+  if (nearBottom || (last && last.senderId === me.uid)) box.scrollTop = box.scrollHeight;
+}
+
+// Tandai pesan lawan sudah dibaca: hanya saat tab terlihat, ditulis ke room.reads[uidku]
+function markRead() {
+  if (!roomRef || roomEnded || document.visibilityState !== "visible") return;
+  let latest = 0;
+  msgs.forEach(m => { if (m.senderId !== me.uid && !m.pending) latest = Math.max(latest, Number(m.createdAt) || 0); });
+  if (!latest || latest <= lastReadWritten) return;
+  lastReadWritten = latest;
+  updateDoc(roomRef, { ["reads." + me.uid]: Math.max(Date.now(), latest) })
+    .catch(e => { lastReadWritten = 0; console.warn("tandai dibaca gagal", e); });
+}
+
 function lockInput() {
   $("msg-input").disabled = true; $("btn-send").disabled = true; $("btn-end").textContent = "Keluar";
 }
@@ -422,15 +641,30 @@ async function sendMsg() {
   input.value = "";
   try {
     await addDoc(collection(roomRef, "messages"), { senderId: me.uid, text: text.slice(0, 500), createdAt: Date.now() });
-  } catch (e) { console.warn(e); input.value = text; toast("Pesan gagal terkirim."); }
+  } catch (e) { console.warn(e); input.value = text; toast("Pesan gagal terkirim. Coba lagi.", "err"); }
 }
 $("btn-send").onclick = sendMsg;
 $("msg-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); sendMsg(); } });
 
 $("btn-end").onclick = async () => {
-  if (!roomEnded && !confirm("Akhiri obrolan ini?")) return;
-  if (!roomEnded) { try { await updateDoc(roomRef, { status: "ended", endedBy: me.uid, endedAt: Date.now() }); } catch (e) {} }
+  if (!roomRef) return;
+  if (roomEnded) { leaveRoom(); return; }
+  const ok = await uiConfirm({
+    tone: "danger", icon: "👋", title: "Akhiri curhat ini?",
+    message: "Obrolan ditutup untuk kalian berdua dan tidak bisa dibuka lagi dari sisimu.",
+    confirmText: "Ya, akhiri", cancelText: "Lanjut ngobrol"
+  });
+  if (!ok || !roomRef) return;
+  if (roomEnded) { leaveRoom(); return; }   // lawan bicara sudah mengakhiri lebih dulu
+  try {
+    await updateDoc(roomRef, { status: "ended", endedBy: me.uid, endedAt: Date.now() });
+  } catch (e) {
+    console.warn(e);
+    uiAlert({ tone: "error", title: "Gagal mengakhiri", message: "Koneksi bermasalah. Coba lagi." });
+    return;
+  }
   leaveRoom();
+  toast("Obrolan diakhiri. Terima kasih sudah berbagi cerita.", "ok");
 };
 function leaveRoom() {
   if (unsubRoom) unsubRoom(); if (unsubMsgs) unsubMsgs();
@@ -441,16 +675,40 @@ function leaveRoom() {
 $("btn-again").onclick = () => show("pick");
 
 /* ---------- laporan ---------- */
-$("btn-report").onclick = () => $("dlg-report").showModal();
-$("report-cancel").onclick = () => $("dlg-report").close();
-$("report-send").onclick = async () => {
+const REPORT_REASONS = [
+  { value: "kasar", label: "Kata-kata kasar / melecehkan" },
+  { value: "spam", label: "Spam / promosi" },
+  { value: "minta_kontak", label: "Memaksa meminta kontak pribadi" },
+  { value: "tidak_pantas", label: "Konten tidak pantas" },
+  { value: "lainnya", label: "Lainnya" }
+];
+$("btn-report").onclick = async () => {
+  if (!roomRef) return;
+  const reason = await uiDialog({
+    tone: "warning", icon: "🚩", title: "Laporkan lawan bicara",
+    message: "Pilih alasan laporan. Admin akan meninjau obrolan ini.",
+    select: { label: "Alasan", options: REPORT_REASONS },
+    confirmText: "Kirim laporan", cancelText: "Batal"
+  });
+  if (!reason || !roomRef) return;
   try {
     await addDoc(collection(db, "randomchat_reports"), {
-      reporterId: me.uid, roomId: roomRef.id, reason: $("report-reason").value, createdAt: Date.now()
+      reporterId: me.uid, roomId: roomRef.id, reason, createdAt: Date.now()
     });
-    $("dlg-report").close(); toast("Laporan terkirim. Terima kasih.");
-  } catch (e) { console.warn(e); toast("Gagal mengirim laporan."); }
+    uiAlert({ tone: "success", title: "Laporan terkirim", message: "Terima kasih. Admin akan meninjau laporanmu." });
+  } catch (e) {
+    console.warn(e);
+    uiAlert({ tone: "error", title: "Gagal mengirim laporan", message: "Coba lagi beberapa saat lagi." });
+  }
 };
+
+/* peringatan bawaan browser saat menutup tab di tengah obrolan (teksnya tidak bisa diubah) */
+document.addEventListener("visibilitychange", markRead);
+window.addEventListener("focus", markRead);
+
+window.addEventListener("beforeunload", e => {
+  if (roomRef && !roomEnded) { e.preventDefault(); e.returnValue = ""; }
+});
 
 /* tutup tab saat mencari: coba bersihkan antrean (yang basi juga diabaikan otomatis) */
 window.addEventListener("pagehide", () => {
