@@ -1,8 +1,17 @@
 {
   "redirects": [
-        { "source": "/menyasah/index.html", "destination": "/menyasah/", "permanent": true },
+    { "source": "/menyasah/index.html", "destination": "/menyasah/", "permanent": true },
+    { "source": "/randomcurhat/index.html", "destination": "/randomcurhat/", "permanent": true },
     { "source": "/user/siaga/:path*", "destination": "/menyasah/:path*", "permanent": true },
     { "source": "/user/menyasah/:path*", "destination": "/menyasah/:path*", "permanent": true },
+
+    { "source": "/user/adopsi/:path*", "destination": "/", "permanent": true },
+    { "source": "/user/rental/:path*", "destination": "/", "permanent": true },
+    { "source": "/user/jasa/:path*", "destination": "/", "permanent": true },
+    { "source": "/user/balikan/:path*", "destination": "/", "permanent": true },
+    { "source": "/balikan.html", "destination": "/", "permanent": true },
+    { "source": "/b/:slug", "destination": "/", "permanent": true },
+
     {
       "source": "/((?!api/).*)",
       "has": [{ "type": "host", "value": "gamon-space.vercel.app" }],
@@ -17,7 +26,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/foto-ldr", "destination": "/foto-ldr.html" },
-    { "source": "/b/:slug", "destination": "/balikan.html?slug=:slug" }
+    { "source": "/foto-ldr", "destination": "/foto-ldr.html" }
   ]
 }
