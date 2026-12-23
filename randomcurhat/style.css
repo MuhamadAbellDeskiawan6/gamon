@@ -1,0 +1,37 @@
+/* Tema Curhat Random, disamakan dengan Balikan Mantan */
+html,body{height:auto}
+body{min-height:100vh;min-height:100dvh;line-height:1.65}
+body:has(#v-chat:not([hidden])){height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body:has(#v-chat:not([hidden])) footer{display:none}
+
+/* Navbar */
+.top{position:sticky;top:0;z-index:5;min-height:70px;padding:10px max(16px,calc((100% - 1080px)/2));background:rgba(212,233,245,.96)}
+.top a.brand{font-size:1.2rem}
+.top a.back{display:inline-flex;align-items:center;min-height:38px;padding:6px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--white);box-shadow:4px 4px 0 var(--ink);font-weight:700;text-decoration:none}
+
+/* Tombol */
+.btn{min-height:46px;padding:10px 18px;font-weight:700}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:.9rem;box-shadow:4px 4px 0 var(--ink)}
+
+/* Kartu dan isian */
+.center{margin:40px auto}
+.card{padding:clamp(22px,6vw,38px);border-radius:22px}
+.card h1,.card h2{font-size:clamp(1.8rem,6vw,2.6rem);letter-spacing:-.035em}
+.eyebrow{box-shadow:3px 3px 0 var(--ink);font-weight:700}
+select,.compose input{min-height:46px;border-color:rgba(11,35,66,.18);border-radius:10px;background:#fbfdff}
+
+/* Chat */
+.chat{width:min(720px,calc(100% - 16px));margin:8px auto;overflow:hidden;border:2px solid var(--ink);border-radius:22px}
+.msgs{background:#f5faff}
+.bub{border-radius:14px;box-shadow:none}
+.bub.me{background:var(--sun)}
+.compose{background:var(--white)}
+
+/* Popup */
+.uid-dialog{width:min(360px,100%);border-radius:22px;text-align:center}
+.uid-icon{width:64px;height:64px;margin:0 auto 14px;border-radius:50%}
+.uid-actions{flex-direction:column-reverse}
+.uid-actions .btn{width:100%}
+
+/* Footer */
+footer{padding:22px max(16px,calc((100% - 1080px)/2)) calc(28px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--ink);color:var(--mute);display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}

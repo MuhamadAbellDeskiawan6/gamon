@@ -5,125 +5,115 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>Curhat Random | Gamon Space</title>
 <meta name="description" content="Curhat Random Gamon Space: pilih masalah galaumu, lalu ngobrol anonim dengan orang yang sedang senasib."/>
-<link rel="icon" type="image/svg+xml" href="../image/logo/gamonspace.svg"/>
+<link rel="icon" type="image/png" href="../image/logo/gamonspace.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <style>
-:root{--sky:#d4e9f5;--ink:#0b2342;--coral:#ff5c7a;--sun:#ffd66b;--white:#fff;--mute:#47607c;--f-d:"Bricolage Grotesque","Inter",system-ui,sans-serif;--f-b:"Inter",system-ui,sans-serif}
+:root{--sky:#d4e9f5;--ink:#0b2342;--coral:#ff5c7a;--sun:#ffd66b;--white:#fff;--mute:#47607c;--line:rgba(11,35,66,.18);--fd:"Bricolage Grotesque",Inter,system-ui,sans-serif;--fb:Inter,system-ui,sans-serif}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;font-family:var(--f-b);background:var(--sky);color:var(--ink);line-height:1.55;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0)}
-h1,h2{font-family:var(--f-d);font-weight:800;letter-spacing:-.025em;line-height:1.1;margin:0}
-p{margin:0}
-a{color:inherit}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font:400 1rem/1.65 var(--fb);background:var(--sky);color:var(--ink)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:var(--fd);font-weight:800;line-height:1.12;letter-spacing:-.03em}
+a{color:inherit;text-underline-offset:4px}
 :focus-visible{outline:3px solid var(--coral);outline-offset:3px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:2px solid var(--ink);background:var(--sky)}
-.top a.brand{font:800 1.1rem var(--f-d);text-decoration:none}
-.top a.back{font-weight:600;font-size:.9rem}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);color:var(--ink);font:600 1rem var(--f-b);text-decoration:none;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s}
-.btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:4px 4px 0 var(--ink)}
+
+.topbar{position:sticky;top:0;z-index:20;border-bottom:2px solid var(--ink);background:var(--sky);padding-top:env(safe-area-inset-top,0px)}
+.nav{width:min(1080px,calc(100% - 32px));min-height:70px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font:800 1.15rem/1.2 var(--fd)}
+.nav-actions{display:flex;gap:10px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 18px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);color:var(--ink);box-shadow:4px 4px 0 var(--ink);font:700 1rem var(--fb);text-align:center;text-decoration:none;cursor:pointer}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.alt{background:var(--white)}
 .btn.sun{background:var(--sun)}
-.btn.sm{padding:7px 12px;font-size:.85rem;box-shadow:3px 3px 0 var(--ink)}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:.9rem}
+
 .page{flex:1;min-height:0;display:flex;flex-direction:column}
-.center{width:min(560px,calc(100% - 32px));margin:24px auto;display:grid;gap:16px}
-.card{padding:22px;border:2px solid var(--ink);border-radius:20px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
-.card h1,.card h2{font-size:1.7rem;margin-bottom:8px}
+.center{width:min(560px,calc(100% - 32px));margin:40px auto;display:grid;gap:20px}
+.card{padding:clamp(22px,6vw,38px);border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
+.card h1,.card h2{font-size:clamp(1.8rem,7vw,2.5rem);margin-bottom:10px}
 .card p{color:var(--mute)}
-.eyebrow{display:inline-block;padding:4px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font:600 .8rem var(--f-b);margin-bottom:12px;box-shadow:2px 2px 0 var(--ink)}
+.eyebrow{display:inline-block;margin-bottom:14px;padding:4px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);box-shadow:3px 3px 0 var(--ink);font-size:.82rem;font-weight:700}
 label{display:block;margin:18px 0 6px;font-weight:700}
-select{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;background:var(--white);font:500 1rem var(--f-b);color:var(--ink)}
-.rules{margin:16px 0 0;padding-left:20px;color:var(--mute);font-size:.9rem}
-.rules li{margin-bottom:4px}
+select,.compose input{width:100%;min-height:46px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:#fbfdff;color:var(--ink);font:400 1rem var(--fb)}
+.rules{padding-left:20px;color:var(--mute);font-size:.9rem}
 .note{padding:14px 16px;border:2px solid var(--ink);border-radius:14px;background:#fff0bf;font-size:.9rem}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.spinner{width:54px;height:54px;margin:8px auto 18px;border:5px solid var(--sun);border-top-color:var(--coral);border-radius:50%;animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.row .btn{flex:1 1 180px}
 .tc{text-align:center}
-/* chat */
-.chat{flex:1;min-height:0;display:flex;flex-direction:column;width:min(720px,100%);margin:0 auto;border-left:2px solid var(--ink);border-right:2px solid var(--ink);background:var(--white)}
-.chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:2px solid var(--ink);background:var(--sun)}
-.chat-head strong{display:block;font:800 1.05rem var(--f-d)}
-.chat-head small{display:block;color:var(--ink);opacity:.8;font-size:.78rem}
-.chat-actions{display:flex;gap:8px;flex:none}
-.msgs{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#f4faff}
-.sys{align-self:center;max-width:90%;padding:6px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--white);font-size:.78rem;text-align:center}
-.bub{max-width:80%;padding:9px 13px;border:2px solid var(--ink);border-radius:16px;word-break:break-word;white-space:pre-wrap;box-shadow:3px 3px 0 var(--ink)}
-.bub.me{align-self:flex-end;background:var(--coral);border-bottom-right-radius:4px}
-.bub.them{align-self:flex-start;background:var(--white);border-bottom-left-radius:4px}
-.compose{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0));border-top:2px solid var(--ink);background:var(--sky)}
-.compose input{flex:1;min-width:0;padding:11px 12px;border:2px solid var(--ink);border-radius:12px;font:500 1rem var(--f-b)}
-.compose input:disabled{background:#e6edf3}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0));transform:translateX(-50%);z-index:99;max-width:90%;padding:10px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--white);font-size:.9rem}
-.toast.ok{background:#176035}
-.toast.err{background:#c62839}
-.uid-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(11,35,66,.55);opacity:0;transition:opacity .18s}
-.uid-overlay.is-open{opacity:1}
-.uid-dialog{width:min(420px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;background:var(--white);border:2px solid var(--ink);border-radius:20px;box-shadow:6px 6px 0 var(--ink);transform:translateY(14px) scale(.98);transition:transform .18s;outline:none}
-.uid-overlay.is-open .uid-dialog{transform:none}
-.uid-icon{display:grid;place-items:center;width:52px;height:52px;margin-bottom:12px;border:2px solid var(--ink);border-radius:14px;background:var(--sky);font-size:26px}
-.uid-dialog[data-tone="danger"] .uid-icon{background:#ffd3da}
-.uid-dialog[data-tone="warning"] .uid-icon{background:var(--sun)}
-.uid-dialog[data-tone="success"] .uid-icon{background:#bfe8c7}
-.uid-dialog[data-tone="error"] .uid-icon{background:#ffd3da}
-.uid-title{margin:0 0 6px;font:800 1.2rem var(--f-d);line-height:1.25}
-.uid-msg{margin:0;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere}
-.uid-field{display:block;margin-top:14px;font-weight:700}
-.uid-field select{margin-top:6px}
-.uid-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
-@media(max-width:520px){
- .uid-overlay{align-items:end;padding:0}
- .uid-dialog{width:100%;max-height:90dvh;border-radius:20px 20px 0 0;border-bottom:0;box-shadow:none}
- .uid-actions{flex-direction:column-reverse}
- .uid-actions .btn{width:100%}
-}
-.uid-bar{height:8px;margin-top:14px;border:2px solid var(--ink);border-radius:999px;background:var(--sky);overflow:hidden}
-.uid-bar span{display:block;height:100%;width:100%;background:var(--coral)}
+.spinner{width:54px;height:54px;margin:0 auto 18px;border:5px solid var(--sun);border-top-color:var(--coral);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+body:has(#v-chat:not([hidden])){height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body:has(#v-chat:not([hidden])) footer{display:none}
+.chat{flex:1;min-height:0;display:flex;flex-direction:column;width:min(720px,calc(100% - 16px));margin:10px auto;overflow:hidden;border:2px solid var(--ink);border-radius:22px;background:var(--white)}
+.chat-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:2px solid var(--ink);background:var(--sun)}
+.chat-head strong{display:block;font:800 1.05rem var(--fd)}
+.chat-head small{display:block;font-size:.78rem}
+.chat-actions{display:flex;gap:10px}
+.msgs{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#f5faff}
+.sys{align-self:center;max-width:90%;padding:4px 12px;border:2px solid var(--line);border-radius:999px;background:var(--white);font-size:.78rem;text-align:center}
+.bub{align-self:flex-start;max-width:82%;padding:8px 12px;border:2px solid var(--ink);border-radius:14px;background:var(--white);white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.me{align-self:flex-end;background:var(--sun)}
 .bub-t{display:block}
-.bub-meta{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:3px;font-size:.7rem;color:var(--mute)}
-.bub.me .bub-meta{color:var(--ink)}
+.bub-meta{display:flex;justify-content:flex-end;gap:5px;font-size:.72rem;color:var(--mute)}
 .tick{font-weight:700;letter-spacing:-2px}
-.tick.pending{letter-spacing:0;opacity:.6}
+.tick.pending{letter-spacing:0}
 .tick.read{color:#0a58ca}
-@media(prefers-reduced-motion:reduce){.uid-overlay,.uid-dialog{transition:none}.uid-bar span{transition:none!important}}
+.compose{display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:2px solid var(--ink)}
+.compose input{flex:1;min-width:0}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;width:max-content;max-width:90%;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--white)}
+.toast.ok{background:#167a42}
+.toast.err{background:#a3213a}
+.uid-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(11,35,66,.55);opacity:0;transition:opacity .2s}
+.uid-overlay.is-open{opacity:1}
+.uid-dialog{width:min(360px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:28px 24px 24px;border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink);text-align:center}
+.uid-icon{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 14px;border:2px solid var(--ink);border-radius:50%;background:var(--sun);font-size:1.8rem}
+.uid-title{font:800 1.4rem/1.2 var(--fd)}
+.uid-msg{margin-top:10px;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere}
+.uid-field{text-align:left}
+.uid-actions{display:flex;flex-direction:column-reverse;gap:12px;margin-top:20px}
+.uid-bar{height:8px;margin-top:14px;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.uid-bar span{display:block;width:100%;height:100%;background:var(--coral)}
+
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;width:min(1080px,calc(100% - 32px));margin:0 auto;padding:22px 0 28px;border-top:2px solid var(--ink);color:var(--mute);font-size:.9rem}
 </style>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="../">Gamon Space</a>
-  <div style="display:flex;align-items:center;gap:12px">
-    <a class="back" href="../#produk">Semua produk</a>
-    <button class="btn alt sm" id="btn-logout" type="button" hidden>Keluar</button>
-  </div>
+<header class="topbar">
+  <nav class="nav" aria-label="Navigasi utama">
+    <span class="brand">Curhat Random</span>
+    <div class="nav-actions">
+      <button class="btn alt sm" id="btn-logout" type="button" hidden>Keluar</button>
+      <a class="btn alt sm" href="../">Gamon Space</a>
+    </div>
+  </nav>
 </header>
 
 <main class="page">
-
-  <!-- 0. Memuat / belum masuk -->
   <section id="v-gate" class="center">
     <div class="card" id="gate-card"><p>Memuat…</p></div>
   </section>
 
-  <!-- 0b. Masuk dengan Google -->
   <section id="v-login" class="center" hidden>
-    <div class="card">
+    <div class="card tc">
       <span class="eyebrow">Curhat Random</span>
-      <h1>Masuk dulu</h1>
-      <p>Masuk dengan akun Google kamu. Tidak perlu membuat password, akun baru dibuat otomatis saat pertama kali masuk. Nama aslimu tidak ditampilkan ke lawan bicara.</p>
-      <p id="login-msg" role="alert" style="color:#c62839;min-height:1.2em;margin-top:10px"></p>
+      <h1>Butuh teman cerita?</h1>
+      <p>Masuk dengan Google. Nama aslimu tidak ditampilkan ke lawan bicara.</p>
+      <p id="login-msg" role="alert"></p>
       <div class="row"><button class="btn" id="btn-google" type="button">Masuk dengan Google</button></div>
     </div>
   </section>
 
-  <!-- 1. Pilih masalah galau -->
   <section id="v-pick" class="center" hidden>
     <div class="card">
       <span class="eyebrow">Curhat Random</span>
       <h1>Lagi galau soal apa?</h1>
-      <p>Pilih masalahmu. Kami carikan orang lain yang sedang mengalami hal serupa, lalu kalian ngobrol secara anonim.</p>
+      <p>Kami carikan orang yang mengalami hal serupa, lalu kalian ngobrol secara anonim.</p>
       <label for="topic">Masalah galaumu</label>
       <select id="topic"><option value="">— Pilih salah satu —</option></select>
       <ul class="rules">
@@ -136,21 +126,19 @@ select{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;ba
     <div class="note"><strong>Perlu bantuan segera?</strong> Hubungi layanan Sejiwa Kementerian Kesehatan RI di <strong>119 ext. 8</strong> (gratis, 24 jam) bila kamu atau temanmu membutuhkan bantuan.</div>
   </section>
 
-  <!-- 2. Menunggu pasangan -->
   <section id="v-wait" class="center" hidden>
     <div class="card tc">
       <div class="spinner" aria-hidden="true"></div>
       <h2>Mencari teman senasib…</h2>
       <p id="wait-info">Topik: -</p>
-      <p id="wait-hint" style="margin-top:10px;font-size:.9rem">Biarkan halaman ini tetap terbuka.</p>
-      <div class="row" style="justify-content:center">
+      <p id="wait-hint">Biarkan halaman ini tetap terbuka.</p>
+      <div class="row">
         <button class="btn sun" id="btn-any" type="button" hidden>Cocokkan dengan topik apa saja</button>
         <button class="btn alt" id="btn-cancel" type="button">Batal</button>
       </div>
     </div>
   </section>
 
-  <!-- 3. Ruang chat -->
   <section id="v-chat" class="chat" hidden>
     <div class="chat-head">
       <div><strong id="peer-name">Teman anonim</strong><small id="peer-topic"></small></div>
@@ -166,15 +154,19 @@ select{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;ba
     </div>
   </section>
 
-  <!-- 4. Selesai -->
   <section id="v-ended" class="center" hidden>
     <div class="card tc">
       <h2>Obrolan selesai</h2>
       <p>Terima kasih sudah berbagi cerita. Obrolan ini tidak bisa dibuka lagi dari sisimu.</p>
-      <div class="row" style="justify-content:center"><button class="btn" id="btn-again" type="button">Curhat lagi</button></div>
+      <div class="row"><button class="btn" id="btn-again" type="button">Curhat lagi</button></div>
     </div>
   </section>
 </main>
+
+<footer>
+  <span>Curhat Random · Gamon Space</span>
+  <a href="../">Kembali ke Gamon Space</a>
+</footer>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";

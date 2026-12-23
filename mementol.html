@@ -13,119 +13,118 @@
 <meta property="og:description" content="Ketuk tiap tusuk, total langsung ketemu. Gratis, tanpa daftar."/>
 <meta property="og:url" content="https://gamonspace.my.id/mementol.html"/>
 <meta property="og:image" content="https://gamonspace.my.id/image/logo/gamonspace.png"/>
-<link rel="icon" type="image/svg+xml" href="image/logo/gamonspace.svg"/>
+<link rel="icon" type="image/png" href="image/logo/gamonspace.png"/>
 <link rel="apple-touch-icon" href="image/logo/gamonspace.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet"/>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Mementol","url":"https://gamonspace.my.id/mementol.html","description":"Alat hitung nyucuk pentol gerobakan ala Banjarmasin.","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","inLanguage":"id-ID","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"IDR"}}
 </script>
 <style>
-:root{--sky:#d4e9f5;--ink:#0b2342;--coral:#ff5c7a;--sun:#ffd66b;--white:#fff;--mute:#47607c;--fd:"Bricolage Grotesque","Inter",system-ui,sans-serif;--fb:"Inter",system-ui,sans-serif}
-*{box-sizing:border-box;margin:0}
-body{font-family:var(--fb);background:var(--sky);color:var(--ink);line-height:1.5;-webkit-tap-highlight-color:transparent;padding-bottom:110px}
-.wrap{width:min(640px,calc(100% - 24px));margin:0 auto}
-h1,h2{font-family:var(--fd);font-weight:800;letter-spacing:-.02em;line-height:1.1}
-button{font-family:inherit;color:inherit;touch-action:manipulation}
+:root{--sky:#d4e9f5;--ink:#0b2342;--coral:#ff5c7a;--sun:#ffd66b;--white:#fff;--mute:#47607c;--line:rgba(11,35,66,.18);--fd:"Bricolage Grotesque",Inter,system-ui,sans-serif;--fb:Inter,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{min-height:100vh;font:400 1rem/1.65 var(--fb);background:var(--sky);color:var(--ink);padding-bottom:110px;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:var(--fd);font-weight:800;line-height:1.12}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+a{color:inherit;text-underline-offset:4px}
 :focus-visible{outline:3px solid var(--coral);outline-offset:3px}
-a{color:var(--ink)}
-.top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px}
-.top .back{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:2px solid var(--ink);border-radius:999px;background:var(--white);color:var(--ink);font:600 .92rem var(--fb);text-decoration:none;box-shadow:2px 2px 0 var(--ink)}
-.top .back:active{transform:translate(2px,2px);box-shadow:none}
-.top .loc{padding:6px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);font:700 .8rem var(--fb)}
-h1{font-size:1.5rem;padding-bottom:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);font:600 1rem var(--fb);cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
-.btn:active{transform:translate(3px,3px);box-shadow:none}
+.wrap{width:min(640px,calc(100% - 32px));margin:0 auto}
+
+.topbar{position:sticky;top:0;z-index:20;border-bottom:2px solid var(--ink);background:var(--sky);padding-top:env(safe-area-inset-top,0px)}
+.nav{width:min(1080px,calc(100% - 32px));height:70px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font:800 1.2rem var(--fd);text-decoration:none}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 18px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);box-shadow:4px 4px 0 var(--ink);font-weight:700;text-align:center;text-decoration:none}
+.btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:none}
 .btn.alt{background:var(--white)}
-.btn.sun{background:var(--sun)}
-.btn[disabled]{opacity:.4;pointer-events:none}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:.9rem}
 
-.total{position:sticky;top:8px;z-index:10;background:var(--ink);color:var(--white);border-radius:18px;padding:14px 18px;box-shadow:5px 5px 0 var(--coral);display:flex;justify-content:space-between;align-items:center;gap:12px}
-.total small{display:block;color:#b8cce2;font-size:.8rem}
-.sum{font:800 clamp(2.2rem,11vw,3.2rem) var(--fd);color:var(--sun);line-height:1}
-.pcs{font:800 1.6rem var(--fd);text-align:right;line-height:1}
-.undo{border:2px solid var(--white);background:none;border-radius:10px;padding:8px 12px;font-weight:600;color:var(--white);cursor:pointer;margin-top:8px}
-.undo[disabled]{opacity:.3}
+.intro{text-align:center;padding:32px 0 24px}
+.eyebrow{display:inline-block;padding:4px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--sun);box-shadow:3px 3px 0 var(--ink);font-size:.82rem;font-weight:700}
+h1{font-size:clamp(2.2rem,9vw,3.4rem);letter-spacing:-.035em;margin:16px 0 8px}
+.intro p:last-child{color:var(--mute)}
 
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.tile{background:var(--white);border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);overflow:hidden}
-.add{display:block;width:100%;min-height:128px;padding:10px 14px;border:0;border-bottom:2px solid var(--ink);background:var(--c);text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none}
-.add{position:relative}
-.add:active{filter:brightness(.9)}
-.add .plus{position:absolute;right:10px;bottom:10px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:50%;background:var(--white);box-shadow:2px 2px 0 var(--ink);font:800 2rem/1 var(--fb);pointer-events:none;transition:transform .1s,box-shadow .1s}
-.add:active .plus{transform:translate(2px,2px);box-shadow:none}
-.grid.first .plus{animation:ring 1.6s ease-out infinite}
-@keyframes ring{0%{box-shadow:2px 2px 0 var(--ink),0 0 0 0 rgba(11,35,66,.45)}70%,100%{box-shadow:2px 2px 0 var(--ink),0 0 0 12px rgba(11,35,66,0)}}
-.hint{color:var(--mute);font-weight:600;font-size:.95rem;margin:-6px 0 12px}
-.add .p{font:800 1.5rem var(--fd)}
-.add .n{display:block;font-size:.85rem;font-weight:600;min-height:1.3em}
-.add .c{display:block;font:800 3rem var(--fd);line-height:1;margin-top:6px}
+.total{position:sticky;top:calc(82px + env(safe-area-inset-top,0px));z-index:10;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
+.total small{display:block;color:var(--mute);font-weight:600}
+.sum{font:800 clamp(2rem,10vw,3rem)/1.1 var(--fd)}
+.side{text-align:right}
+.pcs{font:800 1.4rem var(--fd);margin-bottom:6px}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.tile{overflow:hidden;border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
+.add{position:relative;display:block;width:100%;min-height:140px;padding:12px 14px;border:0;border-bottom:2px solid var(--ink);background:var(--c);text-align:left;user-select:none;-webkit-user-select:none}
+.add:active{filter:brightness(.92)}
+.add .p{font:800 1.4rem var(--fd)}
+.add .n{display:block;min-height:2.6em;font-size:.82rem;font-weight:600;line-height:1.3}
+.add .c{display:block;font:800 3rem/1 var(--fd)}
+.plus{position:absolute;right:10px;bottom:10px;display:grid;place-items:center;width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;background:var(--white);font:700 1.8rem/1 var(--fb)}
 .tile.pop{animation:pop .2s}
 @keyframes pop{50%{transform:scale(1.04)}}
-.row{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;font-size:.88rem;font-weight:600;color:var(--mute)}
-.mini{width:36px;height:36px;border:2px solid var(--ink);border-radius:10px;background:var(--white);font-size:1.4rem;line-height:1;cursor:pointer}
-.mini[disabled]{opacity:.3}
+.row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;font-size:.88rem;font-weight:600}
+.mini{width:36px;height:36px;border:2px solid var(--ink);border-radius:10px;background:var(--white);font-size:1.4rem;line-height:1}
 
-.acts{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
-.editor{margin-top:16px;background:var(--white);border:2px solid var(--ink);border-radius:16px;padding:16px}
-.editor[hidden]{display:none}
-.editor p{color:var(--mute);font-size:.9rem;margin:4px 0 12px}
-.er{display:grid;grid-template-columns:1fr 100px 44px;gap:8px;margin-bottom:8px}
-.er input{font:inherit;border:2px solid var(--ink);border-radius:10px;padding:9px;width:100%;min-width:0}
-.er button{border:2px solid var(--ink);border-radius:10px;background:var(--white);cursor:pointer}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.acts .btn{flex:1 1 130px}
+.editor{margin-top:22px;padding:18px;border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
+.editor p{margin:6px 0 14px;color:var(--mute);font-size:.9rem}
+.er{display:grid;grid-template-columns:minmax(0,1fr) 90px 44px;gap:8px;margin-bottom:8px}
+.er input{width:100%;min-width:0;padding:9px 10px;border:2px solid var(--line);border-radius:10px;background:#fbfdff}
+.er button{border:2px solid var(--ink);border-radius:10px;background:#ffe4e8}
 
-.tag{background:var(--ink);color:var(--sun);text-align:center;font:800 .95rem var(--fd);letter-spacing:.01em;padding:8px 12px}
-footer{padding:24px 0 8px;font-size:.82rem;color:var(--mute)}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:40px;padding-top:22px;border-top:2px solid var(--ink);color:var(--mute);font-size:.9rem}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:15;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:var(--sky);border-top:2px solid var(--ink)}
+.dock .btn{display:flex;width:min(640px,100%);margin:0 auto;font-size:1.1rem}
 
-.dock{position:fixed;left:0;right:0;bottom:0;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(to top,var(--sky) 70%,rgba(212,233,245,0))}
-.dock .btn{display:flex;width:min(640px,100%);margin:0 auto;font-size:1.15rem;padding:15px}
-
-.ov{position:fixed;inset:0;z-index:50;background:var(--ink);color:var(--white);overflow-y:auto;padding:16px}
-.ov[hidden]{display:none}
-.ov .in{width:min(560px,100%);margin:0 auto;display:grid;gap:16px}
-.lbl{color:#b8cce2;font-weight:600}
-.big{font:800 clamp(3.4rem,17vw,6rem) var(--fd);color:var(--sun);line-height:1}
-.lines{list-style:none;padding:0;border-top:2px solid var(--white)}
-.lines li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid #2c4a70;font-weight:600}
-.lines .q{font:800 2rem var(--fd);color:var(--sun);min-width:2.2ch}
+.ov{position:fixed;inset:0;z-index:50;overflow-y:auto;padding:24px 16px;background:var(--sky)}
+.ov .in{display:grid;gap:18px;width:min(560px,100%);margin:0 auto}
+.lbl{color:var(--mute);font-weight:600}
+.big{font:800 clamp(3rem,15vw,5rem)/1.05 var(--fd)}
+.lines{list-style:none;border-top:2px solid var(--ink)}
+.lines li{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-weight:600}
+.lines .q{min-width:2.2ch;font:800 1.8rem var(--fd)}
 .lines .nm{flex:1;font-size:.95rem}
-.cash{background:#12315a;border-radius:16px;padding:16px}
+.cash{padding:18px;border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chip{padding:10px 14px;border:2px solid var(--white);border-radius:12px;background:none;color:var(--white);font:600 1rem var(--fb);cursor:pointer}
-.chip.on{background:var(--sun);color:var(--ink);border-color:var(--sun)}
-.chv{font:800 2.4rem var(--fd);margin-top:10px}
-.chv.ok{color:#7ff0b0}.chv.no{color:var(--coral)}
-.ov .acts .btn{flex:1 1 150px}
-.ov .btn{color:var(--ink);background:var(--coral);border-color:var(--ink);box-shadow:3px 3px 0 var(--sun)}
-.ov .btn.alt{color:var(--ink);background:var(--white);border-color:var(--ink);box-shadow:3px 3px 0 #5b7ba3}
-.ov .btn:active{transform:translate(3px,3px);box-shadow:none}
+.chip{padding:8px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--white);font-weight:700}
+.chip.on{background:var(--sun)}
+.chv{font:800 2.2rem var(--fd)}
+.chv.ok{color:#17633a}.chv.no{color:#a3213a}
 
-/* dialog konfirmasi (pengganti confirm bawaan browser) */
-.dlg{position:fixed;inset:0;z-index:80;background:rgba(11,35,66,.6);display:flex;align-items:center;justify-content:center;padding:20px}
-.dlg[hidden]{display:none}
-.dbox{width:min(380px,100%);background:var(--white);color:var(--ink);border:2px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--coral);padding:20px;animation:dpop .18s ease-out}
-.dico{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:50%;background:var(--sun);font:800 1.5rem var(--fd);margin-bottom:12px}
-.dbox h2{font-size:1.3rem;margin-bottom:6px}
-.dbox p{color:var(--mute);font-size:.95rem}
-.dbox .acts .btn{flex:1 1 120px}
-@keyframes dpop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+.dlg{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(11,35,66,.55)}
+.dbox{width:min(360px,100%);padding:28px 24px 24px;border:2px solid var(--ink);border-radius:22px;background:var(--white);box-shadow:6px 6px 0 var(--ink);text-align:center}
+.dico{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 14px;border:2px solid var(--ink);border-radius:50%;background:var(--sun);font:800 1.8rem var(--fd)}
+.dbox h2{font-size:1.4rem;margin-bottom:10px}
+.dbox p{color:var(--mute)}
+.dbox .acts{flex-direction:column-reverse}
+.dbox .acts .btn{flex:none;width:100%}
 
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--white);border:2px solid var(--ink);border-radius:12px;padding:10px 16px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+.toast{position:fixed;left:50%;bottom:100px;z-index:99;transform:translateX(-50%);width:max-content;max-width:90%;padding:10px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--white);opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="tag">Pian kanyang, paman untung, kami himung.</div>
-<div class="wrap">
-  <nav class="top"><a class="back" href="index.html">&larr; Gamon Space</a><span class="loc">Banjarmasin</span></nav>
-  <h1>Mementol</h1>
-  <p class="hint">Ketuk setiap card setiap nyucuk.</p>
+<header class="topbar">
+  <nav class="nav" aria-label="Navigasi utama">
+    <span class="brand">Mementol</span>
+    <a class="btn alt sm" href="index.html">Gamon Space</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <p class="eyebrow">Pian kanyang, paman untung, kami himung.</p>
+    <h1>Hitung pentolmu</h1>
+    <p>Ketuk kartu setiap kali nyucuk.</p>
+  </div>
 
   <div class="total" aria-live="polite">
     <div><small>Total sementara</small><div class="sum" id="sum">Rp 0</div></div>
-    <div><div class="pcs" id="pcs">0 tusuk</div><button class="undo" id="undo" type="button">Batal terakhir</button></div>
+    <div class="side"><div class="pcs" id="pcs">0 tusuk</div><button class="btn alt sm" id="undo" type="button">Batal terakhir</button></div>
   </div>
 
   <div class="grid" id="grid"></div>
@@ -139,25 +138,28 @@ footer{padding:24px 0 8px;font-size:.82rem;color:var(--mute)}
     <h2>Harga di gerobak ini</h2>
     <p>Harga tiap paman bisa beda. Ubah harga sesuai gerobak, nama boleh dikosongkan. Tersimpan di HP-mu.</p>
     <div id="erows"></div>
-    <div class="acts" style="margin-top:10px">
+    <div class="acts">
       <button class="btn" id="eadd" type="button">+ Tambah harga</button>
       <button class="btn alt" id="edef" type="button">Harga bawaan</button>
     </div>
   </section>
 
-  <footer>Hitung jumlah mamentol anda dengan benar. Dibuat oleh <a href="index.html">Gamon Space</a>.</footer>
-</div>
+  <footer>
+    <span>Mementol · Gamon Space</span>
+    <a href="index.html">Kembali ke Gamon Space</a>
+  </footer>
+</main>
 
-<div class="dock"><button class="btn sun" id="pay" type="button">Selesai &amp; bayar</button></div>
+<div class="dock"><button class="btn" id="pay" type="button">Selesai &amp; bayar</button></div>
 
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Rincian bayar" hidden>
   <div class="in">
-    <div><div class="lbl">TOTAL BAYAR</div><div class="big" id="otot">Rp 0</div><div class="lbl" id="opcs"></div></div>
+    <div><div class="lbl">Total bayar</div><div class="big" id="otot">Rp 0</div><div class="lbl" id="opcs"></div></div>
     <ul class="lines" id="olines"></ul>
     <div class="cash">
       <div class="lbl">Uang yang kamu kasih</div>
       <div class="chips" id="chips"></div>
-      <div id="chg" hidden><div class="lbl" style="margin-top:12px">KEMBALIAN</div><div class="chv" id="chv"></div></div>
+      <div id="chg" hidden><div class="lbl" style="margin-top:12px">Kembalian</div><div class="chv" id="chv"></div></div>
     </div>
     <div class="acts">
       <button class="btn alt" id="oback" type="button">Lanjut nyucuk</button>
@@ -205,7 +207,7 @@ function totals(){var m=counts(),t=0,q=0;S.items.forEach(function(i){var c=m[i.i
 function buzz(ms){if(navigator.vibrate){try{navigator.vibrate(ms)}catch(e){}}}
 var tt;function toast(m){var e=$("#toast");e.textContent=m;e.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){e.classList.remove("show")},1800)}
 
-/* dialog konfirmasi: pengganti confirm() bawaan browser */
+/* dialog konfirmasi */
 var dcb=null,dprev=null;
 function ask(o){
  $("#dt").textContent=o.t;$("#dm").textContent=o.m;
@@ -232,7 +234,6 @@ function render(pop){
   '<div class="row"><span>'+(c?rp(c*i.p):'&nbsp;')+'</span><button class="mini" type="button" data-a="min" aria-label="Kurangi satu '+rp(i.p)+'"'+(c?'':' disabled')+'>&minus;</button></div></div>';
  }).join("");
  $("#sum").textContent=rp(t.t);$("#pcs").textContent=t.q+" tusuk";
- $("#grid").classList.toggle("first",!S.log.length);
  $("#undo").disabled=!S.log.length;$("#pay").disabled=!t.q;
 }
 var last={};
