@@ -8,9 +8,6 @@
     { "source": "/user/adopsi/:path*", "destination": "/", "permanent": true },
     { "source": "/user/rental/:path*", "destination": "/", "permanent": true },
     { "source": "/user/jasa/:path*", "destination": "/", "permanent": true },
-    { "source": "/user/balikan/:path*", "destination": "/", "permanent": true },
-    { "source": "/balikan.html", "destination": "/", "permanent": true },
-    { "source": "/b/:slug", "destination": "/", "permanent": true },
 
     {
       "source": "/((?!api/).*)",
@@ -26,6 +23,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/foto-ldr", "destination": "/foto-ldr.html" }
+    { "source": "/foto-ldr", "destination": "/foto-ldr.html" },
+    { "source": "/b/:slug", "destination": "/balikan.html" }
   ]
 }
