@@ -177,6 +177,15 @@ h1{font-size:clamp(1rem,8.4vw,4.4rem)}
  .panel{min-height:0}
  .center{padding:28px 16px}
  }
+/* bagian pembuat: tombol Instagram selebar layar di HP */
+.who>div{min-width:0}
+@media(max-width:640px){
+ .maker .actions{width:100%}
+ .maker .actions .btn{flex:1}
+ }
+@media(max-width:260px){
+ .who{flex-direction:column;align-items:flex-start;gap:10px}
+ }
 @media(max-height:500px) and (min-width:480px){
  .center{padding:18px 16px}
  h1{font-size:min(2.4rem,7vw)}
@@ -226,7 +235,7 @@ h1{font-size:clamp(1rem,8.4vw,4.4rem)}
   <section id="produk">
     <div class="wrap">
       <h2>Produk</h2>
-      <div class="group"><h3>Hubungan</h3><div class="grid"><a class="item" href="user/balikan/"><span><b>Balikan Mantan</b><small>Cek apakah dia juga mau. 18+</small></span><i aria-hidden="true">→</i></a><a class="item" href="ai.html"><span><b>AI Curhat</b><small>Curhat lewat teks atau suara</small></span><i aria-hidden="true">→</i></a><a class="item" href="randomcurhat/"><span><b>Curhat Random</b><small>Ngobrol anonim, teman senasib</small></span><i aria-hidden="true">→</i></a><a class="item" href="foto-ldr.html"><span><b>Foto LDR</b><small>Satu frame walau berjauhan. Rp2.000</small></span><i aria-hidden="true">→</i></a><a class="item" href="user/splitbill/"><span><b>Split Bill Couple</b><small>Bagi pengeluaran berdua</small></span><i aria-hidden="true">→</i></a></div></div><div class="group"><h3>Sehari-hari</h3><div class="grid"><a class="item" href="user/marketplace/"><span><b>Marketplace Mantan</b><small>Barang bekas, gratis ongkir Banjarmasin</small></span><i aria-hidden="true">→</i></a><a class="item" href="mementol.html"><span><b>Mementol</b><small>Hitung patungan makan</small></span><i aria-hidden="true">→</i></a></div></div><div class="group"><h3>Keselamatan</h3><div class="grid"><a class="item" href="menyasah/"><span><b>Menyasah Api</b><small>Pantau kecepatan armada BPK</small></span><i aria-hidden="true">→</i></a></div></div>
+      <div class="group"><h3>Hubungan</h3><div class="grid"><a class="item" href="user/balikan/"><span><b>Balikan Mantan</b><small>Cek apakah dia juga mau. 18+</small></span><i aria-hidden="true">→</i></a><a class="item" href="ai/"><span><b>AI Curhat</b><small>Curhat lewat teks atau suara</small></span><i aria-hidden="true">→</i></a><a class="item" href="randomcurhat/"><span><b>Curhat Random</b><small>Ngobrol anonim, teman senasib</small></span><i aria-hidden="true">→</i></a><a class="item" href="foto-ldr.html"><span><b>Foto LDR</b><small>Satu frame walau berjauhan. Rp2.000</small></span><i aria-hidden="true">→</i></a><a class="item" href="user/splitbill/"><span><b>Split Bill Couple</b><small>Bagi pengeluaran berdua</small></span><i aria-hidden="true">→</i></a></div></div><div class="group"><h3>Sehari-hari</h3><div class="grid"><a class="item" href="user/marketplace/"><span><b>Marketplace Mantan</b><small>Barang bekas, gratis ongkir Banjarmasin</small></span><i aria-hidden="true">→</i></a><a class="item" href="mementol/"><span><b>Mementol</b><small>Hitung patungan makan</small></span><i aria-hidden="true">→</i></a></div></div><div class="group"><h3>Keselamatan</h3><div class="grid"><a class="item" href="menyasah/"><span><b>Menyasah Api</b><small>Pantau kecepatan armada BPK</small></span><i aria-hidden="true">→</i></a></div></div>
       <a class="more" href="user/marketplace/jual.html">Jual barangmu →</a>
       <p class="help">Butuh bantuan segera? Hubungi <a href="tel:119">119 ext. 8</a> (<a href="https://www.healing119.id/" target="_blank" rel="noopener noreferrer">Healing119.id</a>, gratis 24 jam). AI Curhat bukan pengganti konselor.</p>
     </div>
@@ -251,7 +260,6 @@ h1{font-size:clamp(1rem,8.4vw,4.4rem)}
       </div>
       <div class="actions">
         <a class="btn ghost" href="https://www.instagram.com/gamonspaceid/" target="_blank" rel="noopener noreferrer">Instagram</a>
-        <a class="btn ghost" href="https://www.linkedin.com/in/abelldeskiawan/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
       </div>
     </div>
   </section>

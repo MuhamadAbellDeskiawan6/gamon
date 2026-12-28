@@ -1,14 +1,16 @@
 {
   "redirects": [
+    { "source": "/ai.html", "destination": "/ai/", "permanent": true },
+    { "source": "/ai/index.html", "destination": "/ai/", "permanent": true },
+    { "source": "/mementol.html", "destination": "/mementol/", "permanent": true },
+    { "source": "/mementol/index.html", "destination": "/mementol/", "permanent": true },
     { "source": "/menyasah/index.html", "destination": "/menyasah/", "permanent": true },
     { "source": "/randomcurhat/index.html", "destination": "/randomcurhat/", "permanent": true },
     { "source": "/user/siaga/:path*", "destination": "/menyasah/:path*", "permanent": true },
     { "source": "/user/menyasah/:path*", "destination": "/menyasah/:path*", "permanent": true },
-
     { "source": "/user/adopsi/:path*", "destination": "/", "permanent": true },
     { "source": "/user/rental/:path*", "destination": "/", "permanent": true },
     { "source": "/user/jasa/:path*", "destination": "/", "permanent": true },
-
     {
       "source": "/((?!api/).*)",
       "has": [{ "type": "host", "value": "gamon-space.vercel.app" }],
