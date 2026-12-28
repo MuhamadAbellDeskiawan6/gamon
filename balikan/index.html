@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/><base href="/balikan/">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Cara Balikan Sama Mantan + Cek Kecocokan | Balikan Mantan</title>
+<meta name="description" content="Gamon dan ingin balikan? Bagikan halaman balikanmu dan ketahui jika mantan juga ingin kembali."/>
+<link rel="canonical" href="https://gamonspace.my.id/balikan/"/>
+<link rel="icon" type="image/png" href="/image/logo/gamonspace.png"/>
+<script>try{if(localStorage.getItem("gamon_theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;700;800&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet"/>
+<link rel="stylesheet" href="balikan.css"/>
+</head>
+<body>
+<header class="topbar"><div class="wrap bar">
+  <span class="brand">Balikan Mantan</span>
+  <div class="bar-right">
+    <a class="btn alt sm back" href="/">Gamon Space</a>
+    <button class="theme" id="theme" type="button" aria-label="Ganti tema"><span class="material-symbols-outlined">dark_mode</span></button>
+    <button class="btn alt sm" id="logout" type="button" hidden>Keluar</button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="intro" id="intro">
+    <h1 class="title" id="title">Gamon dan ingin balikan?</h1>
+    <p class="lead" id="lead">Buka kesempatan, lalu biarkan dia memilih sendiri.</p>
+    <section class="gate" id="gate" hidden>
+      <p class="hint">Cukup akun Google, tanpa password. Khusus 18 tahun ke atas.</p>
+      <button class="btn big" id="google" type="button">Masuk dengan Google</button>
+    </section>
+  </div>
+
+  <section class="card" id="info" hidden>
+    <h2>Cara kerja</h2>
+    <ol>
+      <li>Masuk dengan Google.</li>
+      <li>Isi nomor WhatsApp kamu dan nomor mantan.</li>
+      <li>Bagikan link halaman balikanmu.</li>
+      <li>Cocok jika dia juga mendaftar dan memasukkan nomormu.</li>
+    </ol>
+    <p class="hint">Nomor mantan disimpan tersamar (HMAC). Nomor tidak diverifikasi. Kalau dia memblokir atau tidak merespons, jangan cari jalan lain untuk menghubunginya.</p>
+  </section>
+
+  <section id="app" hidden>
+    <section data-panel="status">
+      <div class="card"><h2 id="st">Memuat…</h2><p class="hint" id="stInfo"></p><button class="btn sm alt" id="refresh" type="button">Perbarui status</button></div>
+      <form class="card" id="fReg" hidden>
+        <h2>Daftarkan nomor</h2>
+        <label>Nama<input name="name" maxlength="80" required></label>
+        <label>WhatsApp kamu<input name="ownPhone" type="tel" placeholder="08…" required></label>
+        <label>WhatsApp mantan<input name="targetPhone" type="tel" placeholder="08…" required></label>
+        <label>Email mantan (opsional, untuk kirim undangan sekali)<input name="targetEmail" type="email" maxlength="254"></label>
+        <label class="check"><input name="adultConfirmed" type="checkbox" required>Saya berusia minimal 18 tahun.</label>
+        <label class="check"><input name="consent" type="checkbox" required>Nomor saya sendiri. Jika saling cocok, nama dan nomor saya dibuka ke pihak lain.</label>
+        <button class="btn big">Daftar dan aktifkan</button>
+      </form>
+      <div class="card" id="match" hidden>
+        <h2 id="cName"></h2>
+        <p class="notice">Nomor tidak diverifikasi. Pastikan dulu sebelum percaya.</p>
+        <a class="btn" id="cWa" target="_blank" rel="noopener">Buka WhatsApp</a>
+        <h2 style="margin-top:20px">Umumkan balikan?</h2>
+        <p class="hint" id="anInfo"></p>
+        <button class="btn" id="anBtn" type="button"></button>
+      </div>
+      <form class="card" id="fReward" hidden>
+        <h2>Hadiah Balikan</h2><p class="hint" id="rwInfo"></p>
+        <div id="rwFields">
+          <label>Hadiah<select name="rewardId" required></select></label>
+          <label>Nama penerima<input name="contactName" maxlength="80" required></label>
+          <label>WhatsApp penerima<input name="contactPhone" type="tel" required></label>
+          <label class="check"><input name="consent" type="checkbox" required>Admin boleh melihat data penerima.</label>
+          <button class="btn">Ajukan klaim</button>
+        </div>
+      </form>
+    </section>
+
+    <section data-panel="page" hidden>
+      <p class="notice" data-empty>Daftarkan nomor dulu di tab Status.</p>
+      <form class="card" id="fPage" hidden>
+        <h2>Halaman balikanmu</h2>
+        <label>Link<input id="link" readonly></label>
+        <div class="actions"><button class="btn sm" id="share" type="button">Bagikan</button><button class="btn sm alt" id="copy" type="button">Salin</button><button class="btn sm alt" id="reset" type="button">Ganti link</button></div>
+        <label style="margin-top:16px">Nama panggilan (publik)<input name="displayName" maxlength="30" required></label>
+        <label>Pesan (publik)<input name="message" maxlength="160" placeholder="Jangan tulis data orang lain"></label>
+        <label class="check"><input name="active" type="checkbox">Halaman aktif</label>
+        <button class="btn">Simpan halaman</button>
+      </form>
+    </section>
+
+    <section data-panel="chat" hidden>
+      <p class="notice" data-nochat>Chat terbuka setelah kalian berdua setuju mengumumkan balikan.</p>
+      <div class="card" id="chat" hidden>
+        <div class="chat-list" id="msgs" aria-live="polite"></div>
+        <form class="chat-form" id="fChat"><input name="text" maxlength="1000" placeholder="Tulis pesan…" autocomplete="off" required><button class="btn">Kirim</button></form>
+      </div>
+    </section>
+
+    <section data-panel="set" hidden>
+      <form class="card" id="fTarget"><h2>Ganti nomor target</h2><p class="hint">Maksimal sekali dalam 30 hari.</p><label>Nomor baru<input name="targetPhone" type="tel" required></label><button class="btn alt">Simpan</button></form>
+      <div class="card"><h2>Hapus profil</h2><p class="hint">Profil dan kecocokan dihapus. Akun Gamon Space tetap ada.</p><button class="btn danger" id="del" type="button">Hapus profil</button></div>
+    </section>
+
+    <div class="tabs-wrap"><nav class="tabs">
+      <button class="tab on" data-tab="status" type="button">Status</button>
+      <button class="tab" data-tab="page" type="button">Halaman</button>
+      <button class="tab" data-tab="chat" type="button">Chat<span class="tabbadge" id="badge" hidden></span></button>
+      <button class="tab" data-tab="set" type="button">Atur</button>
+    </nav></div>
+  </section>
+</main>
+<div class="toast-stack" id="toasts"></div>
+<script type="module" src="balikan.js"></script>
+</body>
+</html>

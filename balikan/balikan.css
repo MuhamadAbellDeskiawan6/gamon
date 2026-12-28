@@ -1,0 +1,9 @@
+@import url("/menyasah/menyasah.css?v=6");
+.tabs-wrap .tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tab[data-tab="status"]::before{content:"favorite"}
+.tab[data-tab="page"]::before{content:"link"}
+.tab[data-tab="chat"]::before{content:"chat"}
+.tab[data-tab="set"]::before{content:"settings"}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500}
+.check input{width:18px;height:18px;flex:none;margin-top:3px}
+.card h2{font-size:1.35rem}
