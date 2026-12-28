@@ -87,7 +87,7 @@ radial-gradient(50% 55% at 18% 78%,var(--p1),transparent 72%),
 radial-gradient(48% 52% at 74% 96%,var(--p1),transparent 70%),
 radial-gradient(60% 45% at 55% 30%,var(--p4,#8a4b5c),transparent 75%),
 var(--p2);text-shadow:0 1px 18px rgba(61,31,41,.45)}
-:root[data-theme="dark"] .panel{--p1:#d6a2a3;--p2:#DDAEAD;--p3:#e8c6c3;--p4:#DDAEAD;color:#4a2531;text-shadow:none}
+:root[data-theme="dark"] .panel{--p1:#DDAEAD;--p2:#F7EEE5;--p3:#ecd3d0;--p4:#F7EEE5;color:#4a2531;text-shadow:none}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:56px 20px}
 h1{font-size:clamp(1.75rem,8.4vw,4.4rem);font-weight:800;line-height:1.08;letter-spacing:-.04em;max-width:100%}
 h1 span{display:block;white-space:nowrap;color:#ffdcda;transition:opacity .25s,transform .25s}
@@ -130,8 +130,8 @@ h2{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:800;letter-spacing:-.03em}
 .panel .btn.ghost:hover{background:rgba(61,31,41,.65)}
 :root[data-theme="dark"] h1 span{color:#713B4B}
 :root[data-theme="dark"] .panel .btn:not(.ghost),:root[data-theme="dark"] .panel .btn:not(.ghost):hover{background:#713B4B;color:#F7EEE5;box-shadow:0 0 0 4px rgba(113,59,75,.2)}
-:root[data-theme="dark"] .panel .btn.ghost{background:#F7EEE5;color:#4a2531}
-:root[data-theme="dark"] .panel .btn.ghost:hover{background:#ecd3d0}
+:root[data-theme="dark"] .panel .btn.ghost{background:#DDAEAD;color:#4a2531}
+:root[data-theme="dark"] .panel .btn.ghost:hover{background:#d29c9b}
 footer{padding:32px 0 calc(116px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);color:var(--mute);font-size:.88rem}
 .dock{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:20;transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:min(420px,calc(100% - 24px));padding:6px;border:1px solid var(--line);border-radius:24px;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(15,17,21,.14)}
 .dock a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;border-radius:18px;color:var(--mute);font-size:.72rem;font-weight:700;transition:background .15s,color .15s}
