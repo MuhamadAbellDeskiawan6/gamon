@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-<title>Gamon Space: Solusi untuk Setiap Babak Kehidupan | Banjarmasin</title>
+<title>Gamon Space</title>
 <meta name="description" content="Gamon Space adalah layanan yang dikembangkan dengan biaya minim dan sederhana untuk menyelesaikan permasalahan dan kebutuhan, khususnya di Banjarmasin."/>
 <meta name="robots" content="index, follow, max-image-preview:large"/>
 <link rel="canonical" href="https://gamonspace.my.id/"/>
@@ -19,6 +19,7 @@
 <meta name="geo.region" content="ID-KS"/>
 <meta name="geo.placename" content="Banjarmasin, Kalimantan Selatan"/>
 <meta name="theme-color" content="#F7EEE5"/>
+<script>try{if(localStorage.getItem("gamon_theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -185,6 +186,15 @@ h1{font-size:clamp(1rem,8.4vw,4.4rem)}
  .dock a{flex-direction:row;gap:6px;min-height:40px}
  .dock svg{width:18px;height:18px}
  }
+/* bayangan hero bergerak pelan. Ubah 9s / 12s untuk mengatur kecepatan */
+.panel{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(60% 45% at 55% 30%,var(--p4,#8a4b5c),transparent 75%),var(--p2)}
+:root[data-theme="dark"] .panel{background:var(--p2)}
+.panel::before,.panel::after{content:"";position:absolute;inset:-25%;z-index:-1;pointer-events:none;will-change:transform}
+.panel::before{background:radial-gradient(30% 37% at 17% 17%,var(--p3),transparent 70%),radial-gradient(26% 34% at 83% 45%,var(--p3),transparent 68%);animation:geser1 9s ease-in-out infinite alternate}
+.panel::after{background:radial-gradient(33% 37% at 29% 69%,var(--p1),transparent 72%),radial-gradient(32% 35% at 66% 81%,var(--p1),transparent 70%);animation:geser2 12s ease-in-out infinite alternate}
+@keyframes geser1{0%{transform:translate(0,0) scale(1)}50%{transform:translate(12%,8%) scale(1.12)}100%{transform:translate(-4%,14%) scale(.95)}}
+@keyframes geser2{0%{transform:translate(0,0) scale(1)}50%{transform:translate(-11%,-10%) scale(1.1)}100%{transform:translate(12%,-5%) scale(.95)}}
+@media(prefers-reduced-motion:reduce){.panel::before,.panel::after{animation:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -268,6 +278,7 @@ h1{font-size:clamp(1rem,8.4vw,4.4rem)}
   btn.addEventListener('click',function(){
     var dark=root.getAttribute('data-theme')!=='dark';
     apply(dark);
+    try{localStorage.setItem('gamon_theme',dark?'dark':'light')}catch(e){}
   });
 })();
 </script>
