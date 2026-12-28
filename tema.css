@@ -1,0 +1,14 @@
+/* Warna dan komponen bersama. Ubah warna di sini, semua halaman yang memakainya ikut berubah. */
+:root{--bg:#F7EEE5;--soft:#f3e2dd;--card:#fdf8f3;--line:#DDAEAD;--ink:#4a2531;--mute:#713B4B;--accent:#8f4a5c;--fill:#713B4B;--on-fill:#F7EEE5;--glass:rgba(247,238,229,.95);--hover:#f1dcd8;--ok:#2f6b45;--no:#a3213a;color-scheme:light}
+:root[data-theme="dark"]{--bg:#713B4B;--soft:#5a2e3c;--card:#633342;--line:#A65F70;--ink:#F7EEE5;--mute:#ecd3d0;--accent:#DDAEAD;--fill:#DDAEAD;--on-fill:#3d1f29;--glass:rgba(99,51,66,.96);--hover:#5a2e3c;--ok:#b9e4c4;--no:#ffc2c9;color-scheme:dark}
+
+/* tombol tema */
+.theme{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--soft);cursor:pointer}
+.theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme .sun,:root[data-theme="dark"] .theme .moon{display:none}
+:root[data-theme="dark"] .theme .sun{display:block}
+
+/* kartu judul dengan warna membaur */
+.intro{border-radius:28px;text-align:center;color:#fff8f2;text-shadow:0 1px 18px rgba(61,31,41,.45);
+background:radial-gradient(45% 55% at 0% 0%,#DDAEAD,transparent 70%),radial-gradient(38% 50% at 100% 42%,#DDAEAD,transparent 68%),radial-gradient(50% 55% at 18% 78%,#713B4B,transparent 72%),radial-gradient(48% 52% at 74% 96%,#713B4B,transparent 70%),radial-gradient(60% 45% at 55% 30%,#8a4b5c,transparent 75%),#A65F70}
+:root[data-theme="dark"] .intro{color:#4a2531;text-shadow:none;background:radial-gradient(45% 55% at 0% 0%,#ecd3d0,transparent 70%),radial-gradient(38% 50% at 100% 42%,#ecd3d0,transparent 68%),radial-gradient(50% 55% at 18% 78%,#DDAEAD,transparent 72%),radial-gradient(48% 52% at 74% 96%,#DDAEAD,transparent 70%),#F7EEE5}
