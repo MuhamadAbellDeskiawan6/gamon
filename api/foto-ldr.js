@@ -260,7 +260,12 @@ async function createPaymentHandler(req, res, body = {}) {
           orderId: sessionData.paymentOrderId,
           response: { payment: { url: pendingOrder.checkoutUrl } },
         });
-      }
+      }if (Date.now() - Number(pendingOrder.createdAt || 0) > 2 * 60 * 1000) {
+  await db.collection("ldr_order").doc(sessionData.paymentOrderId)
+    .set({ status: "FAILED", paymentStatus: "FAILED", updatedAt: Date.now() }, { merge: true });
+  await sessionRef.set({ paymentStatus: "FAILED", paymentOrderId: null }, { merge: true });
+  return res.status(409).json({ success: false, message: "Pembayaran sebelumnya gagal dibuat. Tekan bayar sekali lagi." });
+}
       return res.status(409).json({ success: false, message: "Pembayaran sedang diproses. Coba lagi sebentar." });
     }
 
@@ -297,7 +302,7 @@ async function createPaymentHandler(req, res, body = {}) {
     });
 
     const timestamp = getDokuTimestamp();
-    const returnUrl = `${SITE_URL}/foto-ldr.html?sessionId=${encodeURIComponent(sessionId)}&orderId=${encodeURIComponent(orderId)}`;
+    const returnUrl = `${SITE_URL}/fotoldr/?sessionId=${encodeURIComponent(sessionId)}&orderId=${encodeURIComponent(orderId)}`;
     const requestBody = {
       order: {
         amount: LDR_PAYMENT_AMOUNT,

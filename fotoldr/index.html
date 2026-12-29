@@ -84,8 +84,8 @@
         <span class="status-pill session-time-limit" id="sessionTimeLimitText" hidden></span>
       </div>
       <div class="capture-header-actions">
-        <button id="cameraToggleBtn" class="ghost-btn" type="button" aria-pressed="true">Kamera</button>
-        <button id="micToggleBtn" class="ghost-btn" type="button" aria-pressed="true">Mic</button>
+        <button id="cameraToggleBtn" class="ghost-btn" type="button" aria-pressed="true"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7Z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kamera</span></button>
+        <button id="micToggleBtn" class="ghost-btn" type="button" aria-pressed="true"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/></svg><span>Mic</span></button>
       </div>
     </div>
     <div id="rtcDebugText" class="rtc-debug-text">pc: none • ice: none • sent: 0 • recv: 0</div>
@@ -95,7 +95,7 @@
         <div class="panel-video-wrap hidden-placeholder">
           <video id="cameraVideo" autoplay muted playsinline webkit-playsinline></video>
           <canvas id="captureCanvas" hidden></canvas>
-          <div class="camera-placeholder" id="cameraPlaceholder">Kamera mati</div>
+          <div class="camera-placeholder" id="cameraPlaceholder" aria-label="Kamera mati"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7Z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
           <div id="selfMicStatus" class="microphone-badge" aria-live="polite">
             <span class="mic-icon-on">🎙</span><span class="mic-icon-muted" hidden>🔇</span><span class="mic-label">Mic on</span>
           </div>
@@ -105,7 +105,7 @@
       <div class="camera-card partner-card">
         <div class="panel-video-wrap">
           <video id="partnerVideo" autoplay muted playsinline webkit-playsinline></video>
-          <div class="camera-placeholder partner-placeholder">Menunggu</div>
+          <div class="camera-placeholder partner-placeholder" aria-label="Menunggu teman"><svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
         </div>
         <div class="camera-label">Teman</div>
       </div>
