@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Foto LDR: Foto Bareng Meski Berjauhan | Gamon Space</title>
+<meta name="description" content="Foto bareng dari jarak jauh. Buat sesi, bagikan kode, ambil foto bersamaan."/>
+<link rel="canonical" href="https://gamonspace.my.id/fotoldr/"/>
+<meta name="geo.region" content="ID-KS"/>
+<meta name="geo.placename" content="Banjarmasin, Kalimantan Selatan"/>
+<meta name="theme-color" content="#F7EEE5"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<script>try{if(localStorage.getItem("gamon_theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin/>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/tema.css"/>
+<link rel="stylesheet" href="/fotoldr/fotoldr.css"/>
+</head>
+<body>
+<header class="topbar">
+  <nav class="nav" aria-label="Navigasi utama">
+    <span class="brand">Foto LDR</span>
+    <div class="tools">
+      <a class="btn alt sm back" href="/" aria-label="Kembali ke Gamon Space"><span>Gamon Space</span><i aria-hidden="true">←</i></a>
+      <button class="btn alt sm" type="button" id="helpBtn" aria-label="Bantuan">?</button>
+      <button class="theme" type="button" data-theme-toggle aria-label="Mode gelap" aria-pressed="false">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
+      </button>
+    </div>
+  </nav>
+</header>
+
+<main class="ldr-main">
+  <section id="startScreen" class="screen active">
+    <div class="hero-block">
+      <h1>Foto bareng, meski berjauhan.</h1>
+      <p>Buat sesi, bagikan kode, lalu ambil foto bersamaan.</p>
+    </div>
+    <div class="action-card">
+      <button id="createBtn" class="primary-btn" type="button">Buat Sesi LDR</button>
+      <div class="divider">atau</div>
+      <div class="join-box">
+        <label for="joinCodeInput">Masukkan kode sesi</label>
+        <input id="joinCodeInput" maxlength="6" placeholder="ABCDE1" autocomplete="off"/>
+        <button id="joinBtn" class="join-btn-accent" type="button">Gabung Sesi</button>
+      </div>
+    </div>
+    <div class="frame-showcase" id="frameShowcase" aria-label="Preview frame">
+      <div class="frame-showcase-title"><strong>Preview frame</strong><span>Geser untuk melihat</span></div>
+      <div id="frameCarousel" class="frame-carousel" tabindex="0">
+        <div class="frame-slide skeleton"></div><div class="frame-slide skeleton"></div><div class="frame-slide skeleton"></div>
+      </div>
+      <div id="frameDots" class="frame-dots"></div>
+    </div>
+  </section>
+
+  <section id="waitingScreen" class="screen">
+    <div class="status-card">
+      <span class="status-pill" id="sessionStatusText">Menunggu pasangan...</span>
+      <h2>Bagikan kode ini ke pasanganmu</h2>
+      <button id="roomCode" class="room-code" type="button">------</button>
+      <p class="muted-text">Ketuk untuk menyalin kode</p>
+      <p id="waitingMessage" class="info-text">Menunggu pasangan bergabung...</p>
+      <div id="waitingFramePickerHost">
+        <div id="framePicker" class="frame-picker" aria-live="polite">
+          <div class="frame-picker-heading"><strong>Pilih frame</strong><span id="framePickerRole">Opsional</span></div>
+          <div class="frame-picker-message-row">
+            <span id="frameLoadingSpinner" class="frame-loading-spinner" aria-hidden="true" hidden></span>
+            <p id="framePickerMessage" class="frame-picker-message">Memuat frame...</p>
+          </div>
+          <div id="frameGrid" class="frame-grid"></div>
+        </div>
+      </div>
+      <button id="cancelSessionBtn" class="cancel-btn-danger" type="button">Batalkan sesi</button>
+    </div>
+  </section>
+
+  <section id="captureScreen" class="screen">
+    <div class="capture-header">
+      <div class="capture-status-group">
+        <span class="status-pill" id="captureStatusText">Siap mengambil foto</span>
+        <span class="status-pill session-time-limit" id="sessionTimeLimitText" hidden></span>
+      </div>
+      <div class="capture-header-actions">
+        <button id="cameraToggleBtn" class="ghost-btn" type="button" aria-pressed="true">Kamera</button>
+        <button id="micToggleBtn" class="ghost-btn" type="button" aria-pressed="true">Mic</button>
+      </div>
+    </div>
+    <div id="rtcDebugText" class="rtc-debug-text">pc: none • ice: none • sent: 0 • recv: 0</div>
+    <div id="rtcTurnStatus" class="rtc-debug-text">TURN: belum dicek</div>
+    <div class="camera-grid">
+      <div class="camera-card self-card">
+        <div class="panel-video-wrap hidden-placeholder">
+          <video id="cameraVideo" autoplay muted playsinline webkit-playsinline></video>
+          <canvas id="captureCanvas" hidden></canvas>
+          <div class="camera-placeholder" id="cameraPlaceholder">Kamera mati</div>
+          <div id="selfMicStatus" class="microphone-badge" aria-live="polite">
+            <span class="mic-icon-on">🎙</span><span class="mic-icon-muted" hidden>🔇</span><span class="mic-label">Mic on</span>
+          </div>
+        </div>
+        <div class="camera-label">Kamu</div>
+      </div>
+      <div class="camera-card partner-card">
+        <div class="panel-video-wrap">
+          <video id="partnerVideo" autoplay muted playsinline webkit-playsinline></video>
+          <div class="camera-placeholder partner-placeholder">Menunggu</div>
+        </div>
+        <div class="camera-label">Teman</div>
+      </div>
+    </div>
+    <div class="capture-actions">
+      <button id="captureBtn" class="primary-btn" type="button">Ambil Foto</button>
+      <button id="retakeBtn" class="secondary-btn" type="button">Ambil Ulang</button>
+    </div>
+  </section>
+
+  <section id="resultScreen" class="screen">
+    <div class="result-wrapper">
+      <h2>Hasil Foto LDR</h2>
+      <div class="result-frame"><canvas id="resultCanvas" width="900" height="1560"></canvas></div>
+      <p id="resultMessage" class="info-text">Foto siap dikirim.</p>
+      <div id="paymentPanel" class="payment-panel" aria-live="polite">
+        <div class="payment-panel-heading"><strong>UANG BUAT DEVELOPER BELI MCLAREN😭</strong><span id="paymentAmount">Rp2.000</span></div>
+        <p id="paymentStatusText" class="payment-status-text">Pembayaran diperlukan sebelum foto dapat diunduh.</p>
+        <button id="payBtn" class="secondary-btn" type="button">Bayar dengan QRIS</button>
+      </div>
+      <div class="result-actions">
+        <button id="downloadBtn" class="primary-btn" type="button">Unduh Foto</button>
+        <button id="changeFrameBtn" class="secondary-btn" type="button" hidden>Ganti Frame</button>
+        <button id="newSessionBtn" class="new-session-btn-accent" type="button">Sesi Baru</button>
+      </div>
+      <div id="resultFramePickerHost"></div>
+    </div>
+  </section>
+  <p class="note">Foto LDR · Banjarmasin, Kalimantan Selatan</p>
+</main>
+
+<div id="processingOverlay" class="processing-overlay" role="status" aria-live="polite">
+  <div class="processing-card"><div class="processing-spinner" aria-hidden="true"></div><p id="processingMessage">Memproses foto...</p></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+/* Carousel preview: cache dulu, lalu Firestore REST tanpa menunggu SDK */
+(function(){
+  var box=document.getElementById("frameCarousel"),dots=document.getElementById("frameDots"),wrap=document.getElementById("frameShowcase");
+  var KEY="ldr_preview_cache_v2",index=0,timer,pausedUntil=0,last="";
+  function el(tag,cls){var e=document.createElement(tag);if(cls)e.className=cls;return e}
+  function active(i){index=i;[].forEach.call(box.children,function(s,k){s.classList.toggle("is-active",k===i)});[].forEach.call(dots.children,function(d,k){d.classList.toggle("active",k===i)})}
+  function go(i){var n=box.children.length;i=(i+n)%n;var s=box.children[i];box.scrollTo({left:s.offsetLeft-box.offsetLeft-(box.clientWidth-s.clientWidth)/2,behavior:"smooth"});active(i)}
+  function render(list){
+    var sig=JSON.stringify(list);if(!list.length||sig===last)return;last=sig;
+    box.textContent="";dots.textContent="";
+    list.forEach(function(f,i){
+      var s=el("div","frame-slide"),img=el("img"),d=el("button");
+      img.onload=img.onerror=function(){img.classList.add("loaded")};
+      img.alt=f.name||"Frame "+(i+1);if(i>3)img.loading="lazy";img.src=f.src;s.appendChild(img);
+      if(f.name){var n=el("div","frame-name");n.textContent=f.name;s.appendChild(n)}
+      d.type="button";d.setAttribute("aria-label","Frame "+(i+1));d.onclick=function(){pausedUntil=Date.now()+5000;go(i)};
+      box.appendChild(s);dots.appendChild(d);
+    });
+    wrap.hidden=false;active(0);clearInterval(timer);
+    if(list.length>1&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      timer=setInterval(function(){if(!document.hidden&&Date.now()>pausedUntil&&box.offsetParent)go(index+1)},3000);
+  }
+  ["touchstart","mouseenter","focusin"].forEach(function(ev){box.addEventListener(ev,function(){pausedUntil=Date.now()+5000},{passive:true})});
+  function save(list){
+    list.sort(function(a,b){return a.createdAt-b.createdAt});
+    if(!list.length){wrap.hidden=true}render(list);
+    try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){try{localStorage.removeItem(KEY)}catch(x){}}
+  }
+  try{render(JSON.parse(localStorage.getItem(KEY))||[])}catch(e){}
+  fetch("https://firestore.googleapis.com/v1/projects/gamon-tawing/databases/(default)/documents:runQuery?key=AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({structuredQuery:{from:[{collectionId:"ldr_frames"}],
+      where:{fieldFilter:{field:{fieldPath:"isActive"},op:"EQUAL",value:{booleanValue:true}}},
+      select:{fields:[{fieldPath:"name"},{fieldPath:"previewImage"},{fieldPath:"createdAt"}]}}})
+  }).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(rows){
+    save(rows.filter(function(r){return r.document&&r.document.fields.previewImage}).map(function(r){
+      var f=r.document.fields,c=f.createdAt||{};
+      return{src:f.previewImage.stringValue,name:(f.name||{}).stringValue||"",createdAt:Number(c.integerValue||c.doubleValue||0)};
+    }));
+  }).catch(function(){
+    /* cadangan: SDK, setelah semua skrip selesai dimuat */
+    function viaSdk(){firebase.firestore().collection("ldr_frames").where("isActive","==",true).get().then(function(q){
+      save(q.docs.map(function(d){var x=d.data();return{src:x.previewImage||x.frameImage,name:x.name||"",createdAt:Number(x.createdAt)||0}}).filter(function(x){return x.src}));
+    }).catch(function(){if(!last)wrap.hidden=true})}
+    if(document.readyState==="complete")viaSdk();else addEventListener("load",viaSdk);
+  });
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="/fotoldr/fotoldr.js"></script>
+<script>
+(function(){
+  var r=document.documentElement,b=document.querySelector("[data-theme-toggle]"),m=document.querySelector('meta[name="theme-color"]');
+  function set(d){d?r.setAttribute("data-theme","dark"):r.removeAttribute("data-theme");b.setAttribute("aria-pressed",String(d));m.content=d?"#713B4B":"#F7EEE5"}
+  set(r.getAttribute("data-theme")==="dark");
+  b.onclick=function(){var d=r.getAttribute("data-theme")!=="dark";set(d);try{localStorage.setItem("gamon_theme",d?"dark":"light")}catch(e){}};
+})();
+</script>
+</body>
+</html>
