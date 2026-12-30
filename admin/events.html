@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event Kalsel - Admin Gamon Space</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
+<style>
+.material-symbols-outlined{font-family:'Material Symbols Outlined';font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24}
+#form label{display:block;font-size:14px;font-weight:600}
+#form input:not([type=checkbox]),#form select,#form textarea{display:block;width:100%;margin-top:6px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-weight:400;background:#fff}
+button{cursor:pointer}
+</style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<div class="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+  <div data-admin-sidebar></div>
+  <script src="/admin/partials/sidebar.js"></script>
+
+  <main class="min-w-0 px-4 py-8 lg:px-8">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-2xl font-bold text-slate-900">Event Kalsel</h2>
+        <p class="mt-1 text-sm text-slate-500">Tinjau event dari pengguna atau pasang event sendiri.</p>
+      </div>
+      <button id="btnAdd" type="button" class="rounded-lg bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-700">Tambah event</button>
+    </div>
+
+    <form id="form" hidden class="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2"></form>
+
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+      <div id="tabs" class="flex flex-wrap gap-2"></div>
+      <input id="search" type="search" placeholder="Cari judul, tempat, atau email" aria-label="Cari event" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:ml-auto sm:w-64">
+    </div>
+
+    <div id="list" class="grid gap-3" aria-live="polite">Memuat…</div>
+    <button id="btnMore" type="button" hidden class="mx-auto mt-4 block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">Tampilkan lebih banyak</button>
+  </main>
+</div>
+
+<script type="module">
+import { requireAdmin, escapeHtml as esc } from '/admin/admin-firebase.js';
+
+/* Harus sama dengan api/_lib/events.js */
+const CATS = ['Konser', 'Event', 'Kegiatan Akhir Pekan'];
+const CITIES = ['Banjarmasin', 'Banjarbaru', 'Banjar', 'Barito Kuala', 'Tapin', 'Hulu Sungai Selatan', 'Hulu Sungai Tengah', 'Hulu Sungai Utara', 'Balangan', 'Tabalong', 'Tanah Laut', 'Tanah Bumbu', 'Kotabaru'];
+const STATUS = {
+  pending: ['Menunggu', 'bg-amber-100 text-amber-800'],
+  approved: ['Tayang', 'bg-emerald-100 text-emerald-800'],
+  rejected: ['Ditolak', 'bg-rose-100 text-rose-800']
+};
+const TABS = [['all', 'Semua'], ['pending', 'Menunggu'], ['approved', 'Tayang'], ['rejected', 'Ditolak']];
+const PER_PAGE = 10;
+
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+let events = [], tab = 'all', limit = PER_PAGE;
+
+async function api(action, body) {
+  const res = await fetch(`/api/admin/${action}`, { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!json.success) throw new Error(json.message || 'Permintaan gagal.');
+  return json.data;
+}
+
+/* ===== Popup dan loading ===== */
+function overlay(html) {
+  const el = document.createElement('div');
+  el.className = 'fixed inset-0 z-[100] grid place-items-center bg-slate-900/60 p-4';
+  el.innerHTML = html;
+  document.body.append(el);
+  return el;
+}
+function dlg({ title, text, ok = 'Oke', tone = 'pink', single = false }) {
+  return new Promise((resolve) => {
+    const color = tone === 'red' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-pink-600 hover:bg-pink-700';
+    const prev = document.activeElement;
+    const el = overlay(`<div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" role="alertdialog" aria-modal="true">
+      <h3 class="text-lg font-bold text-slate-900">${esc(title)}</h3>
+      <p class="mt-2 text-sm text-slate-600">${esc(text)}</p>
+      <div class="mt-6 flex justify-end gap-2">
+        ${single ? '' : '<button type="button" data-no class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Batal</button>'}
+        <button type="button" data-yes class="rounded-lg px-4 py-2 text-sm font-semibold text-white ${color}">${esc(ok)}</button>
+      </div></div>`);
+    const done = (v) => { document.removeEventListener('keydown', onKey, true); el.remove(); prev?.focus(); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+    document.addEventListener('keydown', onKey, true);
+    el.querySelector('[data-yes]').onclick = () => done(true);
+    el.querySelector('[data-no]')?.addEventListener('click', () => done(false));
+    el.querySelector(single ? '[data-yes]' : '[data-no]').focus();
+  });
+}
+const failure = (message) => dlg({ title: 'Belum berhasil', text: message, ok: 'Mengerti', tone: 'red', single: true });
+async function busy(message, task) {
+  document.activeElement?.blur();
+  const el = overlay(`<div class="rounded-2xl bg-white px-8 py-6 text-center shadow-xl" role="status">
+    <div class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-pink-600"></div>
+    <p class="mt-3 text-sm font-semibold">${esc(message)}</p></div>`);
+  try { await task(); el.remove(); return true; }
+  catch (e) { el.remove(); await failure(e.message); return false; }
+}
+
+/* ===== Formulir ===== */
+const field = (label, name, attr = '', wide = '') => `<label class="${wide}">${label}<input name="${name}" ${attr}></label>`;
+const select = (label, name, list) => `<label>${label}<select name="${name}">${list.map((v) => `<option>${v}</option>`).join('')}</select></label>`;
+form.innerHTML = `<h3 id="formTitle" class="text-lg font-bold sm:col-span-2"></h3>
+  <input type="hidden" name="id">
+  ${field('Judul event', 'title', 'maxlength="100" required')}
+  ${select('Kategori', 'category', CATS)}
+  ${select('Kabupaten/Kota', 'city', CITIES)}
+  ${field('Tempat', 'venue', 'maxlength="120" required')}
+  ${field('Tanggal mulai', 'date', 'type="date" required')}
+  ${field('Tanggal selesai (opsional)', 'endDate', 'type="date"')}
+  ${field('Jam (WITA, opsional)', 'time', 'type="time"')}
+  ${field('Harga tiket', 'price', 'maxlength="60" placeholder="Gratis / Rp50.000"')}
+  ${field('Penyelenggara', 'organizer', 'maxlength="80" required')}
+  ${field('Link info/tiket (https, opsional)', 'url', 'type="url"')}
+  ${field('Poster (opsional)', 'posterFile', 'type="file" accept="image/jpeg,image/png,image/webp"')}
+  <div id="oldPoster" hidden class="flex items-center gap-3 text-sm">
+    <img alt="Poster saat ini" class="h-20 w-20 rounded-lg bg-slate-100 object-contain">
+    <label><input type="checkbox" name="removeImage"> Hapus poster lama</label>
+  </div>
+  <label class="sm:col-span-2">Deskripsi<textarea name="description" rows="4" maxlength="1500"></textarea></label>
+  <div class="flex flex-wrap gap-2 sm:col-span-2">
+    <button class="rounded-lg bg-pink-600 px-4 py-2 text-sm font-semibold text-white hover:bg-pink-700">Simpan dan tayangkan</button>
+    <button type="button" id="btnCancel" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Batal</button>
+  </div>`;
+
+function openForm(data) {
+  form.reset();
+  [...form.elements].forEach((el) => {
+    if (!el.name || el.type === 'file' || el.type === 'checkbox') return;
+    el.value = data?.[el.name] || (el.tagName === 'SELECT' ? el.options[0].value : '');
+  });
+  $('formTitle').textContent = data ? `Edit: ${data.title}` : 'Tambah event';
+  $('oldPoster').hidden = !data?.poster;
+  if (data?.poster) $('oldPoster').querySelector('img').src = data.poster;
+  form.hidden = false;
+  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  form.elements.title.focus({ preventScroll: true });
+}
+const closeForm = () => { form.reset(); form.hidden = true; };
+
+/* Perkecil poster supaya muat di Firestore (batas server 400.000 karakter). */
+async function compress(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error('File bukan gambar yang didukung.'); });
+  const canvas = document.createElement('canvas');
+  for (let size = 1200; size >= 500; size -= 175) {
+    const scale = Math.min(1, size / Math.max(img.width, img.height));
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/jpeg', 0.8);
+    if (data.length <= 400000) return data;
+  }
+  throw new Error('Gambar terlalu besar. Pilih gambar lain.');
+}
+
+/* ===== Daftar ===== */
+const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); // WITA
+const fmt = (s) => (s ? new Date(`${s}T00:00:00Z`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '-');
+const btn = (act, label, color) => `<button type="button" data-do="${act}" class="rounded-lg px-3 py-1.5 text-xs font-semibold ${color}">${label}</button>`;
+
+function card(e) {
+  const past = (e.endDate || e.date) < today();
+  const [label, color] = STATUS[e.status] || ['-', 'bg-slate-100'];
+  const url = /^https:\/\//.test(e.url || '') ? e.url : '';
+  return `<article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-id="${esc(e.id)}">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <h3 class="min-w-0 font-bold break-words">${esc(e.title)}</h3>
+      <div class="flex gap-1">
+        ${past ? '<span class="rounded-full bg-slate-200 px-2 py-1 text-xs font-semibold">Sudah lewat</span>' : ''}
+        <span class="rounded-full px-2 py-1 text-xs font-semibold ${color}">${label}</span>
+      </div>
+    </div>
+    <p class="mt-1 text-sm text-slate-600 break-words">${fmt(e.date)}${e.endDate && e.endDate !== e.date ? ` sampai ${fmt(e.endDate)}` : ''}${e.time ? `, ${esc(e.time)} WITA` : ''} · ${esc(e.venue)}, ${esc(e.city)}</p>
+    <p class="text-xs text-slate-500 break-all">Dikirim oleh: ${esc(e.ownerEmail || 'Admin')}</p>
+    <details class="mt-2 text-sm"><summary class="cursor-pointer font-semibold text-pink-600">Tinjau isi</summary>
+      <div class="mt-2 space-y-2 break-words">
+        <p>${esc(e.category)} · ${esc(e.price || 'Harga tidak diisi')} · Penyelenggara: ${esc(e.organizer)}</p>
+        <p class="whitespace-pre-line">${esc(e.description || 'Tanpa deskripsi.')}</p>
+        ${e.poster ? `<img class="max-h-72 max-w-full rounded-lg" src="${esc(e.poster)}" alt="Poster" loading="lazy">` : ''}
+        ${url ? `<p><a class="text-pink-600 underline break-all" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a></p>` : ''}
+      </div>
+    </details>
+    <div class="mt-3 flex flex-wrap gap-2">
+      ${e.status !== 'approved' && !past ? btn('approved', 'Setujui', 'bg-emerald-600 text-white') : ''}
+      ${e.status !== 'rejected' && !past ? btn('rejected', 'Tolak', 'bg-amber-100 text-amber-800') : ''}
+      ${btn('edit', 'Edit', 'border border-slate-300')}
+      ${btn('delete', 'Hapus', 'bg-rose-50 text-rose-700 border border-rose-200')}
+    </div>
+  </article>`;
+}
+
+function render() {
+  $('tabs').innerHTML = TABS.map(([key, label]) => {
+    const n = key === 'all' ? events.length : events.filter((e) => e.status === key).length;
+    return `<button type="button" data-tab="${key}" aria-pressed="${key === tab}" class="rounded-full border px-4 py-2 text-sm font-semibold ${key === tab ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-300 bg-white'}">${label} (${n})</button>`;
+  }).join('');
+  const q = $('search').value.trim().toLowerCase();
+  const shown = events.filter((e) => (tab === 'all' || e.status === tab)
+    && (!q || [e.title, e.venue, e.city, e.ownerEmail].join(' ').toLowerCase().includes(q)));
+  $('list').innerHTML = shown.slice(0, limit).map(card).join('')
+    || `<p class="rounded-2xl bg-white p-6 text-center text-sm text-slate-500">${events.length ? 'Tidak ada event yang cocok.' : 'Belum ada event.'}</p>`;
+  $('btnMore').hidden = shown.length <= limit;
+  $('btnMore').textContent = `Tampilkan lebih banyak (${shown.length - limit} lagi)`;
+}
+
+async function load() {
+  events = await api('event-admin-list');
+  window.setEventsBadge?.(events);
+  events.sort((a, b) => (b.status === 'pending') - (a.status === 'pending'));
+  render();
+}
+
+/* ===== Aksi ===== */
+$('btnAdd').onclick = () => openForm();
+$('btnCancel').onclick = closeForm;
+$('search').oninput = () => { limit = PER_PAGE; render(); };
+$('btnMore').onclick = () => { limit += PER_PAGE; render(); };
+$('tabs').onclick = (ev) => {
+  const key = ev.target.dataset.tab;
+  if (!key) return;
+  tab = key;
+  limit = PER_PAGE;
+  render();
+};
+
+form.onsubmit = async (ev) => {
+  ev.preventDefault();
+  const saved = await busy('Menyimpan event…', async () => {
+    const { posterFile, ...data } = Object.fromEntries(new FormData(form));
+    if (posterFile?.size) data.imageData = await compress(posterFile);
+    await api('event-admin-save', data);
+  });
+  if (!saved) return;
+  closeForm();
+  await dlg({ title: 'Tersimpan', text: 'Event sudah tayang.', single: true });
+  await busy('Memperbarui daftar…', load);
+};
+
+const ACTIONS = {
+  approved: ['Setujui event?', 'Event akan tampil di halaman publik.', 'Setujui', 'Menyetujui event…'],
+  rejected: ['Tolak event?', 'Event tidak akan tampil di halaman publik.', 'Tolak', 'Menolak event…'],
+  delete: ['Hapus event?', 'Event yang dihapus tidak bisa dikembalikan.', 'Hapus', 'Menghapus event…']
+};
+$('list').onclick = async (ev) => {
+  const action = ev.target.dataset.do;
+  if (!action) return;
+  const id = ev.target.closest('[data-id]').dataset.id;
+  if (action === 'edit') { openForm(events.find((e) => e.id === id)); return; }
+  const [title, text, ok, waiting] = ACTIONS[action];
+  if (!await dlg({ title, text, ok, tone: action === 'approved' ? 'pink' : 'red' })) return;
+  if (!await busy(waiting, () => api(action === 'delete' ? 'event-admin-delete' : 'event-admin-status', { id, status: action }))) return;
+  if (action === 'delete' && form.elements.id.value === id) closeForm();
+  await busy('Memperbarui daftar…', load);
+};
+
+if (await requireAdmin()) {
+  load().catch((e) => { $('list').textContent = `Daftar gagal dimuat: ${e.message}`; });
+}
+</script>
+</body>
+</html>

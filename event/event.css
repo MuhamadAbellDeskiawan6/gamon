@@ -1,0 +1,138 @@
+/* Halaman Event, Gamon Space. Berdiri sendiri, tanpa menyasah.css dan tema.css.
+   Gaya mengikuti beranda (index utama). */
+
+/* ===== Warna, sama persis dengan beranda ===== */
+:root{--bg:#F7EEE5;--soft:#DDAEAD;--card:#fdf8f3;--line:#DDAEAD;--ink:#4a2531;--mute:#713B4B;--accent:#8f4a5c;--fill:#713B4B;--on-fill:#F7EEE5;--glass:rgba(247,238,229,.95);--hover:#f1dcd8;--theme-bg:#f3e2dd;color-scheme:light}
+:root[data-theme="dark"]{--bg:#713B4B;--soft:#5a2e3c;--card:#633342;--line:#A65F70;--ink:#F7EEE5;--mute:#ecd3d0;--accent:#DDAEAD;--fill:#DDAEAD;--on-fill:#3d1f29;--glass:rgba(99,51,66,.96);--hover:#5a2e3c;--theme-bg:#5a2e3c;color-scheme:dark}
+body.ev-page{--ui-accent:var(--fill);--ui-on:var(--on-fill)}
+
+/* ===== Dasar ===== */
+.ev-page *,.ev-page *::before,.ev-page *::after{box-sizing:border-box}
+.ev-page [hidden]{display:none!important}
+body.ev-page{margin:0;min-height:100vh;min-height:100dvh;font:400 1rem/1.6 "Raleway",system-ui,sans-serif;font-variant-numeric:lining-nums;background:var(--bg);color:var(--ink);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+.ev-page h2,.ev-page h3,.ev-page p{margin:0}
+.ev-page h2,.ev-page h3{font-weight:800;line-height:1.15;letter-spacing:-.03em}
+.ev-page button,.ev-page input,.ev-page select,.ev-page textarea{font:inherit;color:inherit}
+.ev-page button{cursor:pointer;touch-action:manipulation}
+.ev-page :focus-visible{outline:2px solid var(--fill);outline-offset:3px}
+
+/* ===== Header ===== */
+.ev-page .topbar{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);padding-top:env(safe-area-inset-top,0px)}
+.ev-page .bar{width:min(960px,calc(100% - 40px));height:60px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ev-page .brand{min-width:0;color:inherit;font-weight:800;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-page .bar-right{display:flex;flex:none;gap:8px}
+
+/* ===== Tombol ===== */
+.ev-page .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin:0;padding:0 24px;border:0;border-radius:999px;background:var(--fill);color:var(--on-fill);font:700 .95rem/1.3 "Raleway",system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+.ev-page .btn:hover{filter:brightness(1.12)}
+.ev-page .btn.alt{background:var(--theme-bg);color:var(--ink);border:1px solid var(--line)}
+.ev-page .btn.alt:hover{background:var(--hover);border-color:var(--accent)}
+.ev-page .btn.danger{background:#a3213a;color:#fff}
+.ev-page .btn.sm{min-height:44px;padding:0 16px;font-size:.85rem}
+.ev-page .theme{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--theme-bg)}
+.ev-page .theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ev-page .theme .sun,:root[data-theme="dark"] .ev-page .theme .moon{display:none}
+:root[data-theme="dark"] .ev-page .theme .sun{display:block}
+
+/* ===== Hero bergradasi, seperti beranda ===== */
+.ev-page .hero,.ev-page .gate{position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:28px;color:#fff8f2;text-align:center;text-shadow:0 1px 18px rgba(61,31,41,.45);--p1:#713B4B;--p2:#A65F70;--p3:#DDAEAD;background:radial-gradient(60% 45% at 55% 30%,#8a4b5c,transparent 75%),var(--p2)}
+:root[data-theme="dark"] .ev-page .hero,:root[data-theme="dark"] .ev-page .gate{--p1:#DDAEAD;--p2:#F7EEE5;--p3:#ecd3d0;background:var(--p2);color:#4a2531;text-shadow:none}
+.ev-page .hero::before,.ev-page .hero::after,.ev-page .gate::before,.ev-page .gate::after{content:"";position:absolute;inset:-25%;z-index:-1;pointer-events:none}
+.ev-page .hero::before,.ev-page .gate::before{background:radial-gradient(30% 37% at 17% 17%,var(--p3),transparent 70%),radial-gradient(26% 34% at 83% 45%,var(--p3),transparent 68%)}
+.ev-page .hero::after,.ev-page .gate::after{background:radial-gradient(33% 37% at 29% 69%,var(--p1),transparent 72%),radial-gradient(32% 35% at 66% 81%,var(--p1),transparent 70%)}
+.ev-page .hero{margin-bottom:16px;padding:44px 20px}
+.ev-page h1{margin:0;font-size:clamp(1.75rem,8vw,3rem);font-weight:800;line-height:1.08;letter-spacing:-.04em}
+.ev-page .hero p{margin-top:12px}
+
+/* ===== Isi halaman ===== */
+.ev-page .wrap{width:min(960px,calc(100% - 40px));margin:0 auto}
+.ev-page main.wrap{padding-top:12px;padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+.ev-page .card{border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.ev-page .notice{text-align:center;color:var(--mute)}
+.ev-page .hint{font-size:.85rem;color:var(--mute)}
+
+/* ===== Kolom isian ===== */
+.ev-page input,.ev-page select,.ev-page textarea{width:100%;min-width:0;min-height:52px;margin:0;padding:10px 18px;border:1px solid var(--line);border-radius:999px;background-color:var(--card);font-weight:500}
+.ev-page textarea{padding:14px 18px;border-radius:20px;resize:vertical}
+.ev-page .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.ev-page .filters select{padding:8px 4px 8px 10px;font-size:.8rem;text-overflow:ellipsis}
+
+/* ===== Daftar event ===== */
+.ev-page .list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+.ev-page .list>.notice,.ev-page .list>.btn,.ev-page .list>.ui-spin{grid-column:1/-1;justify-self:center}
+.ev-page .ev{overflow:hidden;transition:border-color .15s,background .15s}
+.ev-page .ev:hover{border-color:var(--accent);background:var(--hover)}
+.ev-page .ev summary{position:relative;isolation:isolate;display:flex;align-items:center;gap:16px;min-height:96px;padding:14px;cursor:pointer;list-style:none}
+.ev-page .ev summary::-webkit-details-marker{display:none}
+.ev-page .ev summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 0 auto;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ev-page .ev[open] summary::after{transform:rotate(225deg)}
+.ev-page .ev-bg{position:absolute;z-index:-1;top:0;bottom:0;left:0;width:min(50%,240px);height:100%;object-fit:cover;opacity:.35;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#000 20%,transparent 85%);mask-image:linear-gradient(90deg,#000 20%,transparent 85%)}
+.ev-page .date{flex:none;width:56px;padding:6px 0;border-radius:14px;text-align:center;font-size:.85rem;line-height:1.2}
+.ev-page .date b{display:block;font-size:1.5rem}
+.ev-page .date span{display:block;font-size:.75rem;font-weight:700;opacity:.8}
+.ev-page .ev-bg+.date{color:var(--ink);text-shadow:0 0 2px var(--card),0 0 4px var(--card),0 0 8px var(--card),0 0 12px var(--card)}
+.ev-page .ev-bg+.date span{opacity:1}
+.ev-page .info{display:grid;flex:1;gap:4px;min-width:0;overflow-wrap:anywhere}
+.ev-page .info strong,.ev-page .info .ev-place{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ev-page .info .ev-place{-webkit-line-clamp:1}
+.ev-page .ev-bg~.info{text-shadow:0 0 4px var(--card),0 0 8px var(--card)}
+.ev-page .pill{display:inline-block;padding:3px 12px;border-radius:99px;background:var(--soft);color:var(--ink);font-size:.8rem;font-weight:700;text-shadow:none}
+.ev-page .pill.pending{background:#fce3a8;color:#6b4300}
+.ev-page .pill.approved{background:#cdebd3;color:#14532d}
+.ev-page .pill.rejected{background:#f8d0d3;color:#8f1425}
+.ev-page .more{margin:0 14px;padding:10px 0 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ev-page .more p{margin:0 0 8px}
+.ev-page .more img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;margin:8px 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.ev-page .desc{white-space:pre-line}
+.ev-page .actions{display:flex;flex-wrap:wrap;gap:10px}
+.ev-page .actions .btn{flex:1 1 140px}
+
+/* ===== My Event ===== */
+.ev-page .gate{padding:56px 20px}
+.ev-page .gate h2{margin-bottom:10px;font-size:clamp(1.6rem,8vw,2.4rem)}
+.ev-page .gate .btn{width:100%;max-width:320px;margin-top:30px;background:#fff8f2;color:#4a2531;text-shadow:none;box-shadow:0 0 0 4px rgba(255,248,242,.28)}
+:root[data-theme="dark"] .ev-page .gate .btn{background:#713B4B;color:#F7EEE5;box-shadow:0 0 0 4px rgba(113,59,75,.2)}
+.ev-page .mine{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.ev-page #add{width:100%;min-height:52px}
+.ev-page #form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:0;padding:28px 20px;scroll-margin-top:96px}
+.ev-page #form h2,.ev-page #form .hint,.ev-page #form .actions,.ev-page #form label:has(textarea){grid-column:1/-1}
+.ev-page label{display:grid;gap:6px;align-content:start;font-weight:700}
+.ev-page label.check{display:flex;gap:10px;align-items:center}
+.ev-page label.check input{flex:none;width:18px;height:18px;min-height:0;padding:0}
+.ev-page #form input[type="file"]{padding:9px 10px}
+.ev-page #form input::file-selector-button{margin-right:10px;padding:4px 14px;border:1px solid var(--line);border-radius:99px;background:var(--soft);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+
+/* ===== Menu bawah, sama dengan beranda ===== */
+.ev-page .ev-nav{position:fixed;z-index:20;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(420px,calc(100% - 24px));display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;border-radius:24px;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(15,17,21,.14)}
+.ev-page .ev-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:0;border:0;border-radius:18px;background:none;color:var(--mute);font-size:.72rem;font-weight:700}
+.ev-page .ev-tab:hover{background:var(--soft);color:var(--ink)}
+.ev-page .ev-tab.on{background:var(--fill);color:var(--on-fill)}
+.ev-page .ev-tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ===== Popup dari event.js ===== */
+.ev-page dialog.ui-box{color:var(--ink)}
+.ev-page .ui-row .btn{flex:1;min-width:0}
+
+/* ===== Layar lebar dan kecil ===== */
+@media(min-width:641px){.ev-page .list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:640px){.ev-page .hero{padding:36px 16px;border-radius:22px}.ev-page .gate{border-radius:22px}}
+@media(max-width:360px){.ev-page .bar,.ev-page .wrap{width:calc(100% - 24px)}.ev-page .btn.sm{padding:0 12px}}
+
+/* Kartu login memakai gradasi hero, bukan warna kartu biasa */
+.ev-page .card.gate{border:0;border-radius:28px;background:radial-gradient(60% 45% at 55% 30%,#8a4b5c,transparent 75%),var(--p2)}
+:root[data-theme="dark"] .ev-page .card.gate{background:var(--p2)}
+@media(max-width:640px){.ev-page .card.gate{border-radius:22px}}
+
+/* Tombol kembali ke Gamon Space: di HP jadi panah */
+.ev-page .back i{display:none;font-style:normal}
+@media(max-width:420px){
+  .ev-page .back span{display:none}
+  .ev-page .back i{display:inline}
+  .ev-page .btn.back{width:44px;padding:0}
+}
+
+/* Tombol login di hero */
+.ev-page .hero .btn{width:100%;max-width:320px;margin-top:26px;background:#fff8f2;color:#4a2531;text-shadow:none;box-shadow:0 0 0 4px rgba(255,248,242,.28)}
+:root[data-theme="dark"] .ev-page .hero .btn{background:#713B4B;color:#F7EEE5;box-shadow:0 0 0 4px rgba(113,59,75,.2)}
+/* Belum login: tidak ada menu bawah, jadi ruang kosongnya dikurangi */
+.ev-page:has(.ev-nav[hidden]) main.wrap{padding-bottom:40px}

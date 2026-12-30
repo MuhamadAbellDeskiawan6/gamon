@@ -1,0 +1,292 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+/* ===== Khusus halaman user /event/ ===== */
+const CATS = ['Konser', 'Event', 'Kegiatan Akhir Pekan'];
+const CITIES = ['Banjarmasin', 'Banjarbaru', 'Banjar', 'Barito Kuala', 'Tapin', 'Hulu Sungai Selatan', 'Hulu Sungai Tengah', 'Hulu Sungai Utara', 'Balangan', 'Tabalong', 'Tanah Laut', 'Tanah Bumbu', 'Kotabaru'];
+const STATUS = { pending: 'Menunggu persetujuan', approved: 'Tayang', rejected: 'Ditolak' };
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const options = (list) => list.map((v) => `<option>${v}</option>`).join('');
+
+const input = (label, name, attr = '') => `<label>${label}<input name="${name}" ${attr}></label>`;
+const formFields = () => `<input type="hidden" name="id">
+${input('Judul event', 'title', 'maxlength="100" required')}
+<label>Kategori<select name="category">${options(CATS)}</select></label>
+<label>Kabupaten/Kota<select name="city">${options(CITIES)}</select></label>
+${input('Tempat', 'venue', 'maxlength="120" required')}
+${input('Tanggal mulai', 'date', 'type="date" required')}
+${input('Tanggal selesai (opsional)', 'endDate', 'type="date"')}
+${input('Jam (WITA, opsional)', 'time', 'type="time"')}
+${input('Harga tiket', 'price', 'maxlength="60" placeholder="Gratis / Rp50.000"')}
+${input('Penyelenggara', 'organizer', 'maxlength="80" required')}
+<label>Poster (opsional)<input type="file" name="posterFile" accept="image/jpeg,image/png,image/webp"></label>
+<label class="check"><input type="checkbox" name="removeImage">Hapus poster lama</label>
+${input('Link info/tiket (https, opsional)', 'url', 'type="url"')}
+<label>Deskripsi<textarea name="description" rows="4" maxlength="1500"></textarea></label>`;
+
+function fill(form, data = {}) {
+  form.reset();
+  [...form.elements].forEach((el) => { if (el.name && el.type !== 'file' && el.type !== 'checkbox') el.value = data[el.name] || (el.tagName === 'SELECT' ? el.options[0].value : ''); });
+}
+
+async function compress(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error('File bukan gambar yang didukung.'); });
+  const canvas = document.createElement('canvas');
+  for (let size = 1200; size >= 500; size -= 175) {
+    const scale = Math.min(1, size / Math.max(img.width, img.height));
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/jpeg', 0.8);
+    if (data.length <= 400000) return data;
+  }
+  throw new Error('Gambar terlalu besar. Pilih gambar lain.');
+}
+
+async function values(form) {
+  const { posterFile, ...data } = Object.fromEntries(new FormData(form));
+  if (posterFile?.size) data.imageData = await compress(posterFile);
+  return data;
+}
+
+/* ===== Popup dan loading ===== */
+const style = document.createElement('style');
+style.textContent = `
+.ui-box{box-sizing:border-box;width:min(340px,calc(100vw - 32px));text-align:center;font-family:Raleway,system-ui,sans-serif;box-shadow:0 20px 60px #0005}
+.ev-page .ui-box{margin:auto;padding:28px 24px}
+.ui-box::backdrop{background:#0f172a99;backdrop-filter:blur(3px)}
+.ui-box[open]{animation:ui-pop .2s ease-out}
+.ui-box h3{margin:16px 0 8px;font-size:1.2rem;font-weight:800}
+.ui-box p{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.ui-icon{width:56px;height:56px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:800;color:#fff}
+.ui-success,.ui-ask{background:var(--ui-accent,#db2777);color:var(--ui-on,#fff)}.ui-error{background:#dc2626}
+.ui-row{display:flex;gap:12px;margin-top:24px}
+.ui-row button{flex:1;min-height:44px;margin:0;cursor:pointer}
+.ui-spin{width:44px;height:44px;margin:16px auto;border-radius:50%;border:4px solid #8884;border-top-color:var(--ui-accent,#db2777);animation:ui-turn .8s linear infinite}
+@keyframes ui-turn{to{transform:rotate(360deg)}}
+@keyframes ui-pop{from{opacity:0;transform:scale(.92)}}
+@media(prefers-reduced-motion:reduce){.ui-box[open]{animation:none}.ui-spin{animation-duration:2s}}`;
+document.head.append(style);
+
+const spinner = '<div class="ui-spin" role="status" aria-label="Memuat"></div>';
+
+function box(html) {
+  const el = document.createElement('dialog');
+  el.className = 'ui-box card';
+  el.innerHTML = html;
+  document.body.append(el);
+  el.showModal();
+  return el;
+}
+
+function popup(type, title, message, buttons) {
+  return new Promise((resolve) => {
+    const el = box(`<div class="ui-icon ui-${type}" aria-hidden="true">${{ success: '✓', error: '!', ask: '?' }[type]}</div><h3></h3><p></p><form method="dialog" class="ui-row">${buttons}</form>`);
+    el.querySelector('h3').textContent = title;
+    el.querySelector('p').textContent = message;
+    el.onclose = () => { el.remove(); resolve(el.returnValue === 'yes'); };
+  });
+}
+
+const success = (title, message) => popup('success', title, message, '<button class="btn" value="yes">Oke</button>');
+const failure = (message) => popup('error', 'Belum berhasil', message, '<button class="btn" value="yes">Mengerti</button>');
+const ask = (title, message, yes) => popup('ask', title, message, `<button class="btn alt" value="no">Batal</button><button class="btn" value="yes">${yes}</button>`);
+
+/* Tampilkan loading selama task berjalan. Mengembalikan true jika berhasil. */
+async function busy(message, task) {
+  const el = box(`${spinner}<p></p>`);
+  el.querySelector('p').textContent = message;
+  el.oncancel = (e) => e.preventDefault();
+  try {
+    await task();
+    el.close(); el.remove();
+    return true;
+  } catch (e) {
+    el.close(); el.remove();
+    if (e.code !== 'auth/popup-closed-by-user') await failure(e.message);
+    return false;
+  }
+}
+
+/* ===== Halaman ===== */
+const auth = getAuth(initializeApp({
+  apiKey: 'AIzaSyC247K8yyL67aWV95KNQy8CkMZsjgGCudQ',
+  authDomain: 'gamon-tawing.firebaseapp.com',
+  projectId: 'gamon-tawing',
+  appId: '1:370162915989:web:76779062da83aa0c5c999c'
+}));
+const $ = (id) => document.getElementById(id);
+const all = (selector) => document.querySelectorAll(selector);
+const form = $('form');
+let events = [], mine = [], lastList = '', lastMine = '';
+
+// Spinner dan ikon popup mengikuti warna tombol utama halaman.
+const main = getComputedStyle(document.querySelector('[data-login]'));
+if (main.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+  document.documentElement.style.setProperty('--ui-accent', main.backgroundColor);
+  document.documentElement.style.setProperty('--ui-on', main.color);
+}
+
+async function api(action, body) {
+  const headers = {};
+  if (auth.currentUser) headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`/api/admin/${action}`, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!json.success) throw new Error(json.message || 'Permintaan gagal.');
+  return json.data;
+}
+
+const fmt = (s, o) => new Date(`${s}T00:00:00Z`).toLocaleDateString('id-ID', { ...o, timeZone: 'UTC' });
+function weekend() {
+  const now = new Date(Date.now() + 8 * 3600e3);
+  const d = now.getUTCDay();
+  const at = (n) => new Date(now.getTime() + n * 864e5).toISOString().slice(0, 10);
+  const sat = d === 0 ? -1 : 6 - d;
+  return [at(sat), at(sat + 1)];
+}
+
+// Satu event = satu baris ringkas; ketuk untuk membuka detail.
+const row = (e, own) => `<details class="card ev">
+  <summary>
+    ${e.poster ? `<img class="ev-bg" src="${esc(e.poster)}" alt="" loading="lazy">` : ''}
+    <span class="date"><b>${fmt(e.date, { day: 'numeric' })}</b>${fmt(e.date, { month: 'short' })}<span>${fmt(e.date, { year: 'numeric' })}</span></span>
+    <span class="info"><strong>${esc(e.title)}</strong>
+      <small class="ev-place">${esc(e.venue)}, ${esc(e.city)}</small>
+      <small>${own ? `<span class="pill ${e.status}">${STATUS[e.status]}</span>` : `${esc(e.category)}${e.price ? `, ${esc(e.price)}` : ''}`}</small></span>
+  </summary>
+  <div class="more">
+    <p>${fmt(e.date, { weekday: 'long', day: 'numeric', month: 'long' })}${e.endDate !== e.date ? ` sampai ${fmt(e.endDate, { day: 'numeric', month: 'long' })}` : ''}${e.time ? `, ${esc(e.time)} WITA` : ''}</p>
+    ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ''}
+    <p class="hint">Oleh ${esc(e.organizer)}</p>
+    ${e.poster ? `<img src="${esc(e.poster)}" alt="Poster ${esc(e.title)}" loading="lazy">` : ''}
+    <div class="actions">
+      ${e.url ? `<a class="btn sm" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">Info/tiket</a>` : ''}
+      ${own ? `<button class="btn sm alt" type="button" data-edit="${e.id}">Edit</button><button class="btn sm danger" type="button" data-del="${e.id}">Hapus</button>` : ''}
+    </div>
+  </div></details>`;
+
+// Daftar publik tampil bertahap supaya halaman tidak terlalu panjang.
+const PER_PAGE = 10;
+let limit = PER_PAGE;
+const filtered = () => {
+  const [sat, sun] = weekend();
+  return events.filter((e) => (!$('fCat').value || e.category === $('fCat').value)
+    && (!$('fCity').value || e.city === $('fCity').value)
+    && (!$('fWhen').value || (e.date <= sun && e.endDate >= sat)));
+};
+const moreButton = (rest) => (rest > 0 ? `<button class="btn alt" type="button" data-more>Tampilkan lebih banyak (${rest} lagi)</button>` : '');
+
+function render() {
+  const shown = filtered();
+  const empty = events.length
+    ? `<p class="notice">Tidak ada yang cocok dengan filter.</p><button class="btn" type="button" data-reset>Tampilkan semua (${events.length})</button>`
+    : '<p class="notice">Belum ada event tayang. Kamu bisa memasang yang pertama.</p>';
+  $('list').innerHTML = shown.slice(0, limit).map((e) => row(e)).join('') + moreButton(shown.length - limit) || empty;
+}
+
+async function load() {
+  const next = await api('event-list');
+  const key = JSON.stringify(next);
+  if (key === lastList) return;
+  lastList = key;
+  events = next;
+  render();
+}
+async function loadMine() {
+  const next = auth.currentUser ? await api('event-mine') : [];
+  const key = JSON.stringify(next);
+  if (key === lastMine) return;
+  lastMine = key;
+  mine = next;
+  $('mine').innerHTML = mine.map((e) => row(e, true)).join('') || '<p class="notice">Kamu belum memasang event.</p>';
+}
+const refresh = () => Promise.all([load(), loadMine()]);
+async function reload() {
+  lastList = '';
+  lastMine = '';
+  $('list').innerHTML = spinner;
+  $('mine').innerHTML = spinner;
+  await refresh().catch(() => { $('list').textContent = $('mine').textContent = 'Daftar gagal dimuat. Muat ulang halaman.'; });
+}
+
+function show(name) {
+  all('[data-tab]').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
+  all('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  window.scrollTo(0, 0);
+}
+function openForm(data) {
+  fill(form, data);
+  $('formTitle').textContent = data ? 'Edit event' : 'Pasang event';
+  form.hidden = false;
+  form.elements.removeImage.closest('label').hidden = !data?.poster;
+  $('add').hidden = $('mine').hidden = true;
+  form.scrollIntoView({ block: 'start' });
+}
+function closeForm() {
+  form.hidden = true;
+  $('add').hidden = $('mine').hidden = false;
+}
+const resetFilters = () => { limit = PER_PAGE; ['fWhen', 'fCat', 'fCity'].forEach((id) => { $(id).value = ''; }); };
+
+// Poster yang gagal dimuat dibuang, supaya kartunya tampil polos.
+document.addEventListener('error', (ev) => { if (ev.target.matches?.('.ev img')) ev.target.remove(); }, true);
+$('fCat').innerHTML += options(CATS);
+$('fCity').innerHTML += options(CITIES);
+['fWhen', 'fCat', 'fCity'].forEach((id) => { $(id).onchange = () => { limit = PER_PAGE; render(); }; });
+form.innerHTML = `<h2 id="formTitle">Pasang event</h2>${formFields()}<p class="hint">Event tayang setelah disetujui admin. Edit akan ditinjau ulang.</p><div class="actions"><button class="btn">Kirim</button><button class="btn alt" type="button" id="cancel">Batal</button></div>`;
+
+all('[data-tab]').forEach((t) => { t.onclick = () => show(t.dataset.tab); });
+all('[data-login]').forEach((b) => { b.onclick = () => busy('Menunggu login Google…', () => signInWithPopup(auth, new GoogleAuthProvider())); });
+$('add').onclick = () => openForm();
+$('cancel').onclick = () => { closeForm(); window.scrollTo(0, 0); };
+$('logout').onclick = async () => {
+  if (!await ask('Keluar akun?', 'Kamu perlu masuk lagi untuk memasang event.', 'Keluar')) return;
+  if (await busy('Sedang keluar…', () => signOut(auth))) location.reload();
+};
+form.onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!await busy('Mengirim event…', async () => { await api('event-save', await values(form)); })) return;
+  await success('Event terkirim', 'Event akan tayang setelah disetujui admin.');
+  closeForm();
+  resetFilters();
+  window.scrollTo(0, 0);
+  await reload();
+};
+$('list').onclick = (ev) => {
+  if (ev.target.matches('[data-more]')) {
+    // Kartu baru ditambahkan di bawah, jadi detail yang sedang terbuka tidak tertutup.
+    const shown = filtered();
+    const next = shown.slice(limit, limit + PER_PAGE);
+    limit += PER_PAGE;
+    ev.target.outerHTML = next.map((e) => row(e)).join('') + moreButton(shown.length - limit);
+    return;
+  }
+  if (!ev.target.matches('[data-reset]')) return;
+  resetFilters();
+  render();
+};
+$('mine').onclick = async (ev) => {
+  const { edit: id, del } = ev.target.dataset;
+  if (id) openForm(mine.find((e) => e.id === id));
+  if (!del || !await ask('Hapus event ini?', 'Event yang dihapus tidak bisa dikembalikan.', 'Hapus')) return;
+  if (!await busy('Menghapus event…', () => api('event-delete', { id: del }))) return;
+  await success('Event dihapus', 'Daftar event akan diperbarui.');
+  await reload();
+};
+onAuthStateChanged(auth, (user) => {
+  all('[data-guest]').forEach((el) => { el.hidden = Boolean(user); });
+  all('[data-user]').forEach((el) => { el.hidden = !user; });
+  lastMine = '';
+  if (user) $('mine').innerHTML = spinner;
+  loadMine().catch(() => { $('mine').textContent = 'Event kamu gagal dimuat. Muat ulang halaman.'; });
+});
+$('list').innerHTML = spinner;
+load().catch((e) => { $('list').textContent = e.message; });
+// Perbarui otomatis saat kembali ke tab browser ini dan setiap 60 detik.
+const autoRefresh = () => { if (!document.hidden) refresh().catch(() => {}); };
+document.addEventListener('visibilitychange', autoRefresh);
+setInterval(autoRefresh, 60000);

@@ -50,6 +50,11 @@ menuItems.push(
         { href: '/admin/menyasah.html', label: 'Kelola Menyasah Api', icon: 'fire_truck', siaga: true }
     );
     
+    menuItems.push(
+        { section: 'Event Kalsel' },
+        { href: '/admin/events.html', label: 'Kelola Event', icon: 'celebration', events: true }
+    );
+
     const menuMarkup = menuItems.map((item) => {
         if (item.section) {
             return `<p class="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">${item.section}</p>`;
@@ -80,7 +85,10 @@ menuItems.push(
                                             ? '<span data-admin-siaga-pending class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
                                             : '';
         const icon = item.icon ? `<span class="material-symbols-outlined" style="font-size:20px">${item.icon}</span>` : '';
-        return `<a href="${item.href}" class="${classes}"${isActive ? ' aria-current="page"' : ''}><span class="flex items-center gap-2">${icon}<span>${item.label}</span></span>${badge}</a>`;
+        const eventBadge = item.events
+            ? '<span data-admin-events-pending class="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white"></span>'
+            : '';
+        return `<a href="${item.href}" class="${classes}"${isActive ? ' aria-current="page"' : ''}><span class="flex items-center gap-2">${icon}<span>${item.label}</span></span>${badge}${eventBadge}</a>`;
     }).join('');
 
     sidebarHost.outerHTML = `<aside class="border-r border-slate-200 bg-white p-4 lg:p-6">
@@ -98,6 +106,18 @@ menuItems.push(
     document.getElementById('logoutButton').addEventListener('click', () => {
         if (typeof window.handleLogout === 'function') window.handleLogout();
     });
+
+    // Lewat API, karena koleksi events tidak bisa dibaca langsung dari browser.
+    const eventsBadge = document.querySelector('[data-admin-events-pending]');
+    window.setEventsBadge = (events) => {
+        const pending = events.filter((e) => e.status === 'pending').length;
+        eventsBadge.textContent = pending > 99 ? '99+' : String(pending);
+        eventsBadge.classList.toggle('hidden', pending === 0);
+    };
+    fetch('/api/admin/event-admin-list', { credentials: 'same-origin' })
+        .then((res) => res.json())
+        .then((json) => { if (json.success) window.setEventsBadge(json.data); })
+        .catch((error) => console.error('[event admin] badge gagal:', error));
 
     const chatBadge = document.querySelector('[data-admin-chat-unread]');
     const jasaChatBadge = document.querySelector('[data-admin-jasa-chat-unread]');

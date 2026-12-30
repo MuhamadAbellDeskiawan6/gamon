@@ -2875,6 +2875,23 @@ export default async function handler(req, res) {
             const adopsi = await import('../_lib/adopsi.js');
             return adopsi.handleAdopsiAdminAction(action, req, res, authResult);
         }
+        case 'event-admin-list':
+        case 'event-admin-save':
+        case 'event-admin-status':
+        case 'event-admin-delete': {
+            const authResult = await requireAdmin(req, res);
+            if (!authResult) return;
+            const events = await import('../_lib/events.js');
+            return events.handleEventAction(action, req, res, authResult);
+        }
+        case 'event-image':
+        case 'event-list':
+        case 'event-mine':
+        case 'event-save':
+        case 'event-delete': {
+            const events = await import('../_lib/events.js');
+            return events.handleEventAction(action, req, res);
+        }
         case 'balikan-admin-matches':
         case 'balikan-admin-delete-match':
         case 'balikan-admin-delete-by-phone':
