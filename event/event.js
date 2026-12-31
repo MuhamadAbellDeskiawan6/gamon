@@ -149,25 +149,81 @@ function weekend() {
   return [at(sat), at(sat + 1)];
 }
 
-// Satu event = satu baris ringkas; ketuk untuk membuka detail.
-const row = (e, own) => `<details class="card ev">
-  <summary>
-    ${e.poster ? `<img class="ev-bg" src="${esc(e.poster)}" alt="" loading="lazy">` : ''}
-    <span class="date"><b>${fmt(e.date, { day: 'numeric' })}</b>${fmt(e.date, { month: 'short' })}<span>${fmt(e.date, { year: 'numeric' })}</span></span>
-    <span class="info"><strong>${esc(e.title)}</strong>
-      <small class="ev-place">${esc(e.venue)}, ${esc(e.city)}</small>
-      <small>${own ? `<span class="pill ${e.status}">${STATUS[e.status]}</span>` : `${esc(e.category)}${e.price ? `, ${esc(e.price)}` : ''}`}</small></span>
-  </summary>
-  <div class="more">
-    <p>${fmt(e.date, { weekday: 'long', day: 'numeric', month: 'long' })}${e.endDate !== e.date ? ` sampai ${fmt(e.endDate, { day: 'numeric', month: 'long' })}` : ''}${e.time ? `, ${esc(e.time)} WITA` : ''}</p>
-    ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ''}
-    <p class="hint">Oleh ${esc(e.organizer)}</p>
-    ${e.poster ? `<img src="${esc(e.poster)}" alt="Poster ${esc(e.title)}" loading="lazy">` : ''}
-    <div class="actions">
-      ${e.url ? `<a class="btn sm" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">Info/tiket</a>` : ''}
-      ${own ? `<button class="btn sm alt" type="button" data-edit="${e.id}">Edit</button><button class="btn sm danger" type="button" data-del="${e.id}">Hapus</button>` : ''}
+// Satu event = satu kartu ringkas; ketuk untuk membuka popup detail.
+const keyOf = (e) => String(e.id ?? `${e.title}|${e.date}|${e.venue}`);
+
+const row = (e, own) => `<button type="button" class="card ev" data-open="${esc(keyOf(e))}" aria-haspopup="dialog">
+  ${e.poster ? `<img class="ev-bg" src="${esc(e.poster)}" alt="" loading="lazy">` : ''}
+  <span class="date"><b>${fmt(e.date, { day: 'numeric' })}</b>${fmt(e.date, { month: 'short' })}<span>${fmt(e.date, { year: 'numeric' })}</span></span>
+  <span class="info"><strong>${esc(e.title)}</strong>
+    <small class="ev-place">${esc(e.venue)}, ${esc(e.city)}</small>
+    <small>${own ? `<span class="pill ${e.status}">${STATUS[e.status]}</span>` : `${esc(e.category)}${e.price ? `, ${esc(e.price)}` : ''}`}</small></span>
+</button>`;
+
+/* ===== Popup detail ===== */
+const sheet = document.createElement('dialog');
+sheet.className = 'ev-sheet';
+sheet.setAttribute('aria-labelledby', 'sheetTitle');
+document.body.append(sheet);
+history.scrollRestoration = 'manual';
+let current = null;
+
+const longDate = (s) => fmt(s, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const mapsUrl = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue}, ${e.city}, Kalimantan Selatan`)}`;
+
+const detail = (e, own) => {
+  const actions = `${e.url ? `<a class="btn" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">Info/tiket</a>` : ''}
+    ${own ? '<button class="btn alt" type="button" data-edit>Edit</button><button class="btn danger" type="button" data-del>Hapus</button>' : ''}`.trim();
+  return `<button class="sheet-close" type="button" data-close aria-label="Tutup">✕</button>
+  <div class="sheet-body">
+    ${e.poster ? `<img class="sheet-poster" src="${esc(e.poster)}" alt="Poster ${esc(e.title)}">` : ''}
+    <div class="sheet-content">
+      ${own ? `<span class="pill ${e.status}">${STATUS[e.status]}</span>` : `<span class="pill">${esc(e.category)}</span>`}
+      <h2 id="sheetTitle">${esc(e.title)}</h2>
+      <dl>
+        <dt>Waktu</dt>
+        <dd>${longDate(e.date)}${e.endDate !== e.date ? ` sampai ${longDate(e.endDate)}` : ''}${e.time ? `<br>${esc(e.time)} WITA` : ''}</dd>
+        <dt>Lokasi</dt>
+        <dd>${esc(e.venue)}, ${esc(e.city)}<br><a href="${esc(mapsUrl(e))}" target="_blank" rel="noopener">Buka di Google Maps</a></dd>
+        <dt>Tiket</dt>
+        <dd>${esc(e.price || 'Belum dicantumkan')}</dd>
+        <dt>Oleh</dt>
+        <dd>${esc(e.organizer)}</dd>
+      </dl>
+      ${e.description ? `<p class="desc">${esc(e.description)}</p>` : ''}
     </div>
-  </div></details>`;
+  </div>
+  ${actions ? `<div class="sheet-actions">${actions}</div>` : ''}`;
+};
+
+function openDetail(e, own) {
+  if (!e) return;
+  current = e;
+  sheet.innerHTML = detail(e, own);
+  sheet.showModal();
+  sheet.querySelector('.sheet-body').scrollTop = 0;
+  history.pushState({ sheet: true }, '');
+}
+
+// Tombol Back di HP menutup popup, bukan keluar dari halaman.
+sheet.addEventListener('close', () => { if (history.state?.sheet) history.back(); });
+window.addEventListener('popstate', () => { if (sheet.open) sheet.close(); });
+
+sheet.onclick = async (ev) => {
+  if (ev.target === sheet || ev.target.closest('[data-close]')) return sheet.close();
+  const data = current;
+  if (ev.target.closest('[data-edit]')) {
+    sheet.close();
+    openForm(data);
+    return;
+  }
+  if (!ev.target.closest('[data-del]')) return;
+  if (!await ask('Hapus event ini?', 'Event yang dihapus tidak bisa dikembalikan.', 'Hapus')) return;
+  sheet.close();
+  if (!await busy('Menghapus event…', () => api('event-delete', { id: data.id }))) return;
+  await success('Event dihapus', 'Daftar event akan diperbarui.');
+  await reload();
+};
 
 // Daftar publik tampil bertahap supaya halaman tidak terlalu panjang.
 const PER_PAGE = 10;
@@ -233,7 +289,7 @@ function closeForm() {
 const resetFilters = () => { limit = PER_PAGE; ['fWhen', 'fCat', 'fCity'].forEach((id) => { $(id).value = ''; }); };
 
 // Poster yang gagal dimuat dibuang, supaya kartunya tampil polos.
-document.addEventListener('error', (ev) => { if (ev.target.matches?.('.ev img')) ev.target.remove(); }, true);
+document.addEventListener('error', (ev) => { if (ev.target.matches?.('.ev img, .ev-sheet img')) ev.target.remove(); }, true);
 $('fCat').innerHTML += options(CATS);
 $('fCity').innerHTML += options(CITIES);
 ['fWhen', 'fCat', 'fCity'].forEach((id) => { $(id).onchange = () => { limit = PER_PAGE; render(); }; });
@@ -257,6 +313,8 @@ form.onsubmit = async (ev) => {
   await reload();
 };
 $('list').onclick = (ev) => {
+  const card = ev.target.closest('[data-open]');
+  if (card) return openDetail(events.find((e) => keyOf(e) === card.dataset.open));
   if (ev.target.matches('[data-more]')) {
     // Kartu baru ditambahkan di bawah, jadi detail yang sedang terbuka tidak tertutup.
     const shown = filtered();
@@ -269,13 +327,9 @@ $('list').onclick = (ev) => {
   resetFilters();
   render();
 };
-$('mine').onclick = async (ev) => {
-  const { edit: id, del } = ev.target.dataset;
-  if (id) openForm(mine.find((e) => e.id === id));
-  if (!del || !await ask('Hapus event ini?', 'Event yang dihapus tidak bisa dikembalikan.', 'Hapus')) return;
-  if (!await busy('Menghapus event…', () => api('event-delete', { id: del }))) return;
-  await success('Event dihapus', 'Daftar event akan diperbarui.');
-  await reload();
+$('mine').onclick = (ev) => {
+  const card = ev.target.closest('[data-open]');
+  if (card) openDetail(mine.find((e) => keyOf(e) === card.dataset.open), true);
 };
 onAuthStateChanged(auth, (user) => {
   all('[data-guest]').forEach((el) => { el.hidden = Boolean(user); });
