@@ -60,6 +60,7 @@ body.ev-page{margin:0;min-height:100vh;min-height:100dvh;font:400 1rem/1.6 "Rale
 /* ===== Daftar event ===== */
 .ev-page .list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:stretch}
 .ev-page .list>.notice,.ev-page .list>.btn,.ev-page .list>.ui-spin{grid-column:1/-1;justify-self:center}
+.ev-page .list>.month{grid-column:1/-1;margin-top:10px;font-size:1rem}
 .ev-page button.ev{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:16px;width:100%;min-height:96px;padding:14px;text-align:left;transition:border-color .15s,background .15s}
 .ev-page button.ev:hover{border-color:var(--accent);background:var(--hover)}
 .ev-page button.ev:active{transform:scale(.98)}

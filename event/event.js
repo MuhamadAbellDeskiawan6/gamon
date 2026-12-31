@@ -235,13 +235,16 @@ const filtered = () => {
     && (!$('fWhen').value || (e.date <= sun && e.endDate >= sat)));
 };
 const moreButton = (rest) => (rest > 0 ? `<button class="btn alt" type="button" data-more>Tampilkan lebih banyak (${rest} lagi)</button>` : '');
-
+const grouped = (list) => list.map((e, i) => {
+  const isNewMonth = e.date.slice(0, 7) !== list[i - 1]?.date.slice(0, 7);
+  return (isNewMonth ? `<h3 class="month">${fmt(e.date, { month: 'long', year: 'numeric' })}</h3>` : '') + row(e);
+}).join('');
 function render() {
   const shown = filtered();
   const empty = events.length
     ? `<p class="notice">Tidak ada yang cocok dengan filter.</p><button class="btn" type="button" data-reset>Tampilkan semua (${events.length})</button>`
     : '<p class="notice">Belum ada event tayang. Kamu bisa memasang yang pertama.</p>';
-  $('list').innerHTML = shown.slice(0, limit).map((e) => row(e)).join('') + moreButton(shown.length - limit) || empty;
+  $('list').innerHTML = grouped(shown.slice(0, limit)) + moreButton(shown.length - limit) || empty;
 }
 
 async function load() {
@@ -249,7 +252,10 @@ async function load() {
   const key = JSON.stringify(next);
   if (key === lastList) return;
   lastList = key;
-  events = next;
+  const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); // WITA
+  events = next
+    .filter((e) => (e.endDate || e.date) >= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
   render();
 }
 async function loadMine() {
@@ -315,12 +321,9 @@ form.onsubmit = async (ev) => {
 $('list').onclick = (ev) => {
   const card = ev.target.closest('[data-open]');
   if (card) return openDetail(events.find((e) => keyOf(e) === card.dataset.open));
-  if (ev.target.matches('[data-more]')) {
-    // Kartu baru ditambahkan di bawah, jadi detail yang sedang terbuka tidak tertutup.
-    const shown = filtered();
-    const next = shown.slice(limit, limit + PER_PAGE);
+    if (ev.target.matches('[data-more]')) {
     limit += PER_PAGE;
-    ev.target.outerHTML = next.map((e) => row(e)).join('') + moreButton(shown.length - limit);
+    render();
     return;
   }
   if (!ev.target.matches('[data-reset]')) return;
