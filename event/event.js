@@ -13,7 +13,12 @@ const formFields = () => `<input type="hidden" name="id">
 ${input('Judul event', 'title', 'maxlength="100" required')}
 <label>Kategori<select name="category">${options(CATS)}</select></label>
 <label>Kabupaten/Kota<select name="city">${options(CITIES)}</select></label>
-${input('Tempat', 'venue', 'maxlength="120" required')}
+<div class="group">
+  <label class="check"><input type="checkbox" name="useMap">Pilih lokasi lewat peta</label>
+  <button class="btn alt sm" type="button" data-map>Buka peta</button>
+  ${input('Nama tempat / alamat', 'venue', 'maxlength="120" required')}
+  <input type="hidden" name="lat"><input type="hidden" name="lng">
+</div>
 <div class="group">
   ${input('Tanggal mulai', 'date', 'type="date" required')}
   <label class="check"><input type="checkbox" name="multiDay">Acara lebih dari satu hari</label>
@@ -53,7 +58,9 @@ async function compress(file) {
 }
 
 async function values(form) {
-  const { posterFile, multiDay, isFree, ...data } = Object.fromEntries(new FormData(form));
+   const { posterFile, multiDay, isFree, useMap, ...data } = Object.fromEntries(new FormData(form));
+  if (!useMap) data.lat = data.lng = '';
+  else if (!data.lat) throw new Error('Pilih titik di peta dulu.');
   if (!multiDay) data.endDate = data.date;
   if (isFree) data.price = 'Gratis';
   if (posterFile?.size) data.imageData = await compress(posterFile);
@@ -160,11 +167,16 @@ function weekend() {
 // Satu event = satu kartu ringkas; ketuk untuk membuka popup detail.
 const keyOf = (e) => String(e.id ?? `${e.title}|${e.date}|${e.venue}`);
 
+const placeText = (e) => {
+  const hasCity = e.venue.split(',').some((part) => part.trim().replace(/^(Kota|Kabupaten) /, '') === e.city);
+  return hasCity ? e.venue : `${e.venue}, ${e.city}`;
+};
+
 const row = (e, own) => `<button type="button" class="card ev" data-open="${esc(keyOf(e))}" aria-haspopup="dialog">
   ${e.poster ? `<img class="ev-bg" src="${esc(e.poster)}" alt="" loading="lazy">` : ''}
   <span class="date"><b>${fmt(e.date, { day: 'numeric' })}</b>${fmt(e.date, { month: 'short' })}<span>${fmt(e.date, { year: 'numeric' })}</span></span>
   <span class="info"><strong>${esc(e.title)}</strong>
-    <small class="ev-place">${esc(e.venue)}, ${esc(e.city)}</small>
+    <small class="ev-place">${esc(placeText(e))}</small>
     <small>${own ? `<span class="pill ${e.status}">${STATUS[e.status]}</span>` : `${esc(e.category)}${e.price ? `, ${esc(e.price)}` : ''}`}</small></span>
 </button>`;
 
@@ -177,7 +189,10 @@ history.scrollRestoration = 'manual';
 let current = null;
 
 const longDate = (s) => fmt(s, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const mapsUrl = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venue}, ${e.city}, Kalimantan Selatan`)}`;
+const mapsUrl = (e) => {
+  const target = e.lat && e.lng ? `${e.lat},${e.lng}` : `${e.venue}, Kalimantan Selatan`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}`;
+};
 
 const detail = (e, own) => {
   const actions = `${e.url ? `<a class="btn" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">Info/tiket</a>` : ''}
@@ -192,7 +207,7 @@ const detail = (e, own) => {
         <dt>Waktu</dt>
         <dd>${longDate(e.date)}${e.endDate !== e.date ? ` sampai ${longDate(e.endDate)}` : ''}${e.time ? `<br>${esc(e.time)} WITA` : ''}</dd>
         <dt>Lokasi</dt>
-        <dd>${esc(e.venue)}, ${esc(e.city)}<br><a href="${esc(mapsUrl(e))}" target="_blank" rel="noopener">Buka di Google Maps</a></dd>
+        <dd>${esc(placeText(e))}<br><a href="${esc(mapsUrl(e))}" target="_blank" rel="noopener">Buka di Google Maps</a></dd>
         <dt>Tiket</dt>
         <dd>${esc(e.price || 'Belum dicantumkan')}</dd>
         <dt>Oleh</dt>
@@ -302,7 +317,132 @@ function syncForm() {
   endDate.min = date.value;
   price.closest('label').hidden = price.disabled = isFree.checked;
   price.required = !isFree.checked;
+      const { useMap, lat, venue } = form.elements;
+  const mapButton = form.querySelector('[data-map]');
+  mapButton.hidden = !useMap.checked;
+  mapButton.textContent = lat.value ? 'Ubah titik di peta' : 'Buka peta';
+  venue.closest('label').hidden = useMap.checked && !lat.value;
+  venue.required = !venue.closest('label').hidden;
 }
+
+/* ===== Pilih lokasi di peta ===== */
+const addTag = (tag, props) => new Promise((resolve, reject) => {
+  const el = Object.assign(document.createElement(tag), props, { onload: resolve });
+  el.onerror = () => { el.remove(); reject(new Error('Peta gagal dimuat. Periksa koneksi internet.')); };
+  document.head.append(el);
+});
+const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min';
+const loadLeaflet = () => Promise.all([
+  addTag('link', { rel: 'stylesheet', href: `${LEAFLET}.css` }),
+  addTag('script', { src: `${LEAFLET}.js` })
+]);
+
+async function osm(path, params) {
+  const query = new URLSearchParams({ format: 'jsonv2', 'accept-language': 'id', ...params });
+  const res = await fetch(`https://nominatim.openstreetmap.org/${path}?${query}`);
+  if (!res.ok) throw new Error('Pencarian gagal.');
+  return res.json();
+}
+const shortName = (place) => (place.display_name || '').split(',').slice(0, 3).join(',');
+
+const mapBox = document.createElement('dialog');
+mapBox.className = 'map-box';
+mapBox.setAttribute('aria-label', 'Pilih lokasi di peta');
+mapBox.innerHTML = `<div class="map-search">
+    <input type="search" placeholder="Cari nama tempat atau jalan" aria-label="Cari tempat">
+    <button class="btn sm" type="button" data-find>Cari</button>
+  </div>
+  <div class="map-results"></div>
+  <div class="map-view"></div>
+  <p class="hint map-info"></p>
+  <div class="actions">
+    <button class="btn alt" type="button" data-cancel>Batal</button>
+    <button class="btn" type="button" data-ok>Pakai titik ini</button>
+  </div>`;
+document.body.append(mapBox);
+const q = (selector) => mapBox.querySelector(selector);
+let map, marker, picked, pickedName;
+
+function setPoint(latlng, name = '') {
+  picked = latlng;
+  pickedName = name;
+  if (!marker) {
+    marker = L.marker(latlng, { draggable: true }).addTo(map);
+    marker.on('dragend', () => setPoint(marker.getLatLng()));
+  } else marker.setLatLng(latlng);
+  q('[data-ok]').disabled = false;
+  q('.map-info').textContent = name || 'Titik dipilih. Geser pin kalau kurang pas.';
+}
+
+async function openMap() {
+  if (!window.L && !await busy('Memuat peta…', loadLeaflet)) return;
+  mapBox.showModal();
+  if (!map) {
+    map = L.map(q('.map-view'));
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    map.on('click', (ev) => setPoint(ev.latlng.wrap()));
+  }
+  marker?.remove();
+  marker = picked = null;
+  q('[data-ok]').disabled = true;
+  q('.map-results').innerHTML = q('input').value = '';
+  q('.map-info').textContent = 'Cari tempat, atau ketuk langsung di peta.';
+  map.invalidateSize();
+  const { lat, lng } = form.elements;
+  if (lat.value) {
+    const saved = L.latLng(Number(lat.value), Number(lng.value));
+    map.setView(saved, 16);
+    setPoint(saved);
+  } else map.setView([-3.38, 114.72], 10);
+}
+
+async function searchPlace() {
+  const text = q('input').value.trim();
+  if (!text || q('[data-find]').disabled) return;
+  q('[data-find]').disabled = true;
+  q('.map-results').innerHTML = '';
+  q('.map-info').textContent = 'Mencari…';
+  try {
+    const found = await osm('search', { q: text, countrycodes: 'id', viewbox: '114.2,-1.2,116.7,-4.9', bounded: 1, limit: 5 });
+    q('.map-info').textContent = found.length ? 'Pilih salah satu hasil.' : 'Tidak ketemu. Ketuk langsung di peta.';
+    found.forEach((place) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = shortName(place);
+      item.onclick = () => {
+        const point = L.latLng(Number(place.lat), Number(place.lon));
+        map.setView(point, 17);
+        setPoint(point, shortName(place));
+        q('.map-results').innerHTML = '';
+      };
+      q('.map-results').append(item);
+    });
+  } catch {
+    q('.map-info').textContent = 'Pencarian gagal. Ketuk langsung di peta.';
+  }
+  q('[data-find]').disabled = false;
+}
+
+q('[data-find]').onclick = searchPlace;
+q('input').onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); searchPlace(); } };
+q('[data-cancel]').onclick = () => mapBox.close();
+q('[data-ok]').onclick = async () => {
+  const { lat, lng, venue } = form.elements;
+  const point = picked, name = pickedName;
+  const newLat = point.lat.toFixed(6), newLng = point.lng.toFixed(6);
+  mapBox.close();
+  if (Number(newLat) === Number(lat.value) && Number(newLng) === Number(lng.value)) return;
+  let found = name;
+  if (!found) await busy('Mengambil alamat…', async () => {
+    found = await osm('reverse', { lat: newLat, lon: newLng }).then(shortName).catch(() => '');
+  });
+  lat.value = newLat;
+  lng.value = newLng;
+  venue.value = found.slice(0, 120);
+  syncForm();
+};
+
+form.addEventListener('click', (ev) => { if (ev.target.matches('[data-map]')) openMap(); });
 
 function openForm(data) {
   fill(form, data);
@@ -311,6 +451,7 @@ function openForm(data) {
   multiDay.checked = Boolean(data?.endDate && data.endDate !== data.date);
   isFree.checked = /^gratis$/i.test(oldPrice);
   price.value = /^(rp\.?\s*)?[\d.]+$/i.test(oldPrice) ? rupiah(oldPrice) : '';
+    form.elements.useMap.checked = Boolean(data?.lat && data?.lng);
   syncForm();
   $('formTitle').textContent = data ? 'Edit event' : 'Pasang event';
   form.hidden = false;

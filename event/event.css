@@ -154,3 +154,12 @@ body.ev-page{margin:0;min-height:100vh;min-height:100dvh;font:400 1rem/1.6 "Rale
 :root[data-theme="dark"] .ev-page .hero .btn{background:#713B4B;color:#F7EEE5;box-shadow:0 0 0 4px rgba(113,59,75,.2)}
 /* Belum login: tidak ada menu bawah, jadi ruang kosongnya dikurangi */
 .ev-page:has(.ev-nav[hidden]) main.wrap{padding-bottom:40px}
+
+.ev-page dialog.map-box{width:min(560px,calc(100% - 24px));max-height:92dvh;padding:14px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink)}
+.ev-page dialog.map-box[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.ev-page dialog.map-box::backdrop{background:rgba(40,18,26,.6)}
+.ev-page .map-search{display:flex;gap:8px}
+.ev-page .map-results{display:grid;max-height:22dvh;overflow-y:auto}
+.ev-page .map-results:empty{display:none}
+.ev-page .map-results button{padding:10px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:.85rem}
+.ev-page .map-view{height:45dvh;border-radius:12px;isolation:isolate}
