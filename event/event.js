@@ -14,10 +14,16 @@ ${input('Judul event', 'title', 'maxlength="100" required')}
 <label>Kategori<select name="category">${options(CATS)}</select></label>
 <label>Kabupaten/Kota<select name="city">${options(CITIES)}</select></label>
 ${input('Tempat', 'venue', 'maxlength="120" required')}
-${input('Tanggal mulai', 'date', 'type="date" required')}
-${input('Tanggal selesai (opsional)', 'endDate', 'type="date"')}
-${input('Jam (WITA, opsional)', 'time', 'type="time"')}
-${input('Harga tiket', 'price', 'maxlength="60" placeholder="Gratis / Rp50.000"')}
+<div class="group">
+  ${input('Tanggal mulai', 'date', 'type="date" required')}
+  <label class="check"><input type="checkbox" name="multiDay">Acara lebih dari satu hari</label>
+  ${input('Tanggal selesai', 'endDate', 'type="date"')}
+</div>
+${input('Jam mulai (WITA)', 'time', 'type="time" required')}
+<div class="group">
+  ${input('Harga tiket', 'price', 'inputmode="numeric" autocomplete="off" placeholder="Rp50.000"')}
+  <label class="check"><input type="checkbox" name="isFree">Tiket gratis</label>
+</div>
 ${input('Penyelenggara', 'organizer', 'maxlength="80" required')}
 <label>Poster (opsional)<input type="file" name="posterFile" accept="image/jpeg,image/png,image/webp"></label>
 <label class="check"><input type="checkbox" name="removeImage">Hapus poster lama</label>
@@ -47,7 +53,9 @@ async function compress(file) {
 }
 
 async function values(form) {
-  const { posterFile, ...data } = Object.fromEntries(new FormData(form));
+  const { posterFile, multiDay, isFree, ...data } = Object.fromEntries(new FormData(form));
+  if (!multiDay) data.endDate = data.date;
+  if (isFree) data.price = 'Gratis';
   if (posterFile?.size) data.imageData = await compress(posterFile);
   return data;
 }
@@ -280,8 +288,30 @@ function show(name) {
   all('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   window.scrollTo(0, 0);
 }
+// Ketikan angka otomatis jadi format rupiah.
+const rupiah = (v) => {
+  const digits = v.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
+  return digits ? `Rp${Number(digits).toLocaleString('id-ID')}` : '';
+};
+
+// Tampilkan atau sembunyikan kolom sesuai checkbox.
+function syncForm() {
+  const { date, endDate, multiDay, price, isFree } = form.elements;
+  endDate.closest('label').hidden = endDate.disabled = !multiDay.checked;
+  endDate.required = multiDay.checked;
+  endDate.min = date.value;
+  price.closest('label').hidden = price.disabled = isFree.checked;
+  price.required = !isFree.checked;
+}
+
 function openForm(data) {
   fill(form, data);
+  const { multiDay, isFree, price } = form.elements;
+  const oldPrice = (data?.price || '').trim();
+  multiDay.checked = Boolean(data?.endDate && data.endDate !== data.date);
+  isFree.checked = /^gratis$/i.test(oldPrice);
+  price.value = /^(rp\.?\s*)?[\d.]+$/i.test(oldPrice) ? rupiah(oldPrice) : '';
+  syncForm();
   $('formTitle').textContent = data ? 'Edit event' : 'Pasang event';
   form.hidden = false;
   form.elements.removeImage.closest('label').hidden = !data?.poster;
@@ -300,7 +330,10 @@ $('fCat').innerHTML += options(CATS);
 $('fCity').innerHTML += options(CITIES);
 ['fWhen', 'fCat', 'fCity'].forEach((id) => { $(id).onchange = () => { limit = PER_PAGE; render(); }; });
 form.innerHTML = `<h2 id="formTitle">Pasang event</h2>${formFields()}<p class="hint">Event tayang setelah disetujui admin. Edit akan ditinjau ulang.</p><div class="actions"><button class="btn">Kirim</button><button class="btn alt" type="button" id="cancel">Batal</button></div>`;
-
+form.oninput = (ev) => {
+  if (ev.target.name === 'price') ev.target.value = rupiah(ev.target.value);
+  syncForm();
+};
 all('[data-tab]').forEach((t) => { t.onclick = () => show(t.dataset.tab); });
 all('[data-login]').forEach((b) => { b.onclick = () => busy('Menunggu login Google…', () => signInWithPopup(auth, new GoogleAuthProvider())); });
 $('add').onclick = () => openForm();
