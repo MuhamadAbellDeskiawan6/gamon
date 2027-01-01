@@ -2157,3 +2157,20 @@ body[data-page="kasir-lapar-chicken"] .dlg-card p { color: var(--mute); }
     transition-duration: .01ms !important;
   }
 }
+
+@media (min-width: 981px) and (max-width: 1200px) {
+  body[data-page="home"] .nav-links,
+  body[data-page="home"] .nav-actions { display: none !important; }
+  body[data-page="home"] .mobile-menu-toggle { display: flex !important; }
+  body[data-page="home"] .header-actions-wrap { margin-left: auto; }
+  body[data-page="home"] .mobile-menu-panel { right: 0; }
+  body[data-page="home"] .mobile-menu-panel.is-open { display: block !important; }
+  body[data-page="home"] .mobile-nav-links,
+  body[data-page="home"] .mobile-menu-actions,
+  body[data-page="home"] .mobile-menu-actions > [data-marketplace-nav-auth] {
+    display: grid;
+    gap: 8px;
+  }
+  body[data-page="home"] .mobile-menu-actions > [data-marketplace-nav-auth][hidden] { display: none !important; }
+  body[data-page="home"] .mobile-menu-actions > [data-marketplace-nav-auth] { grid-template-columns: 1fr 1fr; }
+}
