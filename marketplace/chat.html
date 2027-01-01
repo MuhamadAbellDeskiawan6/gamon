@@ -4,16 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="robots" content="noindex, follow"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F7EEE5" />
+    <script>try{if(localStorage.getItem("gamon_theme")==="dark"){document.documentElement.setAttribute("data-theme","dark");document.querySelector('meta[name="theme-color"]').content="#713B4B"}}catch(error){console.warn("[marketplace theme] Preferensi tema tidak dapat dibaca:",error)}</script>
     <script src="assets/shop-hours.js"></script>
     <title>Chat — Marketplace Mantan</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;700;800&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/style.css" />
     <link rel="stylesheet" href="assets/commerce.css" />
-    <link rel="stylesheet" href="assets/neo.css" />
     <link rel="stylesheet" href="assets/tour.css" />
+    <script src="assets/theme.js" defer></script>
+    <link rel="stylesheet" href="assets/marketplace.css?v=5" />
   </head>
   <body data-page="chat.html">
     <header class="topbar">
@@ -27,6 +30,10 @@
           <a class="btn btn-secondary" href="profil.html">Profil</a>
           <a class="btn btn-primary" href="../index.html" data-logout-button>Keluar</a>
         </div>
+        <button class="theme" type="button" data-theme-toggle aria-label="Mode gelap" aria-pressed="false">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+        </button>
       </div>
     </header>
 

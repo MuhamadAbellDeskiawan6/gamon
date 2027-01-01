@@ -6,24 +6,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex,nofollow" />
 <title>Kasir Mantan x Lapar Chicken</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+<meta name="theme-color" content="#F7EEE5" />
+<script>try{if(localStorage.getItem("gamon_theme")==="dark"){document.documentElement.setAttribute("data-theme","dark");document.querySelector('meta[name="theme-color"]').content="#713B4B"}}catch(error){console.warn("[marketplace theme] Preferensi tema tidak dapat dibaca:",error)}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;700;800&display=swap" rel="stylesheet" />
+<script src="assets/theme.js" defer></script>
 <style>
   :root{--ink:#0b2342;--sky:#d4e9f5;--coral:#ff5c7a;--sun:#ffd66b}
   *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--sky);color:var(--ink);padding:16px;max-width:520px;margin:0 auto}
-  h1{font:800 1.5rem "Bricolage Grotesque",Inter;margin:0 0 4px}
+  body{margin:0;font-family:"Raleway",system-ui,sans-serif;background:var(--sky);color:var(--ink);padding:16px;max-width:520px;margin:0 auto}
+  h1{font:800 1.5rem "Raleway",system-ui,sans-serif;margin:0 0 4px}
   .card{background:#fff;border:2px solid var(--ink);border-radius:16px;box-shadow:4px 4px 0 var(--ink);padding:14px;margin-top:14px}
   .pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:.8rem;color:#47607c}
   .pagination-controls{display:flex;align-items:center;gap:8px}
   .pagination button{padding:7px 10px;font-size:.8rem;background:#fff}
   .pagination button:disabled{opacity:.5;cursor:default}
-  button{font:700 1rem Inter;padding:12px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);color:var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+  button{font:700 1rem "Raleway",system-ui,sans-serif;padding:12px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--coral);color:var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
   button.alt{background:#fff} button:disabled{opacity:.5}
   input{width:100%;padding:12px;border:2px solid var(--ink);border-radius:12px;font:600 1.1rem monospace;text-transform:uppercase}
-  input[type=password]{text-transform:none;font-family:Inter}
+  input[type=password]{text-transform:none;font-family:"Raleway",system-ui,sans-serif}
   .row{display:flex;gap:8px;margin-top:8px}
   .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .stat b{display:block;font:800 1.5rem "Bricolage Grotesque",Inter}
+  .stat b{display:block;font:800 1.5rem "Raleway",system-ui,sans-serif}
   .stat small{color:#47607c}
   #reader{width:100%;border-radius:12px;overflow:hidden}
   .res{border-width:3px}.ok{background:#c8f0d2}.bad{background:#ffd3da}.warn{background:#fff0bf}
@@ -34,23 +39,70 @@
   .ov.show{display:flex}
   .ov-card{width:min(320px,100%);background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink);padding:24px;text-align:center}
   .ov-spin{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;border:5px solid var(--sky);border-top-color:var(--coral);animation:spin .9s linear infinite}
-  .ov-card b{display:block;font:800 1.1rem "Bricolage Grotesque",Inter}
+  .ov-card b{display:block;font:800 1.1rem "Raleway",system-ui,sans-serif}
   .ov-card small{color:#47607c}
   .sp{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border-radius:50%;border:2px solid rgba(11,35,66,.25);border-top-color:var(--ink);animation:spin .8s linear infinite}
   .sk{display:inline-block;height:1em;width:70%;border-radius:6px;background:linear-gradient(90deg,#e3eef6 25%,#f4f9fc 50%,#e3eef6 75%);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
    .dlg{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(11,35,66,.55)}
   .dlg.show{display:flex}
   .dlg-card{width:min(340px,100%);background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink);padding:22px;text-align:center}
-  .dlg-ico{width:52px;height:52px;margin:0 auto 10px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font:800 1.6rem "Bricolage Grotesque",Inter;background:var(--sky)}
+  .dlg-ico{width:52px;height:52px;margin:0 auto 10px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font:800 1.6rem "Raleway",system-ui,sans-serif;background:var(--sky)}
   .dlg-card[data-tone="danger"] .dlg-ico{background:#ffd3da}
   .dlg-card[data-tone="warning"] .dlg-ico{background:var(--sun)}
-  .dlg-card b{display:block;font:800 1.15rem "Bricolage Grotesque",Inter;margin-bottom:4px}
+  .dlg-card b{display:block;font:800 1.15rem "Raleway",system-ui,sans-serif;margin-bottom:4px}
   .dlg-card p{margin:0 0 16px;color:#47607c;font-size:.92rem;line-height:1.5}
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes shimmer{to{background-position:-200% 0}}
 </style>
+<link rel="stylesheet" href="assets/marketplace.css?v=5" />
 </head>
-<body>
+<body data-page="kasir-lapar-chicken">
+<header class="topbar">
+  <div class="container nav">
+    <a href="index.html" class="brand" aria-label="Marketplace Mantan">
+      <span class="brand-mark"><img src="../image/logo/gamonspace-transparan.png" alt="Gamon Space" width="40" height="40" /></span>
+      <span>Marketplace Mantan</span>
+    </a>
+    <div class="nav-actions">
+      <a class="btn btn-secondary" href="index.html">Katalog</a>
+      <a class="btn btn-secondary" href="keranjang.html">Keranjang</a>
+      <a class="btn btn-secondary" href="pesanan.html">Pesanan</a>
+      <a class="btn btn-secondary" href="login.html">Akun</a>
+      <a class="btn btn-secondary" href="../index.html">Gamon Space</a>
+    </div>
+    <button class="theme" type="button" data-theme-toggle aria-label="Mode gelap" aria-pressed="false">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+    </button>
+    <button class="mobile-menu-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false" aria-controls="cashier-mobile-menu">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="marketplace-mobile-menu" id="cashier-mobile-menu" hidden aria-label="Navigasi Marketplace">
+      <a href="index.html">Katalog</a>
+      <a href="keranjang.html">Keranjang</a>
+      <a href="pesanan.html">Pesanan</a>
+      <a href="login.html">Akun</a>
+      <a href="../index.html">Gamon Space</a>
+    </nav>
+  </div>
+</header>
+<script>
+  const cashierMenuToggle = document.querySelector('.mobile-menu-toggle');
+  const cashierMenu = document.getElementById('cashier-mobile-menu');
+  cashierMenuToggle.addEventListener('click', () => {
+    const isOpen = cashierMenu.hidden;
+    cashierMenu.hidden = !isOpen;
+    cashierMenu.classList.toggle('is-open', isOpen);
+    cashierMenuToggle.setAttribute('aria-expanded', String(isOpen));
+  });
+  document.addEventListener('click', (event) => {
+    if (!cashierMenu.contains(event.target) && !cashierMenuToggle.contains(event.target)) {
+      cashierMenu.hidden = true;
+      cashierMenu.classList.remove('is-open');
+      cashierMenuToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+</script>
 <h1>Kasir Mantan x Lapar Chicken</h1>
 <p class="muted" style="margin:0">Marketplace Mantan × Lapar Chicken</p>
 

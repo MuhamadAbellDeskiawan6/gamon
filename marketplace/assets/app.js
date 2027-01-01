@@ -1862,8 +1862,7 @@ function getCurrentUserIdentifier() {
 }
 
 function ensureChatBadgeElements() {
-  // 1) Badge di link "Chat Admin" pada sidebar
-  document.querySelectorAll('.sidebar nav a[href*="chat.html"]').forEach((link) => {
+  document.querySelectorAll('.sidebar nav a[href*="chat.html"], [data-marketplace-nav-panel] a[href*="chat.html"], .mobile-menu-actions a[href*="chat.html"]').forEach((link) => {
     if (link.querySelector('[data-chat-nav-badge]')) return;
     const badge = document.createElement('span');
     badge.setAttribute('data-chat-nav-badge', '');
@@ -1872,13 +1871,13 @@ function ensureChatBadgeElements() {
     link.appendChild(badge);
   });
 
-  // 2) Tombol Chat + badge di topbar (terlihat juga di HP)
   const actions = document.querySelector('.topbar .nav-actions');
   if (actions && document.querySelector('.user-shell') && !actions.querySelector('[data-chat-topbar-link]')) {
     const link = document.createElement('a');
     link.className = 'btn btn-secondary';
     link.href = 'chat.html';
     link.setAttribute('data-chat-topbar-link', '');
+    link.setAttribute('data-marketplace-nav-auth', 'signed-in');
     link.setAttribute('aria-label', 'Chat Admin');
     link.style.position = 'relative';
     link.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">chat</span>';
@@ -1895,15 +1894,28 @@ function ensureChatBadgeElements() {
     else actions.insertBefore(link, actions.firstChild);
   }
 
-  // 3) Titik merah di tombol hamburger (mobile) agar pesan baru tetap terlihat
   const toggle = document.querySelector('.mobile-menu-toggle');
-  if (toggle && !toggle.querySelector('[data-chat-dot]')) {
-    if (getComputedStyle(toggle).position === 'static') toggle.style.position = 'relative';
-    const dot = document.createElement('i');
-    dot.setAttribute('data-chat-dot', '');
-    dot.className = 'chat-nav-dot';
-    dot.hidden = true;
-    toggle.appendChild(dot);
+  if (toggle) {
+    const page = String(document.body.dataset.page || '');
+    if (page.startsWith('jasa-') || page.startsWith('rental-') || page.startsWith('adopsi-')) {
+      if (!toggle.querySelector('[data-chat-dot]')) {
+        if (getComputedStyle(toggle).position === 'static') toggle.style.position = 'relative';
+        const dot = document.createElement('i');
+        dot.setAttribute('data-chat-dot', '');
+        dot.className = 'chat-nav-dot';
+        dot.hidden = true;
+        toggle.appendChild(dot);
+      }
+      return;
+    }
+    if (!toggle.querySelector('[data-chat-nav-badge]')) {
+      if (getComputedStyle(toggle).position === 'static') toggle.style.position = 'relative';
+      const badge = document.createElement('span');
+      badge.setAttribute('data-chat-nav-badge', '');
+      badge.className = 'chat-nav-badge chat-nav-badge-toggle';
+      badge.hidden = true;
+      toggle.appendChild(badge);
+    }
   }
 }
 
@@ -1917,6 +1929,34 @@ function ensureGamonSpaceNavLink() {
   link.textContent = 'Gamon Space';
   link.setAttribute('data-gamon-home-link', '');
   actions.prepend(link);
+}
+
+function updateMarketplaceNavigation() {
+  const signedIn = Boolean(currentUser());
+  document.body.classList.toggle('marketplace-signed-in', signedIn);
+  document.querySelectorAll('.marketplace-dock').forEach((dock) => {
+    dock.hidden = !signedIn;
+  });
+  document.querySelectorAll('[data-marketplace-nav-auth]').forEach((group) => {
+    group.hidden = group.getAttribute('data-marketplace-nav-auth') !== (signedIn ? 'signed-in' : 'signed-out');
+  });
+  document.querySelectorAll('[data-logout-button]').forEach((link) => {
+    link.hidden = !signedIn;
+  });
+
+  document.querySelectorAll('[data-account-link]').forEach((link) => {
+    link.href = signedIn ? 'profil.html' : 'login.html';
+  });
+
+  const page = String(document.body.dataset.page || '');
+  const activeSection = page === 'home' || page === 'beli.html' || page === 'product.html' ? 'catalog'
+    : page === 'keranjang.html' ? 'cart'
+      : page === 'pesanan.html' ? 'orders'
+        : page === 'dashboard.html' || page === 'profil.html' ? 'account' : '';
+  document.querySelectorAll('.marketplace-dock [data-dock-section]').forEach((link) => {
+    if (link.getAttribute('data-dock-section') === activeSection) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
 }
 
 function updateChatBadges(count) {
@@ -1936,7 +1976,10 @@ function updateChatBadges(count) {
     }
   });
 
-  document.querySelectorAll('[data-chat-dot]').forEach((dot) => { dot.hidden = total === 0; });
+  const page = String(document.body.dataset.page || '');
+  if (page.startsWith('jasa-') || page.startsWith('rental-') || page.startsWith('adopsi-')) {
+    document.querySelectorAll('[data-chat-dot]').forEach((dot) => { dot.hidden = total === 0; });
+  }
 
   document.title = total > 0 ? `(${total > 99 ? '99+' : total}) ${BASE_DOCUMENT_TITLE}` : BASE_DOCUMENT_TITLE;
 }
@@ -3997,6 +4040,7 @@ async function bindAuthPage() {
     try {
       await syncCurrentUserFromFirebase(firebaseUser, true);
       if (isLogin || isRegister) {
+        updateMarketplaceNavigation();
         window.location.href = getPostAuthDestination();
       }
     } catch (error) {
@@ -4009,7 +4053,9 @@ function bindMobileSidebar() {
   const shell = document.querySelector('.user-shell');
   const sidebar = document.querySelector('.sidebar');
   const nav = document.querySelector('.topbar .nav');
-  if (!shell || !sidebar || !nav) return;
+  if (!nav) return;
+  const page = String(document.body.dataset.page || '');
+  if ((page.startsWith('jasa-') || page.startsWith('rental-') || page.startsWith('adopsi-')) && (!shell || !sidebar)) return;
 
   let toggle = document.querySelector('.mobile-menu-toggle');
   if (!toggle) {
@@ -4020,6 +4066,52 @@ function bindMobileSidebar() {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.innerHTML = '<span></span><span></span><span></span>';
     nav.appendChild(toggle);
+  }
+
+  if (!shell || !sidebar) {
+    if (document.body.dataset.page === 'home') return;
+    let panel = nav.querySelector('[data-marketplace-nav-panel]');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.className = 'marketplace-mobile-menu';
+      panel.setAttribute('data-marketplace-nav-panel', '');
+      panel.hidden = true;
+      panel.innerHTML = `
+        <nav aria-label="Menu Marketplace">
+          <div data-marketplace-nav-auth="signed-in" hidden>
+            <a href="dashboard.html"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span>Dashboard</a>
+            <a href="jual.html"><span class="material-symbols-outlined" aria-hidden="true">sell</span>Jual Barang</a>
+            <a href="chat.html"><span class="material-symbols-outlined" aria-hidden="true">chat</span>Chat Admin</a>
+            <a href="../index.html" data-gamon-home-link><span class="material-symbols-outlined" aria-hidden="true">home</span>Gamon Space</a>
+            <a href="../index.html" data-logout-button><span class="material-symbols-outlined" aria-hidden="true">logout</span>Keluar</a>
+            <a href="beli.html" data-marketplace-dock-menu-item><span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>Katalog</a>
+          </div>
+          <div data-marketplace-nav-auth="signed-out">
+            <a href="beli.html" data-marketplace-dock-menu-item><span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>Katalog</a>
+            <a href="jual.html"><span class="material-symbols-outlined" aria-hidden="true">sell</span>Jual Barang</a>
+            <a href="../index.html" data-gamon-home-link><span class="material-symbols-outlined" aria-hidden="true">home</span>Gamon Space</a>
+            <a href="login.html"><span class="material-symbols-outlined" aria-hidden="true">login</span>Masuk</a>
+            <a href="register.html"><span class="material-symbols-outlined" aria-hidden="true">person_add</span>Daftar</a>
+          </div>
+        </nav>`;
+      nav.appendChild(panel);
+    }
+
+    const setOpen = (isOpen) => {
+      panel.hidden = !isOpen;
+      panel.classList.toggle('is-open', isOpen);
+      toggle.classList.toggle('is-active', isOpen);
+      toggle.setAttribute('aria-expanded', String(isOpen));
+    };
+    toggle.setAttribute('aria-controls', 'marketplace-mobile-menu');
+    panel.id = 'marketplace-mobile-menu';
+    toggle.addEventListener('click', () => setOpen(panel.hidden));
+    panel.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('click', (event) => {
+      if (!panel.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
+    });
+    updateMarketplaceNavigation();
+    return;
   }
 
   let backdrop = document.querySelector('.sidebar-backdrop');
@@ -4566,6 +4658,10 @@ async function renderOrdersForBuyer() {
       : order.paymentStatus === 'PAID' ? 'Lunas' : order.paymentStatus === 'EXPIRED' ? 'Kedaluwarsa' : order.paymentStatus === 'FAILED' ? 'Gagal' : 'Belum dibayar';
     const methodLabel = isFreeClaim ? 'Gratis (Klaim)' : isCod ? 'COD (Bayar di Tempat)' : 'DOKU';
     const canCancelCod = isCod && ['awaiting_confirmation', 'processing'].includes(order.status);
+    const courier = String(order.courier || '').trim();
+    const trackingNumber = String(order.trackingNumber || '').trim();
+    const hasCourier = Boolean(courier && courier !== '-');
+    const hasTrackingNumber = Boolean(trackingNumber && trackingNumber !== '-');
 
     container.innerHTML = `
       <div class="order-banner tone-${banner.tone}" role="status">
@@ -4623,7 +4719,7 @@ async function renderOrdersForBuyer() {
             </address>
             ${point ? `<div class="order-detail-map"><iframe title="Lokasi pengiriman" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${point.latitude},${point.longitude}&z=16&output=embed"></iframe></div><p style="margin:8px 0 0;"><a href="https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}" target="_blank" rel="noopener noreferrer">Lihat di Google Maps</a></p>` : ''}
           </section>
-          ${order.trackingNumber ? `<section class="order-detail-card"><h3>Pengiriman</h3><ul class="order-meta-list"><li><span>Kurir</span><strong>${escapeHtml(order.courier || '-')}</strong></li><li><span>No. resi</span><strong>${escapeHtml(order.trackingNumber)}</strong></li></ul></section>` : ''}
+          ${hasCourier || hasTrackingNumber ? `<section class="order-detail-card"><h3>Pengiriman</h3><ul class="order-meta-list">${hasCourier ? `<li><span>Kurir</span><strong>${escapeHtml(courier)}</strong></li>` : ''}${hasTrackingNumber ? `<li><span>No. resi</span><strong>${escapeHtml(trackingNumber)}</strong></li>` : ''}</ul></section>` : ''}
         </div>
       </div>
 
@@ -5702,6 +5798,7 @@ async function renderProductDetail() {
 
   const addButton = document.querySelector('[data-add-to-cart]');
   const buyButton = document.querySelector('[data-buy-now]');
+  if (addButton) addButton.hidden = normalized.isFree;
   [addButton, buyButton].forEach((button) => {
     if (!button) return;
     button.disabled = normalized.stock <= 0;
@@ -6152,10 +6249,20 @@ function renderUserSidebar() {
 
   nav.innerHTML = USER_SIDEBAR_LINKS.map((item) => {
     const isActive = item.href === activeHref;
-    return `<a class="${isActive ? 'active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>`
+    const dockSection = item.href === 'beli.html' ? 'catalog'
+      : item.href === 'keranjang.html' ? 'cart'
+        : item.href === 'pesanan.html' ? 'orders'
+          : item.href === 'profil.html' ? 'account' : '';
+    const requiresAuth = ['dashboard.html', 'keranjang.html', 'pesanan.html', 'chat.html', 'profil.html', 'lapar-chicken.html'].includes(item.href);
+    const authAttribute = requiresAuth ? ' data-marketplace-nav-auth="signed-in"' : '';
+    const cartAttribute = item.cartBadge ? ' data-cart-link' : '';
+    return `<a class="${isActive ? 'active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}${dockSection ? ` data-sidebar-dock-item="${dockSection}"` : ''}${authAttribute}${cartAttribute}>`
       + `<span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">${item.icon}</span> ${item.label}`
       + `${item.cartBadge ? ' <span data-cart-count hidden>0</span>' : ''}</a>`;
-  }).join('');
+  }).join('')
+    + '<a href="../index.html" data-gamon-home-link><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">home</span> Gamon Space</a>'
+    + '<a href="login.html" data-marketplace-nav-auth="signed-out"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">login</span> Masuk</a>'
+    + '<a href="register.html" data-marketplace-nav-auth="signed-out"><span class="material-symbols-outlined" style="font-size:17px;vertical-align:middle;">person_add</span> Daftar</a>';
 
   const roleLabel = sidebar.querySelector('.profile-box small');
   if (roleLabel) roleLabel.textContent = 'Pembeli & penjual';
@@ -6394,7 +6501,8 @@ async function init() {
   handleSidebarState();
   bindLogoutButtons();
   bindMobileSidebar();
-  ensureChatBadgeElements(); 
+   ensureChatBadgeElements();
+   updateMarketplaceNavigation();
   bindHeaderActionsMenu();
   bindPasswordToggles();
   hydrateUserProfileUI();
@@ -6417,6 +6525,7 @@ async function init() {
 
         await syncCurrentUserFromFirebase(firebaseUser, localStorage.getItem('gamon_marketplace_remember_me') === '1');
         hydrateUserProfileUI();
+        updateMarketplaceNavigation();
 
         if (!window.__marketplaceCartUnsubscribe) {
           window.__marketplaceCartUnsubscribe = subscribeToCartBadge();
@@ -9683,7 +9792,7 @@ const TOUR_STEPS = {
   ],
   'dashboard.html': [
     { t: 'Ini dashboard akunmu', d: 'Dari sini kamu bisa memantau pesanan, chat, dan poin.' },
-    { s: '.sidebar', m: '.mobile-menu-toggle', t: 'Menu utama', d: 'Katalog, Keranjang, Pesanan Saya, Jual Barang, Chat Admin, dan Profil ada di menu ini.' },
+    { s: '.sidebar', m: '.mobile-menu-toggle', t: 'Menu utama', d: 'Dashboard, Jual Barang, Chat Admin, Gamon Space, dan Keluar ada di menu. Katalog, Keranjang, Pesanan, dan Akun ada di dock pada layar kecil; pada tablet buka menu utama.' },
     { s: '.cards-3', t: 'Ringkasan aktivitas', d: 'Lihat pesanan yang menunggu bayar, pesanan aktif, pesanan selesai, dan chat yang belum dibaca.' },
     { s: '[data-points-checkin]', t: 'Poin harian', d: 'Check-in tiap hari untuk menambah poin. Poin bisa ditukar jadi potongan harga di Keranjang (maksimal 50% subtotal).' },
     { s: '.top-panel a[href="beli.html"]', t: 'Mulai belanja', d: 'Buka katalog untuk melihat semua barang yang tersedia.' }
@@ -9691,7 +9800,7 @@ const TOUR_STEPS = {
   'beli.html': [
     { s: '.filter-bar', t: 'Filter & urutan', d: 'Pilih kategori (termasuk 🎁 Gratis), lalu urutkan dari yang terbaru atau berdasarkan harga.' },
     { s: '[data-product-list]', t: 'Daftar barang', d: 'Tekan "Detail" untuk melihat foto dan kondisi, atau "+ Keranjang" untuk menambah. Gunakan panah untuk halaman berikutnya.' },
-    { s: '[data-cart-link]', t: 'Keranjang', d: 'Jumlah barang di keranjang tampil di sini. Tekan untuk lanjut checkout.' }
+    { s: '[data-cart-link]', m: '.mobile-menu-toggle', m640: '.marketplace-dock [data-cart-link]', t: 'Keranjang', d: 'Jumlah barang tampil di dock pada layar kecil. Pada tablet, buka menu utama untuk menemukan Keranjang.' }
   ],
   'product.html': [
     { s: '[data-detail-gallery]', t: 'Foto barang', d: 'Geser atau tekan panah untuk melihat semua foto.' },
@@ -9739,7 +9848,8 @@ function startProductTour(page) {
   };
   const resolve = (step) => {
     if (!step.s) return null;
-    const list = window.innerWidth <= 980 && step.m ? [step.m, step.s] : [step.s];
+    const list = window.innerWidth <= 640 && step.m640 ? [step.m640, step.s]
+      : window.innerWidth <= 980 && step.m ? [step.m, step.s] : [step.s];
     for (const sel of list) {
       const el = document.querySelector(sel);
       if (el && isVisible(el)) return el;
@@ -9891,7 +10001,9 @@ function initProductTour() {
     help.title = 'Panduan';
     help.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">help</span>';
     help.addEventListener('click', () => startProductTour(page));
-    document.body.appendChild(help);
+    const menu = document.querySelector('[data-mobile-menu-panel], [data-marketplace-nav-panel], .sidebar');
+    if (window.innerWidth <= 640 && menu) menu.appendChild(help);
+    else document.body.appendChild(help);
   }
 
   if (!tourIsSeen(page) && !document.querySelector('.modal-backdrop.show')) {
