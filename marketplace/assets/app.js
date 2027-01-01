@@ -4070,6 +4070,8 @@ function bindMobileSidebar() {
 
   if (!shell || !sidebar) {
     if (document.body.dataset.page === 'home') return;
+    const isMarketplacePath = window.location.pathname === '/marketplace' || window.location.pathname.startsWith('/marketplace/');
+    const logoutHref = isMarketplacePath ? 'index.html' : '../index.html';
     let panel = nav.querySelector('[data-marketplace-nav-panel]');
     if (!panel) {
       panel = document.createElement('div');
@@ -4083,7 +4085,7 @@ function bindMobileSidebar() {
             <a href="jual.html"><span class="material-symbols-outlined" aria-hidden="true">sell</span>Jual Barang</a>
             <a href="chat.html"><span class="material-symbols-outlined" aria-hidden="true">chat</span>Chat Admin</a>
             <a href="../index.html" data-gamon-home-link><span class="material-symbols-outlined" aria-hidden="true">home</span>Gamon Space</a>
-            <a href="../index.html" data-logout-button><span class="material-symbols-outlined" aria-hidden="true">logout</span>Keluar</a>
+            <a href="${logoutHref}" data-logout-button><span class="material-symbols-outlined" aria-hidden="true">logout</span>Keluar</a>
             <a href="beli.html" data-marketplace-dock-menu-item><span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span>Katalog</a>
           </div>
           <div data-marketplace-nav-auth="signed-out">
@@ -4821,6 +4823,10 @@ async function renderOrdersForBuyer() {
       const [label, badgeClass] = statusLabels[order.status] || ['Status diperiksa admin', 'status-error'];
       const items = Array.isArray(order.items) ? order.items : [];
       const shipping = order.shippingAddress || {};
+      const courier = String(order.courier || '').trim();
+      const trackingNumber = String(order.trackingNumber || '').trim();
+      const hasCourier = Boolean(courier && courier !== '-');
+      const hasTrackingNumber = Boolean(trackingNumber && trackingNumber !== '-');
       const point = getMapPoint(shipping);
       const mapUrl = point ? `https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}` : '';
       const canPay = order.status === 'awaiting_payment' && Number(order.paymentExpiresAt || 0) > Date.now();
@@ -4837,7 +4843,7 @@ async function renderOrdersForBuyer() {
         <p class="muted">Metode: ${escapeHtml(order.isFreeClaim ? 'Gratis (Klaim)' : isCod ? 'COD (Bayar di Tempat)' : 'DOKU')} · ${escapeHtml(paymentLabel)}</p>
         ${canPay ? `<p class="commerce-payment-countdown" data-payment-countdown="${Number(order.paymentExpiresAt)}"></p>` : ''}
         <div class="commerce-order-shipping"><strong>Alamat pengiriman</strong><p>${escapeHtml(shipping.recipientName || '')} · ${escapeHtml(shipping.phone || '')}<br>${formatAddress(shipping)}${shipping.note ? `<br>Catatan: ${escapeHtml(shipping.note)}` : ''}</p>${mapUrl ? `<a href="${mapUrl}" target="_blank" rel="noopener noreferrer">Lihat di Google Maps</a>` : ''}</div>
-        ${order.trackingNumber ? `<p class="commerce-tracking"><strong>${escapeHtml(order.courier || 'Kurir')}:</strong> ${escapeHtml(order.trackingNumber)}</p>` : ''}
+        ${hasCourier || hasTrackingNumber ? `<p class="commerce-tracking">${hasCourier ? `<strong>Kurir:</strong> ${escapeHtml(courier)}` : ''}${hasCourier && hasTrackingNumber ? ' · ' : ''}${hasTrackingNumber ? `<strong>No. resi:</strong> ${escapeHtml(trackingNumber)}` : ''}</p>` : ''}
                        <footer class="commerce-order-actions">
           <a class="btn btn-soft" href="pesanan.html?orderId=${encodeURIComponent(order.id)}">Lihat detail</a>
           ${order.status === 'shipped' && (!isCod || order.isFreeClaim) ? `<button class="btn btn-primary" type="button" data-confirm-received="${escapeHtml(order.id)}">Pesanan Diterima</button>` : ''}
@@ -5867,7 +5873,10 @@ async function handleLogout() {
     console.error('Logout gagal:', error);
   } finally {
     clearCurrentUser();
-    window.location.href = '/index.html';
+    const path = window.location.pathname;
+    window.location.href = path === '/marketplace' || path.startsWith('/marketplace/')
+      ? '/marketplace/'
+      : '/index.html';
   }
 }
 
@@ -10002,7 +10011,8 @@ function initProductTour() {
     help.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">help</span>';
     help.addEventListener('click', () => startProductTour(page));
     const menu = document.querySelector('[data-mobile-menu-panel], [data-marketplace-nav-panel], .sidebar');
-    if (window.innerWidth <= 640 && menu) menu.appendChild(help);
+    const shouldUseMenu = page === 'home' ? window.innerWidth <= 1320 : window.innerWidth <= 640;
+    if (shouldUseMenu && menu) menu.appendChild(help);
     else document.body.appendChild(help);
   }
 
