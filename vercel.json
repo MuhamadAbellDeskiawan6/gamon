@@ -8,6 +8,8 @@
     { "source": "/randomcurhat/index.html", "destination": "/randomcurhat/", "permanent": true },
     { "source": "/user/siaga/:path*", "destination": "/menyasah/:path*", "permanent": true },
     { "source": "/user/menyasah/:path*", "destination": "/menyasah/:path*", "permanent": true },
+    { "source": "/user/marketplace", "destination": "/marketplace/", "permanent": true },
+    { "source": "/user/marketplace/:path*", "destination": "/marketplace/:path*", "permanent": true },
     { "source": "/user/adopsi/:path*", "destination": "/", "permanent": true },
     { "source": "/user/rental/:path*", "destination": "/", "permanent": true },
     { "source": "/user/jasa/:path*", "destination": "/", "permanent": true },

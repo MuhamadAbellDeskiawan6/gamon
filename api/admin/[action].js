@@ -1164,7 +1164,7 @@ async function handleNotifyMarketplaceChatReply(req, res) {
         const params = new URLSearchParams();
         if (thread.productId) params.set('productId', String(thread.productId));
         else if (thread.orderId) params.set('orderId', String(thread.orderId));
-        const link = `${siteUrl}/user/marketplace/chat.html${params.toString() ? `?${params}` : ''}`;
+        const link = `${siteUrl}/marketplace/chat.html${params.toString() ? `?${params}` : ''}`;
         const label = thread.productName
             ? `Produk: ${thread.productName}`
             : thread.orderId ? `Pesanan: ${thread.orderId}` : 'Pertanyaan umum';

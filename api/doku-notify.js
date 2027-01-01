@@ -144,7 +144,7 @@ export default async function handler(req, res) {
             return res.redirect(302, `/user/jasa/pesanan.html?orderId=${encodeURIComponent(orderId)}`);
         }
         if (orderId.startsWith('MM-')) {
-    return res.redirect(302, `/user/marketplace/pesanan.html?orderId=${encodeURIComponent(orderId)}`);
+    return res.redirect(302, `/marketplace/pesanan.html?orderId=${encodeURIComponent(orderId)}`);
 }
         if (orderId.startsWith('LDR-')) {
             try {

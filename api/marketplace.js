@@ -318,7 +318,7 @@ async function createDokuPayment(order, config) {
     ? []
     : rawMethods.split(',').map((value) => value.trim()).filter(Boolean);
 
-  const returnUrl = `${config.returnBaseUrl}/user/marketplace/pesanan.html?orderId=${encodeURIComponent(order.orderId)}`;
+  const returnUrl = `${config.returnBaseUrl}/marketplace/pesanan.html?orderId=${encodeURIComponent(order.orderId)}`;
 
   const payment = { payment_due_date: 60, return_url: returnUrl };
   if (paymentMethods.length) payment.payment_method_types = paymentMethods;
@@ -1423,7 +1423,7 @@ function authLoginPath(app) {
   if (a === 'jasa') return '/user/jasa/masuk.html';
   if (a === 'splitbill') return '/user/splitbill/login.html';
   if (a === 'rental') return '/user/rental/masuk.html';
-  return '/user/marketplace/login.html';
+  return '/marketplace/login.html';
 }
 
 function createVerifyToken(uid, email, app = 'marketplace') {

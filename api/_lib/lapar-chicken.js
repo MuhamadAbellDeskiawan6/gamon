@@ -105,7 +105,7 @@ async function saveProduct(db, b, adminEmail) {
 async function createPayment(order, config, deps, profile) {
   const requestId = crypto.randomUUID();
   const timestamp = new Date().toISOString().split('.')[0] + 'Z';
-  const returnUrl = `${LC_SITE_URL}/user/marketplace/lapar-chicken.html?orderId=${encodeURIComponent(order.orderId)}`;
+  const returnUrl = `${LC_SITE_URL}/marketplace/lapar-chicken.html?orderId=${encodeURIComponent(order.orderId)}`;
   const raw = String(process.env.DOKU_PAYMENT_METHODS || 'QRIS').trim();
   const methods = raw.toUpperCase() === 'ALL' ? [] : raw.split(',').map((s) => s.trim()).filter(Boolean);
   const payment = { payment_due_date: 60, return_url: returnUrl };

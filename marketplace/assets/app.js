@@ -1152,7 +1152,7 @@ function formatProductPrice(product) {
 }
 
 function getCurrentPageIsUserArea() {
-  return window.location.pathname.includes('/user/marketplace/');
+  return window.location.pathname.includes('/marketplace/');
 }
 
 function getProductDetailUrl(productId) {
@@ -1223,10 +1223,10 @@ function getPostAuthDestination() {
     if (raw) localStorage.removeItem('gamon_return_to');
     return context.destination;
   }
-  const marketplaceReturnTo = /^\.\.\/jasa\/[A-Za-z0-9_-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(raw) ? raw : '';
+  const marketplaceReturnTo = raw.match(/^\.\.\/(?:jasa|user\/jasa)\/([A-Za-z0-9_-]+\.html(?:\?[A-Za-z0-9_=&%.-]*)?)$/);
   if (marketplaceReturnTo) {
     localStorage.removeItem('gamon_return_to');
-    return marketplaceReturnTo;
+    return `../user/jasa/${marketplaceReturnTo[1]}`;
   }
   if (raw) localStorage.removeItem('gamon_return_to');
   return 'dashboard.html';
@@ -1913,7 +1913,7 @@ function ensureGamonSpaceNavLink() {
 
   const link = document.createElement('a');
   link.className = 'btn btn-secondary';
-  link.href = '../../index.html';
+  link.href = '../index.html';
   link.textContent = 'Gamon Space';
   link.setAttribute('data-gamon-home-link', '');
   actions.prepend(link);
@@ -5344,7 +5344,7 @@ function bindBrandScrollToTop() {
   brandLinks.forEach((link) => {
     link.addEventListener('click', (event) => {
       const currentPath = window.location.pathname;
-      const isMarketplaceHome = currentPath.endsWith('/user/marketplace/index.html') || currentPath.endsWith('/user/marketplace/') || currentPath.endsWith('/user/marketplace');
+      const isMarketplaceHome = currentPath.endsWith('/marketplace/index.html') || currentPath.endsWith('/marketplace/') || currentPath.endsWith('/marketplace');
 
       if (isMarketplaceHome) {
         event.preventDefault();
@@ -5770,8 +5770,7 @@ async function handleLogout() {
     console.error('Logout gagal:', error);
   } finally {
     clearCurrentUser();
-    const target = window.location.pathname.includes('/user/') ? '../../index.html' : 'index.html';
-    window.location.href = target;
+    window.location.href = '/index.html';
   }
 }
 
@@ -7431,7 +7430,7 @@ async function initJasaPage(page) {
 }
 // === JASA END ===
  // === RENTAL START ===
-// TEMPEL blok ini di user/marketplace/assets/app.js, tepat SETELAH baris "// === JASA END ==="
+// TEMPEL blok ini di marketplace/assets/app.js, tepat SETELAH baris "// === JASA END ==="
 // (dan sebelum komentar "PRODUCT TOUR"). Memakai ulang: jasaRequest, jasaWaitForUser, jasaLoadAccount,
 // callMarketplaceApi, loadPointsInfo, renderChatMessages, syncCurrentUserFromFirebase, dll.
 

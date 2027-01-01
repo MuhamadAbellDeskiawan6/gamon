@@ -236,7 +236,7 @@
         const meta = productMeta.get(String(thread.productId));
         const image = meta?.image ? `<img src="${escapeHtml(meta.image)}" alt="" />` : '';
         productContext.classList.remove('hidden');
-        productContext.innerHTML = `<div class="flex items-center gap-3">${image}<div class="min-w-0"><p class="text-[11px] font-semibold uppercase text-slate-500">Produk yang ditanyakan</p><a class="font-semibold text-pink-700 hover:underline" target="_blank" rel="noopener" href="/user/marketplace/product.html?id=${encodeURIComponent(String(thread.productId))}">${escapeHtml(thread.productName || meta?.name || 'Lihat produk')}</a></div></div>`;
+        productContext.innerHTML = `<div class="flex items-center gap-3">${image}<div class="min-w-0"><p class="text-[11px] font-semibold uppercase text-slate-500">Produk yang ditanyakan</p><a class="font-semibold text-pink-700 hover:underline" target="_blank" rel="noopener" href="/marketplace/product.html?id=${encodeURIComponent(String(thread.productId))}">${escapeHtml(thread.productName || meta?.name || 'Lihat produk')}</a></div></div>`;
       } else if (thread.orderId) {
         productContext.classList.remove('hidden');
         productContext.innerHTML = `<p class="text-[11px] font-semibold uppercase text-slate-500">Terkait pesanan</p><a class="font-semibold text-pink-700 hover:underline" href="/admin/marketplace-orders.html?buyerId=${encodeURIComponent(buyerIdOf(thread))}">${escapeHtml(thread.orderId)}</a>`;
