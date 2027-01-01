@@ -1,0 +1,902 @@
+:root {
+  --bg: #F7EEE5;
+  --soft: #DDAEAD;
+  --card: #fdf8f3;
+  --line: #DDAEAD;
+  --ink: #4a2531;
+  --mute: #713B4B;
+  --accent: #8f4a5c;
+  --fill: #713B4B;
+  --on-fill: #F7EEE5;
+  --on-ink: #F7EEE5;
+  --glass: rgba(247, 238, 229, .95);
+  --hover: #f1dcd8;
+  --ok: #2f6b45;
+  --no: #a3213a;
+  --sky: var(--bg);
+  --coral: var(--accent);
+  --sun: var(--soft);
+  --white: var(--card);
+  --f-d: "Raleway", system-ui, sans-serif;
+  --f-b: "Raleway", system-ui, sans-serif;
+  --panel: var(--card);
+  --panel-soft: var(--soft);
+  --soft-pink: var(--soft);
+  --soft-purple: var(--soft);
+  --soft-blue: var(--soft);
+  --primary: var(--fill);
+  --primary-strong: var(--ink);
+  --secondary: var(--accent);
+  --secondary-strong: var(--accent);
+  --text: var(--ink);
+  --muted: var(--mute);
+  --success: var(--ok);
+  --warning: #8a5a12;
+  --shadow: none;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #713B4B;
+  --soft: #5a2e3c;
+  --card: #633342;
+  --line: #A65F70;
+  --ink: #F7EEE5;
+  --mute: #ecd3d0;
+  --accent: #DDAEAD;
+  --fill: #DDAEAD;
+  --on-fill: #3d1f29;
+  --on-ink: #3d1f29;
+  --glass: rgba(99, 51, 66, .96);
+  --hover: #5a2e3c;
+  --ok: #b9e4c4;
+  --no: #ffc2c9;
+  --warning: #f0d08a;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(60px + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: 100px;
+}
+
+body[data-page] {
+  min-width: 0;
+  margin: 0;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.6 "Raleway", system-ui, sans-serif;
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body[data-page] button,
+body[data-page] input,
+body[data-page] select,
+body[data-page] textarea {
+  color: inherit;
+  font: inherit;
+}
+
+body[data-page] button { cursor: pointer; touch-action: manipulation; }
+body[data-page] button:disabled { cursor: not-allowed; opacity: .55; }
+body[data-page] a { color: inherit; text-decoration: none; }
+body[data-page] :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+body[data-page] [hidden] { display: none !important; }
+body[data-page] img, body[data-page] svg { max-width: 100%; }
+
+body[data-page] h1,
+body[data-page] h2,
+body[data-page] h3,
+body[data-page] h4 {
+  color: var(--ink);
+  font-family: "Raleway", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.15;
+}
+
+body[data-page] p { color: inherit; }
+body[data-page] .material-symbols-outlined { font-family: "Material Symbols Outlined"; }
+
+body[data-page] .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding-top: env(safe-area-inset-top, 0px);
+  border-bottom: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+}
+
+body[data-page] .topbar .nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(1120px, calc(100% - 32px));
+  height: 60px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 0;
+}
+
+body[data-page] .brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ink);
+  font: 800 1rem/1.2 "Raleway", system-ui, sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+body[data-page] .brand-mark {
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: none;
+}
+
+body[data-page] .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+body[data-page] .nav-links { display: flex; align-items: center; gap: clamp(10px, 1.6vw, 22px); color: var(--mute); font-size: .88rem; font-weight: 700; }
+body[data-page] .nav-links a { text-decoration: none; text-underline-offset: 4px; }
+body[data-page] .nav-links a:hover { color: var(--accent); text-decoration: underline; }
+body[data-page] .header-actions-wrap { display: flex; align-items: center; gap: 8px; position: relative; }
+body[data-page] .nav-actions { display: flex; align-items: center; gap: 8px; }
+
+body[data-page] .btn,
+body[data-page] .mm-btn,
+body[data-page] .topbar .btn,
+body[data-page] .mobile-menu-actions .btn,
+body[data-page] .uid-btn,
+body[data-page] .tour-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid var(--fill);
+  border-radius: 999px;
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--on-fill);
+  font: 700 .92rem/1.3 "Raleway", system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color .15s, border-color .15s, color .15s, opacity .15s;
+}
+
+body[data-page] .btn:hover:not(:disabled),
+body[data-page] .mm-btn:hover:not(:disabled),
+body[data-page] .uid-btn:hover:not(:disabled),
+body[data-page] .tour-btn:hover:not(:disabled) {
+  transform: none;
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--on-fill);
+  filter: none;
+}
+
+body[data-page] .btn-secondary,
+body[data-page] .btn.alt,
+body[data-page] .mm-btn.alt,
+body[data-page] .uid-btn:not(.primary):not(.danger),
+body[data-page] .tour-btn:not(.primary),
+body[data-page] .topbar .btn-secondary,
+body[data-page] .mobile-menu-actions .btn-secondary {
+  border-color: var(--line);
+  background: var(--soft);
+  color: var(--ink);
+}
+
+body[data-page] .btn-secondary:hover:not(:disabled),
+body[data-page] .btn.alt:hover:not(:disabled),
+body[data-page] .tour-btn:not(.primary):hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--hover);
+  color: var(--ink);
+}
+
+body[data-page] .theme {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+body[data-page] .theme svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+body[data-page] .theme .sun,
+:root[data-theme="dark"] body[data-page] .theme .moon { display: none; }
+:root[data-theme="dark"] body[data-page] .theme .sun { display: block; }
+body[data-page] .mm-home-link { white-space: nowrap; }
+
+body[data-page] .mobile-menu-toggle {
+  display: none;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: none;
+}
+
+body[data-page] .mobile-menu-toggle span { display: block; height: 2px; border-radius: 2px; background: var(--ink); }
+body[data-page] .mobile-menu-panel { border: 1px solid var(--line); border-radius: 18px; background: var(--card); box-shadow: 0 14px 34px rgba(61, 31, 41, .14); }
+body[data-page] .mobile-nav-links a { border-radius: 12px; }
+body[data-page] .mobile-nav-links a:hover { background: var(--soft); }
+body[data-page] [data-cart-count] {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-fill);
+  font: 700 .7rem/1 "Raleway", system-ui, sans-serif;
+}
+
+body[data-page] .mm-wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+body[data-page] .mm-hero { padding: 12px 12px 0; }
+body[data-page] .mm-hero .kinetic-hero-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  width: min(1120px, 100%);
+  min-height: clamp(420px, 66vh, 620px) !important;
+  margin: 0 auto;
+  padding: clamp(42px, 7vw, 76px) 24px !important;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 28px !important;
+  background:
+    radial-gradient(42% 55% at 0% 0%, rgba(221, 174, 173, .34), transparent 74%),
+    radial-gradient(38% 50% at 100% 100%, rgba(221, 174, 173, .24), transparent 70%),
+    linear-gradient(135deg, #713B4B, #8f4a5c) !important;
+  color: #fff8f2;
+  text-align: center !important;
+  text-shadow: none;
+  background-clip: padding-box !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+:root[data-theme="dark"] body[data-page] .mm-hero .kinetic-hero-shell {
+  background:
+    radial-gradient(45% 55% at 0% 0%, rgba(221, 174, 173, .42), transparent 72%),
+    radial-gradient(42% 50% at 100% 100%, rgba(221, 174, 173, .3), transparent 70%),
+  linear-gradient(135deg, #f7eee5, #DDAEAD) !important;
+  color: #4a2531;
+}
+
+body[data-page] .mm-hero .kinetic-grid-canvas,
+body[data-page] .mm-sticker { display: none !important; }
+body[data-page] .mm-hero .kinetic-hero-content { width: min(820px, 100%); max-width: none !important; margin: 0 auto !important; padding: 0 !important; text-align: center !important; }
+body[data-page] .mm-eyebrow { display: inline-flex; align-items: center; min-height: 32px; margin: 0 0 18px; padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--ink); font: 700 .82rem/1.2 "Raleway", system-ui, sans-serif; box-shadow: none; }
+body[data-page] .mm-hero h1 { max-width: none; color: #fff8f2 !important; font-size: clamp(2.5rem, 8vw, 5rem); line-height: 1.04; letter-spacing: -.045em; }
+:root[data-theme="dark"] body[data-page] .mm-hero h1 { color: #4a2531 !important; }
+body[data-page] .mm-hero h1 .hl { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; transform: none; }
+body[data-page] .mm-hero .mm-tagline { margin: 18px 0 0; color: inherit !important; font: 700 clamp(1.05rem, 2.5vw, 1.35rem)/1.4 "Raleway", system-ui, sans-serif; letter-spacing: 0; text-align: center; }
+body[data-page] .mm-hero .mm-lead { max-width: 58ch !important; margin: 14px auto 0 !important; color: inherit !important; font-size: 1rem; line-height: 1.7; text-align: center !important; }
+body[data-page] .mm-cta { justify-content: center; gap: 10px; margin-top: 26px; }
+body[data-page] .mm-hero .mm-btn { min-height: 48px; padding: 10px 22px; border: 1px solid #fff8f2; border-radius: 999px; background: #fff8f2; color: #4a2531; box-shadow: none; font-weight: 700; }
+:root[data-theme="dark"] body[data-page] .mm-hero .mm-btn { border-color: #713B4B; background: #713B4B; color: #F7EEE5; }
+body[data-page] .mm-hero .mm-btn:hover { transform: none; filter: brightness(.96); box-shadow: none; }
+body[data-page] .mm-hero .mm-btn.sun { border-color: rgba(255, 248, 242, .58); background: rgba(255, 248, 242, .12); color: #fff8f2; backdrop-filter: blur(8px); }
+:root[data-theme="dark"] body[data-page] .mm-hero .mm-btn.sun { border-color: #A65F70; background: #DDAEAD; color: #4a2531; }
+body[data-page] .mm-pills { justify-content: center; gap: 8px; margin-top: 24px; }
+body[data-page] .mm-pill { min-height: 36px; padding: 7px 12px; border: 1px solid rgba(255, 248, 242, .5); border-radius: 999px; background: rgba(255, 248, 242, .12); color: #fff8f2; font: 600 .8rem/1.3 "Raleway", system-ui, sans-serif; backdrop-filter: blur(8px); }
+:root[data-theme="dark"] body[data-page] .mm-pill { border-color: rgba(74, 37, 49, .25); background: rgba(74, 37, 49, .08); color: #4a2531; }
+
+body[data-page] .mm-band {
+  padding: clamp(48px, 7vw, 78px) 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body[data-page] .mm-band.white { background: var(--card); }
+body[data-page] .mm-band.sunny { background: var(--bg); }
+body[data-page] .mm-band.dark { background: var(--soft); color: var(--ink); }
+body[data-page] .mm-band.dark h2,
+body[data-page] .mm-band.dark h3 { color: var(--ink); }
+body[data-page] .mm-head { align-items: flex-end; gap: 16px 24px; margin-bottom: 24px; }
+body[data-page] .mm-head h2 { font-size: clamp(1.6rem, 4.6vw, 2.5rem); }
+body[data-page] .mm-head p { max-width: 48ch; color: var(--mute); font-size: .95rem; }
+body[data-page] .mm-band .mm-eyebrow { margin-bottom: 12px; border: 0; background: transparent; color: var(--accent); padding: 0; }
+body[data-page] .mm-band.dark .mm-eyebrow { color: var(--ink); }
+body[data-page] .filter-bar { gap: 12px; margin-bottom: 22px; }
+body[data-page] .filter-row { gap: 8px; margin-bottom: 0; }
+body[data-page] .filter-pill {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 .86rem/1.2 "Raleway", system-ui, sans-serif;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+
+body[data-page] .filter-pill:hover { border-color: var(--accent); background: var(--hover); }
+body[data-page] .filter-pill.active { border-color: var(--fill); background: var(--fill); color: var(--on-fill); }
+body[data-page] .filter-pill[data-filter="gratis"]:not(.active) { background: var(--card); }
+body[data-page] .sort-box { gap: 8px; color: var(--mute); font: 700 .88rem "Raleway", system-ui, sans-serif; }
+body[data-page] .sort-select,
+body[data-page] input,
+body[data-page] select,
+body[data-page] textarea {
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font: 500 .92rem/1.4 "Raleway", system-ui, sans-serif;
+  box-shadow: none;
+}
+
+body[data-page] textarea { min-height: 100px; resize: vertical; }
+body[data-page] input::placeholder,
+body[data-page] textarea::placeholder { color: var(--mute); opacity: .82; }
+body[data-page] .grid-products { min-width: 0; padding: 0; }
+body[data-page] .product-carousel { width: 100%; min-width: 0; }
+body[data-page] .product-carousel-track { display: block; transform: none !important; }
+body[data-page] .product-carousel-slide { display: none; }
+body[data-page] .product-carousel-slide.is-active { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+body[data-page] .product-carousel-controls { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; }
+body[data-page] .product-carousel-btn {
+  display: grid !important;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 50% !important;
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+  font: 700 1.25rem/1 "Raleway", system-ui, sans-serif !important;
+}
+
+body[data-page] .product-carousel-btn:hover { transform: none; border-color: var(--accent) !important; background: var(--hover) !important; }
+body[data-page] #explore .product-carousel-btn { width: 44px !important; height: 44px !important; min-height: 44px !important; border: 1px solid var(--line) !important; border-radius: 50% !important; background: var(--card) !important; color: var(--ink) !important; box-shadow: none !important; font: 700 1.25rem/1 "Raleway", system-ui, sans-serif !important; }
+body[data-page] #explore .product-carousel-btn:hover { border-color: var(--accent) !important; background: var(--hover) !important; }
+body[data-page] .product-carousel-dots { display: flex; align-items: center; gap: 4px; }
+body[data-page] .product-carousel-dot { display: grid; place-items: center; width: 40px; height: 44px; min-height: 44px; padding: 0 !important; border: 0 !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; }
+body[data-page] #explore .product-carousel-dot { width: 40px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; border: 0 !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; }
+body[data-page] .product-carousel-dot::before { width: 8px; height: 8px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); content: ""; }
+body[data-page] .product-carousel-dot.is-active::before { width: 20px; border-color: var(--fill); border-radius: 999px; background: var(--fill); }
+body[data-page] .product-carousel-empty { padding: 28px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--mute); text-align: center; }
+body[data-page] .mm-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: none;
+  transform: none;
+  transition: border-color .15s, background-color .15s;
+}
+
+body[data-page] .mm-card:hover { border-color: var(--accent); background: var(--card); box-shadow: none; transform: none; }
+body[data-page] .mm-card-media { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border: 0; border-bottom: 1px solid var(--line); background: var(--soft); }
+body[data-page] .mm-card-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+body[data-page] .mm-card-noimg { display: grid; width: 100%; height: 100%; place-items: center; color: var(--mute); }
+body[data-page] .mm-card-chip { top: 10px; left: 10px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: 700 .68rem/1.2 "Raleway", system-ui, sans-serif; }
+body[data-page] .mm-card-body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 8px; padding: 12px; }
+body[data-page] .mm-card-price { color: var(--ink); font: 800 1rem/1.3 "Raleway", system-ui, sans-serif; letter-spacing: 0; }
+body[data-page] .mm-card-price.is-free { align-self: flex-start; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--ink); font-size: .78rem; }
+body[data-page] .mm-card-title { display: -webkit-box; min-height: 2.5em; overflow: hidden; color: var(--ink); font: 700 .9rem/1.3 "Raleway", system-ui, sans-serif; letter-spacing: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+body[data-page] .mm-card-stock { align-self: flex-start; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--ink); font: 700 .7rem/1.3 "Raleway", system-ui, sans-serif; }
+body[data-page] .mm-card-stock.is-out { background: var(--hover); color: var(--mute); }
+body[data-page] .mm-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 4px; }
+body[data-page] .mm-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: 700 .78rem/1.2 "Raleway", system-ui, sans-serif;
+  white-space: normal;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+body[data-page] .mm-card-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--hover); box-shadow: none; transform: none; }
+body[data-page] .mm-card-btn.primary { border-color: var(--fill); background: var(--fill); color: var(--on-fill); }
+body[data-page] .mm-card-btn:disabled { opacity: .55; }
+body[data-page] .mm-loading-wrap { display: grid; gap: 14px; }
+body[data-page] .mm-loading-pill { min-height: 44px; width: fit-content; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--ink); font: 700 .88rem "Raleway", system-ui, sans-serif; box-shadow: none; }
+body[data-page] .mm-loading-pill::before { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--fill); animation: marketplace-spin .8s linear infinite; }
+body[data-page] .sk { border-radius: 8px; background: linear-gradient(90deg, var(--soft) 20%, var(--card) 50%, var(--soft) 80%); background-size: 200% 100%; animation: marketplace-shimmer 1.4s linear infinite; }
+body[data-page] .mm-card-skel .sk-media { border: 0; }
+@keyframes marketplace-spin { to { transform: rotate(360deg); } }
+@keyframes marketplace-shimmer { to { background-position: -200% 0; } }
+
+body[data-page] .mm-area { gap: 16px; }
+body[data-page] .mm-area-card,
+body[data-page] .mm-sell-box,
+body[data-page] .mm-value,
+body[data-page] .mm-sell-step,
+body[data-page] .mm-review,
+body[data-page] .review-empty-state {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: none;
+  transform: none;
+}
+
+body[data-page] .mm-area-card { padding: 22px; }
+body[data-page] .mm-area-card h3 { gap: 10px; font-size: 1.12rem; }
+body[data-page] .mm-area-card h3 .material-symbols-outlined,
+body[data-page] .mm-sell-list .material-symbols-outlined,
+body[data-page] .mm-sell-step::before,
+body[data-page] .mm-value .big,
+body[data-page] .mm-review-thumb,
+body[data-page] .mm-review-avatar,
+body[data-page] .review-empty-content .material-symbols-outlined {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+body[data-page] .mm-area-card:nth-child(2) h3 .material-symbols-outlined,
+body[data-page] .mm-sell-step:nth-child(n)::before,
+body[data-page] .mm-value:nth-child(n) .big { background: var(--soft); }
+body[data-page] .mm-area-card p,
+body[data-page] .mm-area-card li,
+body[data-page] .mm-sell-step p,
+body[data-page] .mm-sell-box p,
+body[data-page] .mm-sell-box li { color: var(--mute); }
+body[data-page] .mm-sell-step { padding: 20px; }
+body[data-page] .mm-sell-step:nth-child(n),
+body[data-page] .mm-value:nth-child(n) { transform: none; }
+body[data-page] .mm-sell-step::before { width: 40px; height: 40px; font-family: "Raleway", system-ui, sans-serif; }
+body[data-page] .mm-sell-foot { gap: 14px; }
+body[data-page] .mm-sell-box { padding: 18px; }
+body[data-page] .mm-sell-box a.mm-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+body[data-page] .mm-note { border: 1px solid var(--line); border-radius: 14px; background: var(--soft); color: var(--ink); }
+body[data-page] .mm-track { color: var(--ink); font: 800 1.08rem "Raleway", system-ui, sans-serif; }
+body[data-page] .mm-flow { gap: 18px; }
+body[data-page] .mm-flow::before { border-color: var(--line); }
+body[data-page] .mm-flow li { min-width: 0; }
+body[data-page] .mm-flow li::before { border: 1px solid var(--line); background: var(--fill); color: var(--on-fill); font: 800 1rem "Raleway", system-ui, sans-serif; }
+body[data-page] .mm-flow p { color: var(--mute); }
+body[data-page] .mm-warn { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: none; }
+body[data-page] .mm-warn strong { color: var(--ink); }
+body[data-page] .mm-values { gap: 14px; }
+body[data-page] .mm-value { padding: 22px; }
+body[data-page] .mm-value h3 { font-size: 1.12rem; }
+body[data-page] .mm-value p { color: var(--mute); }
+
+body[data-page] .review-empty-state { padding: 28px 20px; text-align: center; }
+body[data-page] .review-empty-content { gap: 12px; }
+body[data-page] .review-empty-content .material-symbols-outlined { width: 52px; height: 52px; font-size: 26px; }
+body[data-page] .review-empty-content p { max-width: 56ch; color: var(--mute); }
+body[data-page] .review-empty-content .mm-btn { min-height: 44px; padding: 9px 16px; box-shadow: none; }
+body[data-page] .mm-review-summary { gap: 8px; margin-bottom: 18px; padding: 8px 14px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); box-shadow: none; }
+body[data-page] .mm-review-summary strong { color: var(--ink); font: 800 1.2rem "Raleway", system-ui, sans-serif; }
+body[data-page] .mm-review-grid { gap: 14px; }
+body[data-page] .mm-review { gap: 10px; padding: 18px; }
+body[data-page] .mm-review-product a { color: var(--ink); font-weight: 700; }
+body[data-page] .mm-review-thumb { overflow: hidden; }
+body[data-page] .mm-review-stars { color: var(--accent); }
+body[data-page] .mm-review-text { color: var(--ink); overflow-wrap: anywhere; }
+body[data-page] .mm-review-text em,
+body[data-page] .mm-review-foot { color: var(--mute); }
+body[data-page] .mm-review-foot { gap: 8px; border-top: 1px solid var(--line); }
+body[data-page] .mm-review-foot strong { color: var(--ink); }
+body[data-page] .mm-review-avatar { overflow: hidden; }
+body[data-page] .mm-review-grid[data-review-list] { gap: 14px; padding: 4px 2px 14px; margin: 0; }
+body[data-page] .mm-review-grid[data-review-list] .mm-review { flex: 0 0 calc((100% - 28px) / 3); min-width: 0; scroll-snap-align: start; }
+body[data-page] .mm-rv-nav { gap: 8px; }
+body[data-page] .mm-rv-btn { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); box-shadow: none; }
+body[data-page] .mm-rv-btn:hover { transform: none; border-color: var(--accent); background: var(--hover); box-shadow: none; }
+
+body[data-page] footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font-size: .88rem;
+}
+
+body[data-page] .footer-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+body[data-page] .footer-brand { display: flex; min-width: 0; align-items: center; gap: 10px; }
+body[data-page] .footer-brand img { flex: none; width: 34px; height: 34px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); object-fit: contain; }
+body[data-page] footer a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+body[data-page] .marketplace-dock { display: none; }
+body[data-page] .scroll-nav { right: max(14px, env(safe-area-inset-right, 0px)); }
+body[data-page] .scroll-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgba(61, 31, 41, .12);
+}
+
+body[data-page] .scroll-btn.up { background: var(--soft); }
+body[data-page] .scroll-btn:hover { transform: none; border-color: var(--accent); box-shadow: 0 4px 14px rgba(61, 31, 41, .12); }
+body[data-page] .scroll-btn.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+body[data-page] .product-card,
+body[data-page] .compact-card,
+body[data-page] .commerce-panel,
+body[data-page] .commerce-cart-item,
+body[data-page] .panel,
+body[data-page] .stat-card,
+body[data-page] .listing-card,
+body[data-page] .auth-card,
+body[data-page] .sidebar,
+body[data-page] .search-box,
+body[data-page] .commerce-empty,
+body[data-page] .empty-state {
+  border-color: var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+body[data-page] .commerce-error,
+body[data-page] .error-state,
+body[data-page] .empty-state { color: var(--mute); }
+body[data-page] .commerce-stock,
+body[data-page] .commerce-status,
+body[data-page] .commerce-payment-hint,
+body[data-page] .condition { border-radius: 999px; }
+body[data-page] .commerce-quantity,
+body[data-page] .commerce-remove,
+body[data-page] .commerce-payment-option { border-color: var(--line); border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: none; }
+body[data-page] .commerce-payment-option.is-selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
+body[data-page] .user-pagination { color: var(--mute); }
+body[data-page] .user-pagination button { min-height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: 700 .86rem "Raleway", system-ui, sans-serif; }
+body[data-page] .user-pagination button:hover:not(:disabled) { border-color: var(--accent); background: var(--hover); }
+
+body[data-page] .modal-backdrop {
+  background: rgba(61, 31, 41, .56);
+  backdrop-filter: blur(4px);
+}
+
+body[data-page] .modal-card {
+  width: min(420px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(36, 18, 24, .2);
+}
+
+body[data-page] .modal-card h3,
+body[data-page] .modal-card p { color: var(--ink); }
+body[data-page] .modal-card[data-tone="success"] h3 { color: var(--ok); }
+body[data-page] .modal-card[data-tone="error"] h3 { color: var(--no); }
+body[data-page] .modal-card[data-tone="info"] h3 { color: var(--accent); }
+body[data-page] .modal-card[data-tone="warning"] h3 { color: var(--warning); }
+body[data-page] .modal-icon { border: 1px solid var(--line); border-radius: 50%; background: var(--soft); color: var(--ink); }
+body[data-page] .modal-actions .btn,
+body[data-page] .modal-actions-split .btn { min-height: 44px; }
+body[data-page] .btn-danger { border-color: var(--no); background: var(--no); color: #fff; }
+
+body[data-page] .toast-stack { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+body[data-page] .toast {
+  max-width: min(92vw, 520px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 8px 24px rgba(36, 18, 24, .18);
+}
+
+body[data-page] .toast.success,
+body[data-page] .toast.ok { background: var(--ok); color: #fff; }
+body[data-page] .toast.error,
+body[data-page] .toast.err { background: var(--no); color: #fff; }
+body[data-page] .toast.info { background: var(--fill); color: var(--on-fill); }
+
+body[data-page] .uid-overlay {
+  background: rgba(61, 31, 41, .56);
+  backdrop-filter: blur(4px);
+}
+
+body[data-page] .uid-dialog {
+  width: min(440px, 100%);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(36, 18, 24, .2);
+}
+
+body[data-page] .uid-icon { border: 1px solid var(--line); border-radius: 50%; background: var(--soft); color: var(--ink); }
+body[data-page] .uid-dialog[data-tone="danger"] .uid-icon,
+body[data-page] .uid-dialog[data-tone="error"] .uid-icon { background: color-mix(in srgb, var(--no) 14%, var(--card)); }
+body[data-page] .uid-dialog[data-tone="success"] .uid-icon { background: color-mix(in srgb, var(--ok) 16%, var(--card)); }
+body[data-page] .uid-dialog[data-tone="warning"] .uid-icon { background: var(--soft); }
+body[data-page] .uid-title { color: var(--ink); font: 800 1.2rem/1.25 "Raleway", system-ui, sans-serif; }
+body[data-page] .uid-msg,
+body[data-page] .uid-field small { color: var(--mute); }
+body[data-page] .uid-field { color: var(--ink); }
+body[data-page] .uid-field input,
+body[data-page] .uid-field textarea { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); }
+body[data-page] .uid-error { color: var(--no); }
+body[data-page] .uid-btn { min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); box-shadow: none; font: 700 .9rem "Raleway", system-ui, sans-serif; }
+body[data-page] .uid-btn.primary { border-color: var(--fill); background: var(--fill); color: var(--on-fill); }
+body[data-page] .uid-btn.danger { border-color: var(--no); background: var(--no); color: #fff; }
+body[data-page] .uid-btn:hover { transform: none; box-shadow: none; }
+
+body[data-page] .tour-root { font-family: "Raleway", system-ui, sans-serif; }
+body[data-page] .tour-shield,
+body[data-page] .tour-root.is-center .tour-shield { background: rgba(61, 31, 41, .62); }
+body[data-page] .tour-spot { border: 2px solid var(--accent); border-radius: 14px; }
+body[data-page] .tour-tip {
+  width: min(380px, calc(100vw - 24px));
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 16px 42px rgba(36, 18, 24, .2);
+}
+
+body[data-page] .tour-tip h3 { color: var(--ink); font: 800 1.1rem/1.3 "Raleway", system-ui, sans-serif; }
+body[data-page] .tour-tip p { color: var(--mute); }
+body[data-page] .tour-count { padding: 4px 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font: 700 .75rem "Raleway", system-ui, sans-serif; }
+body[data-page] .tour-btn { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); box-shadow: none; font: 700 .84rem "Raleway", system-ui, sans-serif; }
+body[data-page] .tour-btn.primary { border-color: var(--fill); background: var(--fill); color: var(--on-fill); }
+body[data-page] .tour-help {
+  left: max(14px, env(safe-area-inset-left, 0px));
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgba(61, 31, 41, .12);
+}
+
+body[data-page] .tour-help:hover { transform: none; box-shadow: 0 4px 14px rgba(61, 31, 41, .12); }
+body[data-page] .tour-help .material-symbols-outlined { font-size: 22px; }
+
+body[data-page] #mm-shop-closed,
+body[data-page] #mm-loot-banner { font-family: "Raleway", system-ui, sans-serif !important; }
+body[data-page] #mm-shop-closed .mm-sc-door,
+body[data-page] #mm-shop-closed .mm-sc-slat { background: var(--soft) !important; box-shadow: none !important; }
+body[data-page] #mm-shop-closed .mm-sc-door::before { height: 8px; border: 0; background: var(--accent); }
+body[data-page] #mm-shop-closed .mm-sc-bar { border-top: 1px solid var(--line); background: var(--card); box-shadow: none; }
+body[data-page] #mm-shop-closed .mm-sc-bar::after,
+body[data-page] #mm-shop-closed .mm-sc-handle { border: 1px solid var(--line); background: var(--fill); box-shadow: none; }
+body[data-page] #mm-shop-closed .mm-sc-sign {
+  padding: 22px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 16px 42px rgba(36, 18, 24, .2);
+}
+
+body[data-page] #mm-shop-closed .mm-sc-sign::before,
+body[data-page] #mm-shop-closed .mm-sc-sign::after { width: 1px; background: var(--line); }
+body[data-page] #mm-shop-closed .mm-sc-brand,
+body[data-page] #mm-shop-closed .mm-sc-open,
+body[data-page] #mm-shop-closed .mm-sc-hours,
+body[data-page] #mm-shop-closed .mm-sc-tag,
+body[data-page] #mm-shop-closed .mm-sc-loot-note { color: var(--mute); font-family: "Raleway", system-ui, sans-serif; }
+body[data-page] #mm-shop-closed h2 { color: var(--ink); }
+body[data-page] #mm-shop-closed h2 span {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: none;
+  transform: none;
+}
+
+body[data-page] #mm-shop-closed .mm-sc-count,
+body[data-page] #mm-loot-banner .mm-lb-time b {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+body[data-page] #mm-shop-closed .mm-sc-loot-wrap { border-top: 1px solid var(--line); }
+body[data-page] #mm-shop-closed .mm-sc-loot {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--fill);
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--on-fill);
+  box-shadow: none;
+  font-family: "Raleway", system-ui, sans-serif;
+}
+
+body[data-page] #mm-shop-closed .mm-sc-loot:hover:not(:disabled),
+body[data-page] #mm-shop-closed .mm-sc-loot:active:not(:disabled) { transform: none; box-shadow: none; }
+body[data-page] #mm-shop-closed .mm-sc-loot:disabled { border-color: var(--line); background: var(--soft); color: var(--mute); box-shadow: none; }
+body[data-page] #mm-shop-closed .mm-sc-loot:focus-visible { outline-color: var(--accent); }
+body[data-page] #mm-shop-closed .mm-sc-cracks path { stroke: var(--accent); }
+body[data-page] #mm-loot-banner { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 8px 24px rgba(36, 18, 24, .18); }
+body[data-page] #mm-loot-banner .mm-lb-text span { color: var(--mute); }
+
+@media (min-width: 901px) {
+  body[data-page] .mobile-menu-panel { display: none !important; }
+  body[data-page] .nav-actions [data-gamon-home-link] { display: none; }
+}
+
+@media (min-width: 641px) and (max-width: 900px) {
+  body[data-page] .nav-links,
+  body[data-page] .nav-actions { display: none; }
+  body[data-page] .mobile-menu-toggle { display: flex; }
+  body[data-page] .product-carousel-slide.is-active { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body[data-page] .mm-review-grid[data-review-list] .mm-review { flex-basis: calc((100% - 14px) / 2); }
+}
+
+@media (max-width: 640px) {
+  body[data-page] { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page] .topbar .nav { width: calc(100% - 24px); gap: 6px; }
+  body[data-page] .brand { max-width: calc(100% - 210px); overflow: hidden; text-overflow: ellipsis; }
+  body[data-page] .brand-mark { flex: none; width: 36px; height: 36px; }
+  body[data-page] .nav-links,
+  body[data-page] .nav-actions { display: none; }
+  body[data-page] .header-actions-wrap { gap: 5px; }
+  body[data-page] .topbar .mm-home-link { min-height: 44px; padding: 7px 9px; font-size: .72rem; }
+  body[data-page] .mobile-menu-actions > a:first-child { display: none; }
+  body[data-page] .mobile-menu-toggle { display: flex; width: 42px; height: 42px; padding: 0 9px; }
+  body[data-page] .mm-hero { padding: 8px 8px 0; }
+  body[data-page] .mm-hero .kinetic-hero-shell { min-height: min(560px, 70svh); padding: 42px 18px; border-radius: 22px; }
+  body[data-page] .mm-hero h1 { font-size: clamp(2rem, 9vw, 3.5rem); }
+  body[data-page] .mm-hero .mm-lead { font-size: .94rem; }
+  body[data-page] .mm-pills { gap: 6px; }
+  body[data-page] .mm-pill { font-size: .72rem; }
+  body[data-page] .mm-band { padding: 48px 0; }
+  body[data-page] .mm-grid,
+  body[data-page] .product-carousel-slide.is-active { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  body[data-page] .mm-card-body { gap: 7px; padding: 10px; }
+  body[data-page] .mm-card-actions { grid-template-columns: 1fr; gap: 6px; }
+  body[data-page] .mm-card-btn { width: 100%; }
+  body[data-page] .mm-review-grid[data-review-list] .mm-review { flex-basis: 88%; }
+  body[data-page] .mm-area,
+  body[data-page] .mm-sell,
+  body[data-page] .mm-sell-foot,
+  body[data-page] .mm-values { grid-template-columns: minmax(0, 1fr); }
+  body[data-page] .mm-sell { gap: 24px; }
+  body[data-page] .mm-sell-steps { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  body[data-page] .mm-sell-step:nth-child(n),
+  body[data-page] .mm-value:nth-child(n) { transform: none; }
+  body[data-page] .mm-flow { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  body[data-page] .mm-flow::before { top: 0; bottom: 0; left: 22px; right: auto; border: 0; border-left: 1px solid var(--line); }
+  body[data-page] .mm-flow li { padding: 0 0 0 62px; }
+  body[data-page] .mm-flow li::before { position: absolute; top: 0; left: 0; margin: 0; }
+  body[data-page] .marketplace-dock {
+    position: fixed;
+    z-index: 45;
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: max(8px, env(safe-area-inset-left, 0px));
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    width: auto;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 8px 26px rgba(36, 18, 24, .16);
+  }
+
+  body[data-page] .marketplace-dock a {
+    display: flex;
+    min-width: 0;
+    min-height: 54px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 3px 2px;
+    border-radius: 16px;
+    color: var(--mute);
+    font-size: .68rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  body[data-page] .marketplace-dock a:hover { background: var(--soft); color: var(--ink); }
+  body[data-page] .marketplace-dock svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  body[data-page] .marketplace-dock [data-cart-count] { min-width: 17px; height: 17px; margin-left: 2px; padding: 0 4px; font-size: .62rem; vertical-align: middle; }
+  body[data-page] .scroll-nav { right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  body[data-page] .tour-help { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page] .toast-stack { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page] .tour-tip.is-dock { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page] .compose { margin-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page] footer { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 380px) {
+  body[data-page] .topbar .nav { width: calc(100% - 16px); }
+  body[data-page] .brand { max-width: 36px; }
+  body[data-page] .brand > span:not(.brand-mark) { display: none; }
+  body[data-page] .topbar .mm-home-link { padding: 7px 8px; font-size: .7rem; }
+  body[data-page] .theme { width: 40px; height: 40px; }
+  body[data-page] .mobile-menu-toggle { width: 40px; height: 40px; }
+  body[data-page] .mm-hero .kinetic-hero-shell { min-height: 0; padding: 38px 14px; border-radius: 18px; }
+  body[data-page] .mm-hero h1 { font-size: clamp(1.8rem, 9vw, 2.6rem); }
+  body[data-page] .mm-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  body[data-page] .mm-pill { justify-content: center; min-width: 0; padding: 7px 6px; text-align: center; }
+  body[data-page] .mm-wrap { width: calc(100% - 24px); }
+  body[data-page] .mm-head { align-items: flex-start; flex-direction: column; }
+  body[data-page] .filter-bar { align-items: stretch; }
+  body[data-page] .filter-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  body[data-page] .filter-pill { min-width: 0; padding: 8px 10px; }
+  body[data-page] .sort-box { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; }
+  body[data-page] .mm-card-actions { grid-template-columns: minmax(0, 1fr); }
+  body[data-page] .mm-card-title { font-size: .84rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  body[data-page] *,
+  body[data-page] *::before,
+  body[data-page] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
