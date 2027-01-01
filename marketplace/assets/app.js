@@ -4413,7 +4413,7 @@ async function renderOrdersForBuyer() {
       const confirmMessage = button.dataset.cancelMethod === 'COD'
         ? 'Batalkan pesanan COD ini? Stok akan dikembalikan.'
         : 'Batalkan pesanan ini dan lepaskan stok yang dicadangkan?';
-      if (!window.confirm(confirmMessage)) return;
+      if (!(await uiConfirm({ message: confirmMessage }))) return;
       button.disabled = true;
       try {
         await callMarketplaceApi('cancel-order', { orderId: button.dataset.cancelOrder });
@@ -10011,7 +10011,7 @@ function initProductTour() {
     help.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">help</span>';
     help.addEventListener('click', () => startProductTour(page));
     const menu = document.querySelector('[data-mobile-menu-panel], [data-marketplace-nav-panel], .sidebar');
-    const shouldUseMenu = page === 'home' ? window.innerWidth <= 1320 : window.innerWidth <= 640;
+    const shouldUseMenu = page === 'home' ? window.innerWidth <= 1180 : window.innerWidth <= 640;
     if (shouldUseMenu && menu) menu.appendChild(help);
     else document.body.appendChild(help);
   }
