@@ -1,0 +1,180 @@
+/* marketplace/assets/home.css
+   Perapian beranda Marketplace. Muat PALING AKHIR, setelah marketplace.css. */
+
+body[data-page="home"] {
+  --page: 960px;
+  --narrow: 720px;
+  --gap: 14px;
+  --radius: 16px;
+}
+
+/* ---------- Lebar seragam ---------- */
+body[data-page="home"] .mm-wrap,
+body[data-page="home"] .topbar .nav { width: min(var(--page), calc(100% - 28px)); }
+
+/* ---------- Header ringkas, sama di semua layar ---------- */
+body[data-page="home"] .topbar .nav-links { display: none !important; }
+body[data-page="home"] .topbar .mobile-menu-toggle { display: flex; }
+body[data-page="home"] .header-actions-wrap { margin-left: auto; }
+body[data-page="home"] .mobile-menu-panel:not(.is-open) { display: none; }
+body[data-page="home"] .mobile-menu-panel.is-open { display: block; }
+body[data-page="home"].marketplace-signed-in .mobile-nav-links { display: grid; }
+@media (min-width: 901px) {
+  body[data-page="home"] .topbar .nav-actions { display: none; }
+}
+
+/* ---------- Hero: judul di tengah tanpa kotak ---------- */
+body[data-page="home"] .mm-hero { padding: 0; }
+body[data-page="home"] .mm-hero .kinetic-hero-shell {
+  min-height: 0 !important;
+  padding: 44px 16px 36px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-page="home"] .mm-hero h1 { font-size: clamp(2rem, 7vw, 3.25rem); }
+
+/* ---------- Section: satu latar, jarak sama, tidak menempel ---------- */
+body[data-page="home"] .mm-band,
+body[data-page="home"] .mm-band.white,
+body[data-page="home"] .mm-band.sunny,
+body[data-page="home"] .mm-band.dark {
+  padding: 28px 0;
+  border: 0;
+  background: var(--bg);
+}
+body[data-page="home"] .mm-head {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+body[data-page="home"] .mm-head h2,
+body[data-page="home"] .mm-sell-intro h2 { font-size: clamp(1.4rem, 4.5vw, 1.9rem); }
+body[data-page="home"] .mm-band .mm-eyebrow { display: none; }
+
+/* ---------- Kartu: satu gaya ---------- */
+body[data-page="home"] .mm-area-card,
+body[data-page="home"] .mm-sell-box,
+body[data-page="home"] .mm-sell-step,
+body[data-page="home"] .mm-review,
+body[data-page="home"] .review-empty-state,
+body[data-page="home"] .mm-warn {
+  margin: 0;
+  padding: 18px;
+  border-radius: var(--radius);
+}
+body[data-page="home"] .mm-area,
+body[data-page="home"] .mm-sell-steps,
+body[data-page="home"] .mm-sell-foot { gap: var(--gap); }
+
+/* ---------- Katalog ---------- */
+body[data-page="home"] .filter-bar { justify-content: center; }
+body[data-page="home"] .filter-row { justify-content: center; }
+@media (min-width: 981px) {
+  body[data-page="home"] .mm-grid,
+  body[data-page="home"] #explore .product-carousel-slide.is-active {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+}
+
+/* ---------- Pembayaran ---------- */
+body[data-page="home"] #payment .mm-wrap,
+body[data-page="home"] #sell .mm-wrap,
+body[data-page="home"] #how .mm-wrap { width: min(var(--narrow), calc(100% - 28px)); }
+body[data-page="home"] .mm-note.below { margin-top: var(--gap); }
+
+/* ---------- Jual barang ---------- */
+body[data-page="home"] .mm-sell { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+body[data-page="home"] .mm-sell-intro { text-align: center; }
+body[data-page="home"] .mm-sell-intro .mm-sell-lead { margin: 0 auto; }
+body[data-page="home"] .mm-sell-intro .mm-cta { margin-top: 16px; }
+body[data-page="home"] .mm-sell-foot { margin-top: var(--gap); }
+
+/* ---------- Cara belanja: daftar kartu bernomor ---------- */
+body[data-page="home"] .mm-flow { grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+body[data-page="home"] .mm-flow::before { display: none; }
+body[data-page="home"] .mm-flow li {
+  position: relative;
+  min-height: 74px;
+  padding: 16px 16px 16px 72px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+body[data-page="home"] .mm-flow li::before {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+body[data-page="home"] .mm-warn { margin-top: var(--gap); }
+
+/* ---------- Footer & tombol mengambang ---------- */
+body[data-page="home"] footer { justify-content: center; }
+body[data-page="home"] .footer-line { justify-content: center; text-align: center; }
+/* Tombol "ke bawah" sering menutupi kartu, cukup sisakan "ke atas" */
+body[data-page="home"] .scroll-btn:not(.up) { display: none; }
+
+/* Menu hamburger melayang, tidak mendorong halaman */
+body[data-page="home"] .topbar .nav:has(.mobile-menu-toggle[aria-expanded="true"]) {
+  display: flex;
+  height: 60px;
+  justify-content: space-between;
+}
+body[data-page="home"] .topbar .nav:has(.mobile-menu-toggle[aria-expanded="true"]) .header-actions-wrap {
+  display: flex;
+}
+body[data-page="home"] .topbar .nav:has(.mobile-menu-toggle[aria-expanded="true"]) .mobile-menu-panel {
+  position: absolute;
+  z-index: 1550;
+  top: calc(100% + 12px);
+  right: 0;
+  left: auto;
+  width: min(360px, calc(100vw - 28px));
+  max-height: calc(100dvh - 90px);
+  margin: 0;
+  overflow: auto;
+}
+
+/* Tombol navigasi di menu hamburger */
+body[data-page="home"] .mobile-menu-panel .mobile-nav-links {
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body[data-page="home"] .mobile-menu-panel .mobile-nav-links a {
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid var(--line) !important;
+  border-radius: 999px !important;
+  background: var(--soft) !important;
+  box-shadow: none !important;
+  color: var(--ink);
+  font: 700 .92rem/1.3 "Raleway", system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+body[data-page="home"] .mobile-menu-panel .mobile-nav-links a:hover {
+  border-color: var(--accent) !important;
+  background: var(--hover) !important;
+}
+
+/* Tombol navigasi bergaya tombol ✕, beda dari tombol akun */
+body[data-page="home"] .mobile-menu-panel .mobile-nav-links a {
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+  background: var(--card) !important;
+}
+body[data-page="home"] .mobile-menu-panel .mobile-nav-links a:hover {
+  border-color: var(--accent) !important;
+  background: var(--hover) !important;
+}
