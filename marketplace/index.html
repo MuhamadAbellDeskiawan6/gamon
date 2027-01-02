@@ -384,7 +384,7 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:1p
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 </style>
 <link rel="stylesheet" href="assets/marketplace.css?v=8"/>
-<link rel="stylesheet" href="assets/home.css?v=3"/>
+<link rel="stylesheet" href="assets/home.css?v=4"/>
 </head>
 <body data-page="home">
 <header class="topbar" id="top">
@@ -399,7 +399,7 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:1p
       <a href="#reviews">Ulasan</a>
       <a href="#payment">Pembayaran</a>
       <a href="#sell">Jual Barang</a>
-      <a href="#how">Cara Kerja</a>
+      <a href="#panduan" data-open-tour>Panduan</a>
       <a href="keranjang.html" data-cart-link>Keranjang <span data-cart-count hidden>0</span></a>
       <a href="pesanan.html">Pesanan</a>
     </nav>
@@ -427,7 +427,7 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:1p
           <a href="#reviews">Ulasan</a>
           <a href="#payment">Pembayaran</a>
           <a href="#sell">Jual Barang</a>
-          <a href="#how">Cara Kerja</a>
+          <a href="#panduan" data-open-tour>Panduan</a>
         </nav>
         <div class="mobile-menu-actions">
           <div data-marketplace-nav-auth="signed-out">
@@ -612,6 +612,11 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:1p
         <span class="material-symbols-outlined" aria-hidden="true">redeem</span>
         <p>Produk bertanda <strong>GRATIS</strong> bisa diklaim tanpa pembayaran, satu kali per akun per produk. Syaratnya akun sudah terverifikasi dan alamat di Profil sudah lengkap (wilayah Kalimantan Selatan).</p>
       </div>
+
+      <div class="mm-warn">
+        <p><strong>Tetap aman:</strong>
+        Bayar hanya lewat sistem Marketplace Mantan (QRIS/DOKU atau COD). Jangan transfer ke rekening pribadi, jangan bagikan OTP atau PIN, dan jangan serahkan barang kepada pihak yang mengaku admin di luar lokasi COD resmi.</p>
+      </div>
     </div>
   </section>
 
@@ -665,42 +670,6 @@ footer{padding:28px 0 calc(40px + env(safe-area-inset-bottom,0px));border-top:1p
           </ul>
           <p style="margin-top:8px">Harga final bisa berbeda dari harga harapan, tergantung hasil pengecekan.</p>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- CARA KERJA (khusus pembeli; alur penjual sudah ada di section Jual Barang) -->
-  <section id="how" class="mm-band dark">
-    <div class="mm-wrap">
-      <div class="mm-head">
-        <div>
-          <span class="mm-eyebrow">Cara belanja</span>
-          <h2>Belanja tinggal 4 langkah</h2>
-        </div>
-      </div>
-
-      <ol class="mm-flow">
-        <li>
-          <h3>Daftar &amp; login</h3>
-          <p>Buat akun lalu masuk agar bisa berbelanja.</p>
-        </li>
-        <li>
-          <h3>Pilih barang</h3>
-          <p>Baca kondisi dan kekurangan barang, lalu masukkan ke keranjang.</p>
-        </li>
-        <li>
-          <h3>Pilih pembayaran</h3>
-          <p>QRIS/DOKU untuk bayar online, atau COD (bila tersedia).</p>
-        </li>
-        <li>
-          <h3>Barang diantar</h3>
-          <p>Diantar ke alamatmu. Untuk COD, bayar tunai saat barang diterima.</p>
-        </li>
-      </ol>
-
-      <div class="mm-warn">
-        <p><strong>Tetap aman:</strong>
-        Bayar hanya lewat sistem Marketplace Mantan (QRIS/DOKU atau COD). Jangan transfer ke rekening pribadi, jangan bagikan OTP atau PIN, dan jangan serahkan barang kepada pihak yang mengaku admin di luar lokasi COD resmi.</p>
       </div>
     </div>
   </section>
@@ -861,6 +830,19 @@ document.addEventListener('click',function(event){
   window.addEventListener('resize',refresh);
   refresh();
 })();
+</script>
+<script>
+/* Tombol "Panduan" di menu membuka tour (tombol bawaan .tour-help disembunyikan lewat CSS) */
+document.addEventListener('click',function(event){
+  var link=event.target.closest&&event.target.closest('[data-open-tour]');
+  if(!link)return;
+  event.preventDefault();
+  var toggle=document.querySelector('.mobile-menu-toggle');
+  if(toggle&&toggle.getAttribute('aria-expanded')==='true')toggle.click();
+  var help=document.querySelector('.tour-help');
+  if(help)setTimeout(function(){help.click();},50);
+  else console.warn('[marketplace] Tombol panduan belum tersedia.');
+});
 </script>
 </body>
 </html>

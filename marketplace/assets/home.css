@@ -88,8 +88,7 @@ body[data-page="home"] .filter-row { justify-content: center; }
 
 /* ---------- Pembayaran ---------- */
 body[data-page="home"] #payment .mm-wrap,
-body[data-page="home"] #sell .mm-wrap,
-body[data-page="home"] #how .mm-wrap { width: min(var(--narrow), calc(100% - 28px)); }
+body[data-page="home"] #sell .mm-wrap { width: min(var(--narrow), calc(100% - 28px)); }
 body[data-page="home"] .mm-note.below { margin-top: var(--gap); }
 
 /* ---------- Jual barang ---------- */
@@ -99,26 +98,11 @@ body[data-page="home"] .mm-sell-intro .mm-sell-lead { margin: 0 auto; }
 body[data-page="home"] .mm-sell-intro .mm-cta { margin-top: 16px; }
 body[data-page="home"] .mm-sell-foot { margin-top: var(--gap); }
 
-/* ---------- Cara belanja: daftar kartu bernomor ---------- */
-body[data-page="home"] .mm-flow { grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
-body[data-page="home"] .mm-flow::before { display: none; }
-body[data-page="home"] .mm-flow li {
-  position: relative;
-  min-height: 74px;
-  padding: 16px 16px 16px 72px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-}
-body[data-page="home"] .mm-flow li::before {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  width: 40px;
-  height: 40px;
-  margin: 0;
-}
+/* ---------- Catatan aman ---------- */
 body[data-page="home"] .mm-warn { margin-top: var(--gap); }
+
+/* ---------- Panduan dibuka dari menu, tombol "?" mengambang disembunyikan ---------- */
+body[data-page="home"] .tour-help { display: none !important; }
 
 /* ---------- Footer & tombol mengambang ---------- */
 body[data-page="home"] footer { justify-content: center; }
@@ -182,4 +166,36 @@ body[data-page="home"] .mobile-menu-panel .mobile-nav-links a {
 body[data-page="home"] .mobile-menu-panel .mobile-nav-links a:hover {
   border-color: var(--accent) !important;
   background: var(--hover) !important;
+}
+/* ---------- Tombol panduan melayang di HP, sejajar dengan tombol ke atas ---------- */
+@media (max-width: 640px) {
+  body[data-page="home"] > .tour-help {
+    position: fixed;
+    z-index: 60;
+    top: auto;
+    right: auto;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    left: max(12px, env(safe-area-inset-left, 0px));
+    margin: 0;
+  }
+  body[data-page="home"] footer { padding-bottom: 44px; }
+
+  /* Belum login: tidak ada menu bawah, jadi tombol bisa lebih rendah */
+  body[data-page="home"]:not(.marketplace-signed-in) > .tour-help,
+  body[data-page="home"]:not(.marketplace-signed-in) .scroll-nav { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  body[data-page="home"]:not(.marketplace-signed-in) footer { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- HP: tombol Panduan melayang di kiri bawah ---------- */
+@media (max-width: 640px) {
+  body[data-page="home"] > .tour-help {
+    position: fixed;
+    z-index: 60;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+  }
+  /* ruang di bawah footer supaya teksnya tidak tertutup tombol melayang */
+  body[data-page="home"] footer { padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+  body.marketplace-signed-in[data-page="home"] footer { padding-bottom: 44px; }
 }

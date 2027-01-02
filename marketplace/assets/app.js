@@ -9795,9 +9795,9 @@ const TOUR_STEPS = {
     { t: 'Selamat datang di Marketplace Mantan 👋', d: 'Kenalan singkat dulu, hanya sekitar 30 detik. Kamu bisa melewatinya kapan saja.' },
     { s: '.filter-bar', t: 'Cari & urutkan barang', d: 'Pilih kategori (termasuk 🎁 Gratis), lalu urutkan dari yang terbaru atau berdasarkan harga.' },
     { s: '[data-product-list]', t: 'Katalog barang', d: 'Tekan "Detail" untuk melihat foto dan kondisi barang, atau "+ Keranjang" untuk langsung memasukkannya.' },
-    { s: '#payment .mm-area', t: 'Bayar online atau COD', d: 'Pilih QRIS/DOKU atau bayar di tempat (COD) saat checkout di Keranjang.' },
+    { s: '#payment .mm-area', t: 'Bayar online atau COD', d: 'Pilih QRIS/DOKU atau COD (bila tersedia) saat checkout di Keranjang. Barang lalu diantar ke alamatmu.' },
     { s: '#sell .mm-sell-intro', t: 'Punya barang untuk dijual?', d: 'Ajukan lewat form, tunggu persetujuan admin, lalu datang ke lokasi COD untuk dicek dan dibayar tunai.' },
-    { s: '[data-header-actions]', m: '.header-menu-toggle', t: 'Masuk atau daftar', d: 'Untuk berbelanja kamu perlu akun. Daftar dengan Google paling cepat, tanpa email verifikasi.' }
+    { s: '.header-menu-toggle', t: 'Masuk atau daftar', d: 'Buka menu ini untuk masuk atau daftar. Daftar dengan Google paling cepat, tanpa email verifikasi. Panduan ini juga bisa dibuka lagi dari sini.' }
   ],
   'dashboard.html': [
     { t: 'Ini dashboard akunmu', d: 'Dari sini kamu bisa memantau pesanan, chat, dan poin.' },
