@@ -2878,7 +2878,8 @@ export default async function handler(req, res) {
         case 'event-admin-list':
         case 'event-admin-save':
         case 'event-admin-status':
-        case 'event-admin-delete': {
+        case 'event-admin-delete':
+        case 'event-admin-extract': {
             const authResult = await requireAdmin(req, res);
             if (!authResult) return;
             const events = await import('../_lib/events.js');

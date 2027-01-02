@@ -1,4 +1,5 @@
 import { getAdminAuth, getAdminDb } from './firebase-admin.js';
+import { extractEvent } from './event-extract.js';
 
 const COL = 'events';
 const CATS = ['Konser', 'Event', 'Kegiatan Akhir Pekan'];
@@ -60,6 +61,11 @@ export async function handleEventAction(action, req, res, admin) {
       const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
       user = await getAdminAuth().verifyIdToken(token).catch(() => null);
       if (!user?.email_verified) throw fail(401, 'Silakan masuk dengan Google.');
+    }
+
+        if (action.startsWith('event-admin-') && !admin) throw fail(403, 'Khusus admin.');
+    if (action === 'event-admin-extract') {
+      return ok(await extractEvent(b, { cats: CATS, cities: CITIES, today: today() }));
     }
 
     if (action === 'event-admin-list') {

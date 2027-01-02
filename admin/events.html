@@ -128,6 +128,51 @@ form.innerHTML = `<h3 id="formTitle" class="text-lg font-bold sm:col-span-2"></h
     <button type="button" id="btnCancel" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Batal</button>
   </div>`;
 
+  /* ===== Isi otomatis dengan AI ===== */
+let aiPoster = '';
+$('formTitle').insertAdjacentHTML('afterend', `<div class="space-y-3 rounded-xl border border-pink-200 bg-pink-50 p-4 sm:col-span-2">
+  <label>Screenshot poster/caption (maksimal 3)<input id="aiFiles" type="file" accept="image/*" multiple></label>
+  <label>Caption (opsional)<textarea id="aiCaption" rows="3"></textarea></label>
+  <button type="button" id="btnAi" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Isi otomatis</button>
+  <p id="aiNote" class="text-sm text-amber-800"></p>
+  <div id="aiPreview" hidden class="flex items-center gap-3">
+    <img alt="Potongan poster" class="max-h-40 max-w-[50%] rounded-lg">
+    <label><input type="checkbox" id="aiUse"> Pakai sebagai poster</label>
+  </div>
+</div>`);
+
+form.addEventListener('reset', () => {
+  aiPoster = '';
+  $('aiPreview').hidden = true;
+  $('aiNote').textContent = '';
+});
+
+$('btnAi').onclick = () => busy('AI sedang membaca…', async () => {
+  const files = [...$('aiFiles').files];
+  if (files.length > 3) throw new Error('Maksimal 3 gambar.');
+  const images = await Promise.all(files.map((f) => compress(f, 1600, 1200000)));
+  const { fields, posterImage, posterBox } = await api('event-admin-extract', { images, caption: $('aiCaption').value });
+
+  for (const [name, value] of Object.entries(fields)) form.elements[name].value = value;
+
+  aiPoster = '';
+  if (posterBox && files[posterImage]) {
+    const img = await createImageBitmap(files[posterImage]);
+    const [y1, x1, y2, x2] = posterBox;
+    const px = (v, size) => Math.round(v * size / 1000);
+    const crop = await createImageBitmap(img, px(x1, img.width), px(y1, img.height),
+      Math.max(1, px(x2 - x1, img.width)), Math.max(1, px(y2 - y1, img.height)));
+    aiPoster = await compress(crop);
+    $('aiPreview').querySelector('img').src = aiPoster;
+  }
+  $('aiPreview').hidden = !aiPoster;
+  $('aiUse').checked = Boolean(aiPoster);
+
+  const labels = { title: 'judul', category: 'kategori', city: 'kota', venue: 'tempat', date: 'tanggal', time: 'jam', price: 'harga', organizer: 'penyelenggara' };
+  const empty = Object.keys(labels).filter((k) => !fields[k]).map((k) => labels[k]);
+  $('aiNote').textContent = empty.length ? `Belum terisi: ${empty.join(', ')}. Periksa juga kolom lainnya.` : 'Terisi. Periksa dulu sebelum menyimpan.';
+});
+
 function openForm(data) {
   form.reset();
   [...form.elements].forEach((el) => {
@@ -144,7 +189,7 @@ function openForm(data) {
 const closeForm = () => { form.reset(); form.hidden = true; };
 
 /* Perkecil poster supaya muat di Firestore (batas server 400.000 karakter). */
-async function compress(file) {
+async function compress(file, max = 1200, limit = 400000) {
   const img = await createImageBitmap(file).catch(() => { throw new Error('File bukan gambar yang didukung.'); });
   const canvas = document.createElement('canvas');
   for (let size = 1200; size >= 500; size -= 175) {
@@ -236,6 +281,7 @@ form.onsubmit = async (ev) => {
   const saved = await busy('Menyimpan event…', async () => {
     const { posterFile, ...data } = Object.fromEntries(new FormData(form));
     if (posterFile?.size) data.imageData = await compress(posterFile);
+        else if (aiPoster && $('aiUse').checked) data.imageData = aiPoster;
     await api('event-admin-save', data);
   });
   if (!saved) return;
