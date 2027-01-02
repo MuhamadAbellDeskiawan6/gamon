@@ -2,7 +2,7 @@
    Perapian beranda Marketplace. Muat PALING AKHIR, setelah marketplace.css. */
 
 body[data-page="home"] {
-  --page: 960px;
+  --page: 1120px;
   --narrow: 720px;
   --gap: 14px;
   --radius: 16px;
@@ -76,9 +76,14 @@ body[data-page="home"] .filter-row { justify-content: center; }
 @media (min-width: 981px) {
   body[data-page="home"] .mm-grid,
   body[data-page="home"] #explore .product-carousel-slide.is-active {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--gap);
   }
+  body[data-page="home"] #explore .product-carousel-slide.is-active { align-items: stretch; }
+  body[data-page="home"] #explore .mm-card-price { min-height: 24px; }
+  body[data-page="home"] #explore .mm-card-title { min-height: 2.6em; }
+  body[data-page="home"] #explore .mm-card-actions { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
+  body[data-page="home"] #explore .mm-card-btn { padding: 7px 6px; }
 }
 
 /* ---------- Pembayaran ---------- */
