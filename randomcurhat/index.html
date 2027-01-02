@@ -289,6 +289,7 @@ TOPICS.forEach(t => {
 });
 
 /* ---------- state ---------- */
+let myTags = [];
 let me = null, myTopic = "", anyMode = false, searching = false, scanning = false;
 let unsubQueue = null, unsubRoom = null, unsubMsgs = null;
 let heartbeat = null, scanTimer = null, anyTimer = null;
@@ -318,8 +319,17 @@ onAuthStateChanged(auth, user => {
     return;
   }
   $("login-msg").textContent = "";
-  if (!roomRef && !searching) show("pick");
+  if (!roomRef && !searching) { show("pick"); dariAiCurhat(); }
 });
+
+async function dariAiCurhat() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem("gamon_match")); sessionStorage.removeItem("gamon_match"); } catch (e) {}
+  if (!d || d.uid !== me.uid || Date.now() - d.at > 600000 || !TOPICS.some(t => t.id === d.topic)) return;
+  myTopic = d.topic; myTags = d.tags || []; anyMode = false;
+  $("topic").value = myTopic;
+  await startSearch();
+}
 
 $("btn-google").onclick = async () => {
   const btn = $("btn-google");
@@ -380,6 +390,7 @@ $("btn-start").onclick = async () => {
   });
   if (!ok) return;
   anyMode = false;
+  myTags = [];
   await startSearch();
 };
 
@@ -388,7 +399,7 @@ async function startSearch() {
   $("btn-start").disabled = true;
   try {
     try { await deleteDoc(qref); } catch (e) {}               // buang sisa antrean lama
-    await setDoc(qref, { uid: me.uid, nick: randNick(), topic: myTopic, status: "waiting", at: Date.now() });
+    await setDoc(qref, { uid: me.uid, nick: randNick(), topic: myTopic, tags: myTags, status: "waiting", at: Date.now() });
   } catch (e) {
     console.error(e);
     uiAlert({ tone: "error", title: "Gagal masuk antrean", message: "Periksa koneksi internetmu lalu coba lagi." });
@@ -441,6 +452,8 @@ async function stopSearch(deleteQueue) {
   if (deleteQueue && me) { try { await deleteDoc(doc(db, "randomchat_queue", me.uid)); } catch (e) {} }
 }
 
+const sama = x => (x.tags || []).filter(t => myTags.includes(t)).length;
+
 async function scan() {
   if (!searching || scanning) return;
   scanning = true;
@@ -451,7 +464,7 @@ async function scan() {
     const now = Date.now();
     const list = snap.docs.map(d => d.data())
       .filter(x => x.uid !== me.uid && now - x.at < 45000)               // abaikan antrean basi
-      .sort((a, b) => ((b.topic === myTopic) - (a.topic === myTopic)) || (a.at - b.at));
+      .sort((a, b) => ((b.topic === myTopic) - (a.topic === myTopic)) || (sama(b) - sama(a)) || (a.at - b.at));
     for (const cand of list) {
       if (!searching) break;
       if (await tryMatch(cand)) break;

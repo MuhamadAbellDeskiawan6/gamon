@@ -119,3 +119,8 @@ body.started .stage{overflow:hidden}
  .orb{width:80px;height:80px}
  }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.offer p{margin-bottom:6px}
+.offer small{display:block;color:var(--mute);margin-bottom:10px}
+.offer div{display:flex;flex-wrap:wrap;gap:8px}
+.offer .btn{flex:none}
